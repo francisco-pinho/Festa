@@ -16,9 +16,10 @@ import { startServer, type FestaServerHandle } from '../../server/src/app';
 import { findCloudflared, openTunnel, type Tunnel } from '../../server/src/tunnel';
 
 const webDist = app.isPackaged ? join(process.resourcesPath, 'web') : join(__dirname, '../../web/dist');
+const cloudflaredName = process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared';
 const bundledCloudflared = app.isPackaged
-  ? join(process.resourcesPath, 'bin', 'cloudflared.exe')
-  : join(__dirname, '../resources/bin/cloudflared.exe');
+  ? join(process.resourcesPath, 'bin', cloudflaredName)
+  : join(__dirname, '../resources/bin', cloudflaredName);
 
 let server: FestaServerHandle | null = null;
 let tunnel: Tunnel | null = null;
@@ -136,7 +137,14 @@ ipcMain.handle('festa:goOnline', async (): Promise<{ url?: string; error?: strin
   if (!server) return { error: 'O servidor ainda não arrancou.' };
   if (server.publicUrl) return { url: server.publicUrl };
   const bin = findCloudflared([bundledCloudflared]);
-  if (!bin) return { error: 'Não encontrei o cloudflared. Instala-o com: winget install --id Cloudflare.cloudflared' };
+  if (!bin) return {
+      error:
+        process.platform === 'win32'
+          ? 'Não encontrei o cloudflared. Instala-o com: winget install --id Cloudflare.cloudflared'
+          : process.platform === 'darwin'
+            ? 'Não encontrei o cloudflared. Instala-o com: brew install cloudflared'
+            : 'Não encontrei o cloudflared. No Ubuntu: descarrega o .deb em https://github.com/cloudflare/cloudflared/releases/latest e instala com: sudo apt install ./cloudflared-linux-amd64.deb',
+    };
   tunnel?.close();
   tunnel = openTunnel(bin, `https://localhost:${server.port}`);
   try {
