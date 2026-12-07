@@ -28,3 +28,19 @@ export function rankWinners(ids: string[], winners: string[]): string[][] {
   const rest = ids.filter((id) => !winners.includes(id));
   return [win, rest].filter((g) => g.length);
 }
+
+/**
+ * Equipas: ganha a de melhor média por jogador (com número ímpar uma equipa tem mais um,
+ * por isso contar ou somar daria vantagem à maior). Empate → ninguém ganha.
+ */
+export function teamWinners(seats: readonly { id: string; team: 'blue' | 'red' | null }[], value: (id: string) => number): string[] {
+  const avg = (t: 'blue' | 'red') => {
+    const ids = seats.filter((s) => s.team === t).map((s) => s.id);
+    return ids.reduce((acc, id) => acc + value(id), 0) / Math.max(1, ids.length);
+  };
+  const blue = avg('blue');
+  const red = avg('red');
+  if (Math.abs(blue - red) < 1e-6) return [];
+  const team = blue > red ? 'blue' : 'red';
+  return seats.filter((s) => s.team === team).map((s) => s.id);
+}

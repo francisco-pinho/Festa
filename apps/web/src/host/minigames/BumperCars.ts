@@ -107,7 +107,8 @@ class BumperCarsRun extends ArenaMinigame {
   private teamScore(id: string): number {
     const a = this.actor(id)!;
     if (this.ctx.mode === 'ffa') return this.left(a) * 100 + (this.outTimes.get(id) ?? 99);
-    return this.actors.filter((o) => o.seat.team === a.seat.team).reduce((s, o) => s + this.left(o), 0);
+    const mates = this.actors.filter((o) => o.seat.team === a.seat.team);
+    return mates.reduce((s, o) => s + this.left(o), 0) / mates.length;
   }
 
   scores(): MinigameScore[] {

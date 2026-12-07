@@ -12,7 +12,7 @@ import { setupSky } from '../stages/environment';
 import { TEAM_COLORS } from './ArenaMinigame';
 import { ringDecor } from './scenery';
 import type { MinigameContext, MinigameRun, MinigameScore, MinigameSeat } from './types';
-import { rankSurvival } from './rank';
+import { rankSurvival, teamWinners } from './rank';
 
 export interface Rower {
   seat: MinigameSeat;
@@ -118,7 +118,7 @@ export abstract class RowMinigame implements MinigameRun {
     r.outAt = this.elapsed;
   }
 
-  /** Os vivos ganham (equipas: a equipa com mais vivos). Ninguém vivo: o(s) último(s) a sair. */
+  /** Os vivos ganham (equipas: a que tem mais vivos em proporção). Ninguém vivo: o(s) último(s) a sair. */
   protected survivorsWin(): string[] {
     let alive = this.row.filter((r) => r.alive);
     if (!alive.length) {
@@ -127,10 +127,7 @@ export abstract class RowMinigame implements MinigameRun {
       if (alive.length === this.row.length) return [];
     }
     if (this.ctx.mode === 'ffa') return alive.length === this.row.length ? [] : alive.map((r) => r.seat.id);
-    const count = (t: 'blue' | 'red') => alive.filter((r) => r.seat.team === t).length;
-    if (count('blue') === count('red')) return [];
-    const team = count('blue') > count('red') ? 'blue' : 'red';
-    return this.row.filter((r) => r.seat.team === team).map((r) => r.seat.id);
+    return teamWinners(this.ctx.seats, (id) => (alive.some((r) => r.seat.id === id) ? 1 : 0));
   }
 
   /** Acaba quando só resta um (ou uma equipa). */

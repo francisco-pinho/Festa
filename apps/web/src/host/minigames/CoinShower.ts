@@ -11,7 +11,7 @@ import { coinMaterials, glowTexture } from '../three/coinArt';
 import { prop } from '../three/props';
 import { ArenaMinigame, type Actor } from './ArenaMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
-import { rankBy } from './rank';
+import { rankBy, teamWinners } from './rank';
 import { themeGround, themeScenery } from './scenery';
 import { explode } from '../three/explosion';
 import { damp } from '../three/tweens';
@@ -93,15 +93,7 @@ class CoinShowerRun extends ArenaMinigame {
   }
 
   winners(): string[] {
-    if (this.ctx.mode === 'teams') {
-      const sum = (team: 'blue' | 'red') =>
-        this.ctx.seats.filter((s) => s.team === team).reduce((acc, s) => acc + (this.score.get(s.id) ?? 0), 0);
-      const blue = sum('blue');
-      const red = sum('red');
-      if (blue === red) return [];
-      const team = blue > red ? 'blue' : 'red';
-      return this.ctx.seats.filter((s) => s.team === team).map((s) => s.id);
-    }
+    if (this.ctx.mode === 'teams') return teamWinners(this.ctx.seats, (id) => this.score.get(id) ?? 0);
     const max = Math.max(...this.score.values());
     if (max <= 0) return [];
     return [...this.score].filter(([, v]) => v === max).map(([id]) => id);

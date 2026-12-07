@@ -78,14 +78,15 @@ class TugOfWarRun implements MinigameRun {
     const right: MinigameSeat[] = [];
     if (ctx.seats.length <= 2 || ctx.mode === 'ffa') ctx.seats.slice(0, 2).forEach((s, i) => (i === 0 ? left : right).push(s));
     else for (const s of ctx.seats) (s.team === 'red' ? right : left).push(s);
-    const strength = (mine: number, theirs: number) => (mine === 1 && theirs > 1 ? theirs * 0.93 : 1);
+    // Equipa mais pequena puxa mais (sozinho contra vários: um pouco menos que a soma deles).
+    const strength = (mine: number, theirs: number) => (mine < theirs ? (theirs / mine) * (mine === 1 ? 0.93 : 1) : 1);
     for (const [list, side, other] of [[left, -1, right], [right, 1, left]] as const) {
       list.forEach((seat, slot) => {
         const def = getCharacter(seat.characterId);
         const model = new CharacterModel(def);
         model.setHighlight(def.color, 0.5, !(seat.team && ctx.mode !== 'ffa'));
         const str = strength(list.length, other.length);
-        if (str > 1) model.root.scale.setScalar(1.35); // sozinho contra três: maior e mais forte
+        if (str > 1 && list.length === 1) model.root.scale.setScalar(1.35); // sozinho contra três: maior e mais forte
         model.root.rotation.order = 'YXZ'; // para inclinar para trás (rotation.x) depois de virar
         model.faceYaw(side === -1 ? Math.PI / 2 : -Math.PI / 2, true);
         model.setAnim('batIdle');
@@ -212,9 +213,11 @@ class TugOfWarRun implements MinigameRun {
 
   /** Lado que ganhou (ou null se empate). */
   private winningSide(): -1 | 1 | null {
-    const l = this.standing(-1).length;
-    const r = this.standing(1).length;
-    if (l !== r) return l > r ? -1 : 1;
+    // Em proporção: com 3 contra 2 (ou 1 contra todos) contar de pé dava vantagem à maior.
+    const share = (side: -1 | 1) => this.standing(side).length / Math.max(1, this.pullers.filter((p) => p.side === side).length);
+    const l = share(-1);
+    const r = share(1);
+    if (Math.abs(l - r) > 1e-6) return l > r ? -1 : 1;
     if (Math.abs(this.pos) < 0.15) return null;
     return this.pos < 0 ? -1 : 1;
   }

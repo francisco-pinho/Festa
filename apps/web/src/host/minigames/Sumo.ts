@@ -6,6 +6,7 @@ import { sound } from '../audio/Sound';
 import * as THREE from 'three';
 import { mesh, toon, toonUnique } from '../three/materials';
 import { ArenaMinigame, type Actor } from './ArenaMinigame';
+import { teamWinners } from './rank';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { themeScenery } from './scenery';
 
@@ -59,12 +60,7 @@ class SumoRun extends ArenaMinigame {
   winners(): string[] {
     const alive = this.actors.filter((a) => a.alive);
     if (this.ctx.mode === 'ffa') return alive.map((a) => a.seat.id);
-    const count = (team: 'blue' | 'red') => alive.filter((a) => a.seat.team === team).length;
-    const blue = count('blue');
-    const red = count('red');
-    if (blue === red) return [];
-    const team = blue > red ? 'blue' : 'red';
-    return this.actors.filter((a) => a.seat.team === team).map((a) => a.seat.id);
+    return teamWinners(this.ctx.seats, (id) => (alive.some((a) => a.seat.id === id) ? 1 : 0));
   }
 
   protected override onBump(a: Actor, b: Actor, nx: number, nz: number): void {

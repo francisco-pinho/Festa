@@ -68,7 +68,8 @@ class CrownCaptureRun extends ArenaMinigame {
   private points(id: string): number {
     if (this.ctx.mode === 'ffa') return this.held.get(id) ?? 0;
     const team = this.actor(id)?.seat.team;
-    return this.actors.filter((a) => a.seat.team === team).reduce((s, a) => s + (this.held.get(a.seat.id) ?? 0), 0);
+    const mates = this.actors.filter((a) => a.seat.team === team);
+    return mates.reduce((s, a) => s + (this.held.get(a.seat.id) ?? 0), 0) / mates.length;
   }
 
   scores(): MinigameScore[] {

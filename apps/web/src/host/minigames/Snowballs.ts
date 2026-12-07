@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { mesh, toon, toonUnique } from '../three/materials';
 import { PROPS, pickProp } from '../three/props';
 import { ArenaMinigame, type Actor } from './ArenaMinigame';
+import { teamWinners } from './rank';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 
 const W = 11; // meia largura
@@ -103,10 +104,7 @@ class SnowballsRun extends ArenaMinigame {
       alive = this.actors.filter((a) => (this.outAt.get(a.seat.id) ?? 0) >= last - 0.05);
     }
     if (this.ctx.mode === 'ffa') return alive.length === this.actors.length ? [] : alive.map((a) => a.seat.id);
-    const count = (t: 'blue' | 'red') => alive.filter((a) => a.seat.team === t).length;
-    if (count('blue') === count('red')) return [];
-    const team = count('blue') > count('red') ? 'blue' : 'red';
-    return this.actors.filter((a) => a.seat.team === team).map((a) => a.seat.id);
+    return teamWinners(this.ctx.seats, (id) => (alive.some((a) => a.seat.id === id) ? 1 : 0));
   }
 
   protected override constrain(a: Actor): void {

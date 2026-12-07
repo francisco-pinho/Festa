@@ -10,7 +10,7 @@ import { disposeObject, mesh, textSprite, toon, toonUnique } from '../three/mate
 import { Water } from '../stages/environment';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
-import { rankBy } from './rank';
+import { rankBy, teamWinners } from './rank';
 
 const PRIZES = [
   { emoji: '🧰', name: 'Baú!', points: 5, chance: 0.18 },
@@ -108,12 +108,7 @@ class FishingRun extends RowMinigame {
       const top = this.anglers.filter((a) => a.points === best);
       return best === 0 || (top.length === this.anglers.length && this.anglers.length > 1) ? [] : top.map((a) => a.r.seat.id);
     }
-    const sum = (t: 'blue' | 'red') => this.anglers.filter((a) => a.r.seat.team === t).reduce((s, a) => s + a.points, 0);
-    const b = sum('blue');
-    const r = sum('red');
-    if (b === r) return [];
-    const team = b > r ? 'blue' : 'red';
-    return this.anglers.filter((a) => a.r.seat.team === team).map((a) => a.r.seat.id);
+    return teamWinners(this.ctx.seats, (id) => this.anglers.find((a) => a.r.seat.id === id)?.points ?? 0);
   }
 
   private setMark(a: Angler, text: string | null, color = '#ffd23f'): void {
