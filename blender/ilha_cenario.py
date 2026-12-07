@@ -51,6 +51,20 @@ def ground(x, y):
     return hit[0].z if hit[0] else None
 
 
+cor = terrain.data.color_attributes['Cor']
+
+
+def sandy(x, y):
+    """O chão aqui é areia (praia)? Pela cor do terreno (linear: na relva o verde é muito maior)."""
+    face = bvh.ray_cast(Vector((x, y, 200)), Vector((0, 0, -1)))[2]
+    if face is None:
+        return False
+    vs = terrain.data.polygons[face].vertices
+    r = sum(cor.data[v].color[0] for v in vs)
+    g = sum(cor.data[v].color[1] for v in vs)
+    return r > g * 0.8
+
+
 def path_dist(x, y):
     best = 1e9
     for a, b in segs:
@@ -203,7 +217,7 @@ for _ in range(26000):
             place(rng.choice(ROCKS), x, y, rng.uniform(0.8, 2.2))
             counts['rock'] += 1
         continue
-    if h < 0.6:  # praia
+    if sandy(x, y):  # praia
         if r < 0.02 and not front and d > 3 and counts['palm'] < 110:
             place(rng.choice(PALMS), x, y, rng.uniform(4.5, 7.0))
             counts['palm'] += 1

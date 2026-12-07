@@ -139,10 +139,9 @@ def height_and_kind(x, y):
     if best < 3.2:
         k = smooth(1.7, 3.2, best)
         h = path_h - 0.06 + (h - path_h + 0.06) * k
-        if best < 1.0:
-            kind = 'path'
-    # Areia só junto ao mar (praias), não na ilha toda.
-    if kind == 'grass' and coast > -2.0 and h < 0.8:
+    # Areia só na borda da ilha (uma faixa de ~3 m até à água, a variar um pouco); o resto é relva,
+    # também debaixo do caminho (as casas já marcam o caminho).
+    if kind == 'grass' and coast + fbm(x, y, 2, 0.15) * 0.8 > -1.2 and h < 0.5:
         kind = 'sand'
     return h, kind
 
@@ -150,7 +149,6 @@ def height_and_kind(x, y):
 COLORS = {
     'grass': (0.36, 0.70, 0.25),
     'sand': (0.93, 0.82, 0.55),
-    'path': (0.80, 0.64, 0.42),
     'rock': (0.50, 0.50, 0.53),
     'volcano': (0.33, 0.24, 0.21),
     'seabed': (0.78, 0.70, 0.50),
