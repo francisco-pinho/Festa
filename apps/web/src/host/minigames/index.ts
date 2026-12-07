@@ -50,6 +50,8 @@ import { Climb } from './Climb';
 import { BumperCars } from './BumperCars';
 import { BurgerStack } from './BurgerStack';
 import { CakeFactory } from './CakeFactory';
+import { Shadows, ShadowsDuel } from './Shadows';
+import { Differences } from './Differences';
 import type { MinigameDef } from './types';
 
 /** Para adicionar um minijogo: cria o ficheiro e acrescenta-o aqui. */
@@ -66,7 +68,7 @@ export const MINIGAMES: MinigameDef[] = [
   // Lote 6
   MortarMayhem, SpookySpikes, CrownCapture, MemoryMenu, CatchyTunes, BigDripper, GhostHall, FruitFocus, FruitFocusDuel,
   // Lote 4
-  Climb, BumperCars, BurgerStack, CakeFactory,
+  Climb, BumperCars, BurgerStack, CakeFactory, Shadows, ShadowsDuel, Differences,
 ];
 
 /**

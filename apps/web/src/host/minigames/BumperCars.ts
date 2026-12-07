@@ -54,6 +54,7 @@ class BumperCarsRun extends ArenaMinigame {
   protected readonly duration = 50;
   private readonly cars: Car[] = [];
   private readonly pops: { m: THREE.Mesh; t: number }[] = [];
+  private hidden = false;
 
   constructor(ctx: MinigameContext) {
     super(ctx);
@@ -217,13 +218,17 @@ class BumperCarsRun extends ArenaMinigame {
     if (d < 4 && d > 1.5 && this.ctx.rng.next() < 0.03 + this.ctx.botSkill * 0.05) pad.press('a');
   }
 
+  override hideCharacters(): void {
+    super.hideCharacters();
+    this.hidden = true;
+  }
+
   override update(dt: number, time: number): void {
     super.update(dt, time);
     for (const c of this.cars) {
       // Os balões abanam; o carro pisca enquanto está protegido.
       c.balloons.forEach((b, i) => (b.position.x = (i - 1) * 0.42 + Math.sin(time * 3 + i) * 0.05));
-      if (c.safe > 0 && c.a.alive) c.a.model.root.visible = Math.sin(time * 30) > -0.4;
-      else if (c.a.alive) c.a.model.root.visible = true;
+      if (c.a.alive && !this.hidden) c.a.model.root.visible = c.safe <= 0 || Math.sin(time * 30) > -0.4;
     }
     for (let i = this.pops.length - 1; i >= 0; i--) {
       const p = this.pops[i]!;
