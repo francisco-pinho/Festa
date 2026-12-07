@@ -3,6 +3,8 @@
  * painéis centrais (lobby, minijogo, resultados) e dicas.
  */
 import { sound } from '../audio/Sound';
+import '@fontsource-variable/fredoka';
+import '../../common/theme.css';
 import './ui.css';
 import type { Engine } from '../three/Engine';
 import { settings } from '../game/Settings';

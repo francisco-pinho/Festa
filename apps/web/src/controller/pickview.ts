@@ -88,7 +88,7 @@ export function renderPick(view: HTMLElement, l: PickLayout, send: (input: Contr
 
   const box = root!;
   box.classList.toggle('ready', l.ready);
-  box.style.setProperty('--accent', l.color ?? '#ffcc00');
+  box.style.setProperty('--accent', l.color ?? 'var(--gold)');
   box.querySelector('.pk-title')!.textContent = l.title;
   box.querySelector('.pk-sub')!.textContent = l.sub ?? '';
   const cards = [...box.querySelectorAll<HTMLButtonElement>('.pk-card')];

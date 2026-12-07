@@ -55,7 +55,10 @@ export function canvasTexture(size: number, draw: (ctx: CanvasRenderingContext2D
   return tex;
 }
 
-export const FONT = '"Trebuchet MS", "Segoe UI", system-ui, sans-serif';
+// Igual a --font em common/theme.css (a fonte carrega antes de se desenhar texto: ver host/main.ts).
+export const FONT = "'Fredoka Variable', 'Trebuchet MS', system-ui, sans-serif";
+/** Contorno do texto 3D: --ink em common/theme.css. */
+const INK = '#0a0f2a';
 
 /** Texto 3D que está sempre virado para a câmara. */
 export function textSprite(
@@ -89,7 +92,7 @@ export function textSprite(
     if (p.icon) {
       drawIcon(ctx, p.icon, x + 3, cy - iconSize / 2, iconSize);
     } else if (p.text) {
-      ctx.strokeStyle = opts.stroke ?? '#1b1033';
+      ctx.strokeStyle = opts.stroke ?? INK;
       ctx.strokeText(p.text, x, cy);
       ctx.fillStyle = opts.color ?? '#ffffff';
       ctx.fillText(p.text, x, cy);

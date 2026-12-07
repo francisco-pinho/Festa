@@ -12,6 +12,7 @@
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
     "@festa/game": "^0.1.0",
+    "@fontsource-variable/fredoka": "^5.3.1",
     "qrcode": "^1.5.4",
     "socket.io-client": "^4.8.4",
     "three": "^0.187.0"

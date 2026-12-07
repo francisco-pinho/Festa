@@ -32,7 +32,7 @@ import {
 import type { SwingInput } from '@festa/shared';
 import { CharacterModel } from '../../three/CharacterModel';
 import { PROPS, pickProp, prop } from '../../three/props';
-import { mesh, textSprite, toon, toonUnique } from '../../three/materials';
+import { FONT, mesh, textSprite, toon, toonUnique } from '../../three/materials';
 import { SportStage } from '../SportStage';
 import type { SportContext, SportStanding } from '../types';
 import type { Seat } from '../../game/Seats';
@@ -602,7 +602,7 @@ export class TennisStage extends SportStage {
     const c = canvas.getContext('2d')!;
     c.fillStyle = '#0b1220';
     c.fillRect(0, 0, 1024, 320);
-    c.font = 'bold 50px system-ui, sans-serif';
+    c.font = `bold 50px ${FONT}`;
     c.textBaseline = 'middle';
     c.fillStyle = '#d7f542';
     c.textAlign = 'center';

@@ -13,7 +13,7 @@ import { CHARACTERS, getCharacter } from '@festa/game';
 import { isFrameDone, rollSymbols, runningTotal, scoreFrames, shouldResetPins, type BowlingFrame } from '@festa/game/sports/bowling';
 import type { SwingInput } from '@festa/shared';
 import { CharacterModel } from '../../three/CharacterModel';
-import { disposeObject, mesh, textSprite, toon, toonUnique } from '../../three/materials';
+import { disposeObject, FONT, mesh, textSprite, toon, toonUnique } from '../../three/materials';
 import { loadRapier } from '../../three/physics';
 import { prop } from '../../three/props';
 import { ease } from '../../three/tweens';
@@ -550,7 +550,7 @@ export class BowlingStage extends SportStage {
     const fw = (W - nameW - totW - 40) / F;
     c.fillStyle = '#0d1430';
     c.fillRect(0, 0, W, canvas.height);
-    c.font = 'bold 44px system-ui, sans-serif';
+    c.font = `bold 44px ${FONT}`;
     c.textBaseline = 'middle';
     c.textAlign = 'center';
     c.fillStyle = '#7fb2ff';
@@ -563,7 +563,7 @@ export class BowlingStage extends SportStage {
       c.fillRect(10, y + 4, W - 20, 92);
       c.textAlign = 'left';
       c.fillStyle = getCharacter(p.characterId).color;
-      c.font = 'bold 48px system-ui, sans-serif';
+      c.font = `bold 48px ${FONT}`;
       c.fillText((active ? '▶ ' : '') + p.name, 26, y + 50, nameW - 20);
       const frames = this.frames.get(p.id)!;
       const totals = scoreFrames(frames, F);
@@ -581,18 +581,18 @@ export class BowlingStage extends SportStage {
           const bx = x + fw - boxW * (syms.length - i) - 4;
           c.strokeRect(bx, y + 6, boxW, 40);
           c.fillStyle = s === 'X' ? '#ffd23f' : s === '/' ? '#3fd0ff' : '#ffffff';
-          c.font = 'bold 34px system-ui, sans-serif';
+          c.font = `bold 34px ${FONT}`;
           c.fillText(s, bx + boxW / 2, y + 27);
         });
         const tot = totals[f];
         if (tot !== null && tot !== undefined) {
           c.fillStyle = '#ffffff';
-          c.font = 'bold 36px system-ui, sans-serif';
+          c.font = `bold 36px ${FONT}`;
           c.fillText(String(tot), x + fw / 2, y + 72);
         }
       }
       c.fillStyle = '#ffd23f';
-      c.font = 'bold 56px system-ui, sans-serif';
+      c.font = `bold 56px ${FONT}`;
       c.fillText(String(runningTotal(frames, F)), W - 20 - totW / 2, y + 52);
     });
     texture.needsUpdate = true;

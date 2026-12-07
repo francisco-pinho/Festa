@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { canvasTexture } from './materials';
+import { canvasTexture, FONT } from './materials';
 import { damp } from './tweens';
 
 /** Ordem das faces no BoxGeometry: +x, -x, +y, -y, +z, -z (opostos somam 7). */
@@ -97,7 +97,7 @@ export class Dice {
     ctx.lineWidth = 8;
     ctx.strokeRect(6, 6, s - 12, s - 12);
     ctx.fillStyle = '#2b1d3a';
-    ctx.font = `bold ${n >= 10 ? 70 : 84}px "Trebuchet MS", sans-serif`;
+    ctx.font = `bold ${n >= 10 ? 70 : 84}px ${FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(String(n), s / 2, s / 2 + 4);

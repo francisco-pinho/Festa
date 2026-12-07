@@ -17,7 +17,7 @@
  */
 import * as THREE from 'three';
 import { createRng, getSpace, type Board, type Rng, type Space } from '@festa/game';
-import { canvasTexture, mesh, toon, toonUnique } from '../three/materials';
+import { canvasTexture, FONT, mesh, toon, toonUnique } from '../three/materials';
 import { PROPS, hasProp, pickProp, prop } from '../three/props';
 import { palmTree, waterNormalMap } from './environment';
 import { CASTLE_TOWER, boundsOf, castleHallBounds, interactiveSpaces, distToSegment, segmentsOf, tunnelCurve } from './boardThemes';
@@ -1750,7 +1750,7 @@ function city(k: Kit): void {
       ctx.fillStyle = ['#ff3bd4', '#3fd0ff', '#ffd23f', '#4cd964', '#ff7a2a'][i % 5]!;
       ctx.fillRect(0, 0, s, s);
       ctx.fillStyle = '#1a1626';
-      ctx.font = `bold ${s * 0.32}px sans-serif`;
+      ctx.font = `bold ${s * 0.32}px ${FONT}`;
       ctx.textBaseline = 'middle';
       ctx.fillText(text, 8, s / 2);
     });

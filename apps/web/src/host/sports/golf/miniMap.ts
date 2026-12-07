@@ -4,6 +4,7 @@
  * que se tem na mão (força máxima, sem vento nem efeito).
  */
 import type { GolfHole } from '@festa/game/sports/golf';
+import { FONT } from '../../three/materials';
 
 interface P {
   x: number;
@@ -172,7 +173,7 @@ export class GolfMiniMap {
       g.arc(lx, ly, r, 0, Math.PI * 2);
       g.fill();
       g.stroke();
-      g.font = 'bold 15px "Trebuchet MS", sans-serif';
+      g.font = `bold 15px ${FONT}`;
       g.textAlign = lx > this.W - 70 ? 'right' : 'left';
       g.lineWidth = 4;
       g.strokeStyle = '#1b1033';

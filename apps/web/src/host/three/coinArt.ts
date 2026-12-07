@@ -3,6 +3,7 @@
  * ou um «3» (moeda grande, roxa); borda serrilhada; e uma aura suave para destacar.
  */
 import * as THREE from 'three';
+import { FONT } from './materials';
 
 /** Face da moeda: aro em relevo, fundo com brilho e uma estrela (ou o «3» na grande). */
 function coinFace(big: boolean): THREE.CanvasTexture {
@@ -29,7 +30,7 @@ function coinFace(big: boolean): THREE.CanvasTexture {
   g.arc(cx, cx, cx - 24, Math.PI * 1.05, Math.PI * 1.7);
   g.stroke();
   if (big) {
-    g.font = 'bold 150px Trebuchet MS, Arial, sans-serif';
+    g.font = `bold 150px ${FONT}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.lineWidth = 12;

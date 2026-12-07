@@ -41,7 +41,7 @@ import {
 } from '@festa/game/sports/baseball';
 import { CharacterModel } from '../../three/CharacterModel';
 import { PROPS, pickProp, prop } from '../../three/props';
-import { disposeObject, mesh, textSprite, toon, toonUnique } from '../../three/materials';
+import { disposeObject, FONT, mesh, textSprite, toon, toonUnique } from '../../three/materials';
 import { ease } from '../../three/tweens';
 import { SportStage } from '../SportStage';
 import type { SportContext, SportStanding } from '../types';
@@ -901,14 +901,14 @@ export class BaseballStage extends SportStage {
     c.fillStyle = '#070b18';
     c.fillRect(0, 0, 1024, 512);
     c.fillStyle = '#ffd23f';
-    c.font = 'bold 44px system-ui, sans-serif';
+    c.font = `bold 44px ${FONT}`;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillText('⚾ FESTA PARK', 512, 42);
     const inn = this.game.innings;
     const colW = 70;
     const x0 = 300;
-    c.font = 'bold 34px system-ui, sans-serif';
+    c.font = `bold 34px ${FONT}`;
     c.fillStyle = '#7fb2ff';
     for (let i = 0; i < inn; i++) c.fillText(String(i + 1), x0 + colW * i + colW / 2, 110);
     c.fillText('C', x0 + colW * inn + colW / 2 + 20, 110);
@@ -951,7 +951,7 @@ export class BaseballStage extends SportStage {
     c.fillText(s.bases.map((b) => (b ? '◆' : '◇')).join(' '), 980, 340);
     c.textAlign = 'center';
     c.fillStyle = '#9fd8ff';
-    c.font = 'bold 40px system-ui, sans-serif';
+    c.font = `bold 40px ${FONT}`;
     const bat = this.teams[battingTeam(this.game)];
     const who = bat.length ? `Batedor: ${this.currentBatterName()}` : '';
     c.fillText(who, 512, 410);

@@ -6,7 +6,7 @@
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
 import type { ButtonId } from '@festa/shared';
-import { canvasTexture, mesh, toon } from '../three/materials';
+import { canvasTexture, FONT, mesh, toon } from '../three/materials';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { rankBy } from './rank';
@@ -89,7 +89,7 @@ function picture(kind: number): THREE.Texture {
       c.fillStyle = '#ff3b5c';
       c.fillRect(s * 0.72, s * 0.2, s * 0.12, s * 0.07);
       c.fillStyle = '#1b1033';
-      c.font = `bold ${s * 0.12}px sans-serif`;
+      c.font = `bold ${s * 0.12}px ${FONT}`;
       c.fillText('★', s * 0.08, s * 0.2);
     }
   });

@@ -3,6 +3,8 @@
  * entra na sala com código + nome e depois mostra o que o ecrã principal pedir
  * (o comando, sempre igual, ou um ecrã de espera).
  */
+import '@fontsource-variable/fredoka';
+import '../common/theme.css';
 import './controller.css';
 import { ROOM_CODE_LENGTH } from '@festa/shared';
 import type {

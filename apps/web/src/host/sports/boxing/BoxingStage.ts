@@ -29,7 +29,7 @@ import {
   type PunchKind,
 } from '@festa/game/sports/boxing';
 import { CharacterModel, type CharacterAnim } from '../../three/CharacterModel';
-import { disposeObject, mesh, textSprite, toon, toonUnique } from '../../three/materials';
+import { disposeObject, FONT, mesh, textSprite, toon, toonUnique } from '../../three/materials';
 import { prop } from '../../three/props';
 import { ease } from '../../three/tweens';
 import { SportStage } from '../SportStage';
@@ -883,7 +883,7 @@ export class BoxingStage extends SportStage {
     g.arc(256, 256, 120, 0, Math.PI * 2);
     g.stroke();
     g.fillStyle = '#ff3b5c';
-    g.font = 'bold 72px system-ui, sans-serif';
+    g.font = `bold 72px ${FONT}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillText('FESTA', 256, 256);

@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import type { ButtonId } from '@festa/shared';
 import { getCharacter } from '@festa/game';
 import { drawIcon } from '../../common/icons';
-import { disposeObject, mesh, textSprite, toon } from '../three/materials';
+import { disposeObject, FONT, mesh, textSprite, toon } from '../three/materials';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { rankBy } from './rank';
@@ -70,7 +70,7 @@ function backTexture(): THREE.CanvasTexture {
   g.strokeStyle = '#ffd23f';
   g.lineWidth = 12;
   g.strokeRect(8, 8, 240, 240);
-  g.font = 'bold 120px Trebuchet MS, Arial, sans-serif';
+  g.font = `bold 120px ${FONT}`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillStyle = '#ffd23f';

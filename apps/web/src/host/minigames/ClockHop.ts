@@ -6,7 +6,7 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { canvasTexture, mesh, toon, toonUnique } from '../three/materials';
+import { canvasTexture, FONT, mesh, toon, toonUnique } from '../three/materials';
 import { DuelMinigame, type Duelist } from './DuelMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 
@@ -46,7 +46,7 @@ class ClockHopRun extends DuelMinigame {
           c.fillRect(0, 0, s, s);
           c.translate(s / 2, s / 2);
           c.fillStyle = '#2b1d3a';
-          c.font = 'bold 44px "Trebuchet MS", sans-serif';
+          c.font = `bold 44px ${FONT}`;
           c.textAlign = 'center';
           c.textBaseline = 'middle';
           for (let h = 1; h <= 12; h++) {

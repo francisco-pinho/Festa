@@ -1,0 +1,22 @@
+/*
+ * Tipo de letra e paleta de todo o jogo: ecrã grande (#ui), telemóvel e página /ver.
+ * A fonte vem empacotada (@fontsource-variable/fredoka), por isso funciona em LAN sem internet.
+ * O texto desenhado em canvas (FONT em host/three/materials.ts) usa a mesma fonte.
+ */
+:root {
+  --font: 'Fredoka Variable', 'Trebuchet MS', system-ui, sans-serif;
+  --bg: #10173a;
+  --panel: #1b2452;
+  --panel-light: #2a3672;
+  /* Contornos de texto e texto escuro sobre botões claros. */
+  --ink: #0a0f2a;
+  --text: #ffffff;
+  --dim: #a9b6e8;
+  --faint: color-mix(in srgb, var(--dim) 55%, var(--panel));
+  --gold: #ffc83d;
+  --pink: #ff5fa2;
+  --good: #3ddc97;
+  --danger: #ff5d6c;
+  /* Painéis do ecrã grande, por cima do cenário 3D. */
+  --glass: color-mix(in srgb, var(--panel) 88%, transparent);
+}
