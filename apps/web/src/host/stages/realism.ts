@@ -145,8 +145,17 @@ export function addGrassField(board: Board, group: THREE.Group, bounds: { minX: 
 /**
  * Relva 3D num anel plano (o chão à volta dos minijogos), de `r0` a `r1` à volta de `center`, com a
  * cor do chão. Mais densa perto da zona de jogo; ao longe os tufos encolhem sozinhos.
+ * `avoid`: sítios onde não nasce (debaixo de pedras, casas…).
  */
-export function addGrassRing(parent: THREE.Object3D, center: THREE.Vector3, r0: number, r1: number, ground: THREE.ColorRepresentation, max = 4000): THREE.InstancedMesh | null {
+export function addGrassRing(
+  parent: THREE.Object3D,
+  center: THREE.Vector3,
+  r0: number,
+  r1: number,
+  ground: THREE.ColorRepresentation,
+  max = 4000,
+  avoid?: (x: number, z: number) => boolean,
+): THREE.InstancedMesh | null {
   const r = rand(31);
   const c = new THREE.Color(ground);
   const mats: THREE.Matrix4[] = [];
@@ -157,7 +166,7 @@ export function addGrassRing(parent: THREE.Object3D, center: THREE.Vector3, r0: 
     const rad = r0 + (r1 - r0) * r() ** 1.6;
     const a = r() * Math.PI * 2;
     p.set(center.x + Math.cos(a) * rad, center.y, center.z + Math.sin(a) * rad);
-    if (sparse(p.x, p.z, r)) continue;
+    if (sparse(p.x, p.z, r) || avoid?.(p.x, p.z)) continue;
     addTuft(mats, colors, p, c, r);
   }
   return grassMesh(parent, mats, colors);

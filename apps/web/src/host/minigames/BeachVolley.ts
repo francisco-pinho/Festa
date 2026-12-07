@@ -125,7 +125,7 @@ class VolleyRun extends ArenaMinigame {
     // Faixa de areia molhada junto à água.
     const shoreZ = sand.position.z - depth / 2;
     const wet = mesh(new THREE.BoxGeometry(HX * 2 + 70, 1, 3), surface('sand', '#d9b56b', { rough: 0.55, bump: 0.5 }), { cast: false, receive: true });
-    wet.position.set(0, -0.52, shoreZ + 1.5);
+    wet.position.set(0, -0.49, shoreZ + 1.5); // 1 cm acima da areia seca (senão ficava escondida dentro dela)
     this.scene.add(wet);
     // Palmeiras atrás do campo e dos lados; chapéus de sol e toalhas entre elas.
     const rng = this.ctx.rng;

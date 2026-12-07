@@ -90,6 +90,41 @@ function look(theme: Theme): Look {
 }
 
 /**
+ * Sítios já ocupados no chão (círculos), para não pôr coisas umas dentro das outras (prédios
+ * dentro de prédios, carros dentro de casas). Árvores e plantas podem encostar (as copas cruzam-se
+ * como num bosque a sério): só conta o tronco.
+ */
+export class GroundSpots {
+  private readonly taken: { x: number; z: number; r: number }[] = [];
+
+  /** Raio de `o` no chão (antes de rodar; folga para os cantos ao rodar). */
+  static radius(o: THREE.Object3D): number {
+    const s = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());
+    const name = String(o.userData.prop ?? '').split('/').pop() ?? '';
+    const soft = /^(tree|trees|palm|bush|grass|plant|flower)/i.test(name);
+    return Math.max(s.x, s.z) * (soft ? 0.22 : 0.62);
+  }
+
+  /** Cabe `o` em (x, z) sem entrar noutra coisa? Se couber, o sítio fica marcado. */
+  claim(o: THREE.Object3D, x: number, z: number): boolean {
+    const r = GroundSpots.radius(o);
+    if (this.taken.some((t) => Math.hypot(t.x - x, t.z - z) < t.r + r)) return false;
+    this.taken.push({ x, z, r });
+    return true;
+  }
+
+  /** Marca o sítio de `o` sem ver se cabe (coisas que têm de estar ali). */
+  mark(o: THREE.Object3D, x: number, z: number): void {
+    this.taken.push({ x, z, r: GroundSpots.radius(o) });
+  }
+
+  /** O ponto fica debaixo de alguma coisa? */
+  covered(x: number, z: number): boolean {
+    return this.taken.some((t) => Math.hypot(t.x - x, t.z - z) < t.r);
+  }
+}
+
+/**
  * Monta o cenário à volta de uma zona de jogo de raio `radius` (centrada em `center`).
  * `water` = há água à volta da zona de jogo: o chão começa um pouco mais longe (deixa ver a água).
  */
@@ -116,19 +151,25 @@ export function themeScenery(
     rim.receiveShadow = true;
     scene.add(rim);
   }
-  // Relva a sério (tufos ao vento) para lá da faixa.
-  if (lk.floor === 'grass' && settings.value.graphics !== 'baixo')
-    addGrassRing(scene, new THREE.Vector3(c.x, -0.02, c.z), inner + (lk.rim ? 2.4 : 0.3), inner + 18, lk.ground, settings.value.graphics === 'alto' ? 4000 : 2000);
+  const spots = new GroundSpots();
   const place = (keys: readonly string[], n: number, r0: number, r1: number, h: [number, number]) => {
     for (let i = 0; i < n; i++) {
       // `behind`: só atrás e dos lados (a câmara está à frente, em +Z, e não pode ficar tapada).
-      const a = opts.behind ? Math.PI * 0.92 + (i / n) * Math.PI * 1.16 + rng.next() * 0.1 : (i / n) * Math.PI * 2 + rng.next() * 0.3;
+      const a0 = opts.behind ? Math.PI * 0.92 + (i / n) * Math.PI * 1.16 + rng.next() * 0.1 : (i / n) * Math.PI * 2 + rng.next() * 0.3;
       const o = pickProp(keys, rng.next(), { height: h[0] + rng.next() * (h[1] - h[0]) });
       if (!o) continue;
-      const r = r0 + rng.next() * (r1 - r0);
-      o.position.set(c.x + Math.cos(a) * r, 0, c.z + Math.sin(a) * r);
-      o.rotation.y = rng.next() * Math.PI * 2;
-      scene.add(o);
+      // Sítio ocupado: tenta um pouco ao lado e mais para trás (o chão vai até 40 m); senão, não põe.
+      for (let t = 0; t < 10; t++) {
+        const a = a0 + (rng.next() - 0.5) * 0.12 * t;
+        const r = Math.min(inner + 36, r0 + rng.next() * (r1 - r0) + t * 1.6);
+        const x = c.x + Math.cos(a) * r;
+        const z = c.z + Math.sin(a) * r;
+        if (!spots.claim(o, x, z)) continue;
+        o.position.set(x, 0, z);
+        o.rotation.y = rng.next() * Math.PI * 2;
+        scene.add(o);
+        break;
+      }
     }
   };
   const count = opts.count ?? 24;
@@ -136,6 +177,9 @@ export function themeScenery(
   place(lk.big, Math.round(count * 0.8), inner + 5, inner + 11, [4, 7.5]);
   // Fundo fechado: muitas coisas altas lá atrás.
   place(lk.back, 30, inner + 16, inner + 24, lk.backH);
+  // Relva a sério (tufos ao vento) para lá da faixa, fora das pedras, casas e afins.
+  if (lk.floor === 'grass' && settings.value.graphics !== 'baixo')
+    addGrassRing(scene, new THREE.Vector3(c.x, -0.02, c.z), inner + (lk.rim ? 2.4 : 0.3), inner + 18, lk.ground, settings.value.graphics === 'alto' ? 4000 : 2000, (x, z) => spots.covered(x, z));
 }
 
 /** Adereços do tema (para minijogos que montam o seu próprio cenário, ex.: a floresta da Pontaria). */

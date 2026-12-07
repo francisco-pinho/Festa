@@ -11,7 +11,7 @@ import { hasProp, pickProp, prop } from '../three/props';
 import { getCharacter } from '@festa/game';
 import { DuelMinigame, type Duelist } from './DuelMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
-import { bunting, swayBunting, themeFloor, themeProps } from './scenery';
+import { bunting, GroundSpots, swayBunting, themeFloor, themeProps } from './scenery';
 import { surface } from '../three/surfaces';
 
 const SHOTS = 5;
@@ -198,13 +198,22 @@ class MarksmanRun extends DuelMinigame {
       ...bunting(this.scene, new THREE.Vector3(-9, 4.85, -5), new THREE.Vector3(9, 4.85, -5), { sag: 1.1 }),
       ...bunting(this.scene, new THREE.Vector3(1, 5.25, -4.2), new THREE.Vector3(1, 5.25, 4.2), { sag: 0.7 }),
     ];
-    // Árvores, barris, caixotes e tendas (modelos dos packs, se estiverem carregados)
-    const place = (obj: THREE.Object3D | null, x: number, z: number, rotY = 0) => {
+    // Árvores, barris, caixotes e tendas (modelos dos packs, se estiverem carregados).
+    // Primeiro o que tem sítio certo; o resto só onde couber (nada dentro de nada).
+    const spots = new GroundSpots();
+    const place = (obj: THREE.Object3D | null, x: number, z: number, rotY = 0, fixed = false) => {
       if (!obj) return;
+      if (fixed) spots.mark(obj, x, z);
+      else if (!spots.claim(obj, x, z)) return;
       obj.position.set(x, 0, z);
       obj.rotation.y = rotY;
       this.scene.add(obj);
     };
+    place(pickProp(['kaykit-medieval/tent'], rng.next(), { height: 2.6 }), -11, -5, 0.6, true); // afastada para não tapar a câmara (atrás dos arqueiros)
+    place(pickProp(['kaykit-medieval/barrel', 'kenney-pirate/barrel'], 0, { height: 1 }) ?? barrel(), -8.2, 2.6, 0, true);
+    place(pickProp(['kaykit-medieval/barrel', 'kenney-pirate/barrel'], 0.5, { height: 1 }) ?? barrel(), -8.9, 3.3, 0, true);
+    place(pickProp(['kaykit-medieval/crate_A_big', 'kenney-pirate/crate'], 0, { height: 0.9 }), 9.5, 3, 0.4, true);
+    place(pickProp(['kaykit-medieval/flag_red'], 0, { height: 3 }), -8, -3.5, 0, true);
     // Cenário do mapa à volta (árvores na ilha e no parque, rochas e árvores secas no vulcão,
     // prédios e carros na cidade…): atrás dos alvos e dos dois lados, cerrado, para não se ver o infinito.
     const theme = themeProps(this.ctx.theme);
@@ -221,11 +230,6 @@ class MarksmanRun extends DuelMinigame {
       const sz = i % 2 ? 1 : -1;
       place(pickProp(theme.small, rng.next(), { height: 0.6 + rng.next() * 0.8 }), -18 + rng.next() * 30, sz * (6.4 + rng.next() * 1.4), rng.next() * 6);
     }
-    place(pickProp(['kaykit-medieval/tent'], rng.next(), { height: 2.6 }), -11, -5, 0.6); // afastada para não tapar a câmara (atrás dos arqueiros)
-    place(pickProp(['kaykit-medieval/barrel', 'kenney-pirate/barrel'], 0, { height: 1 }) ?? barrel(), -8.2, 2.6);
-    place(pickProp(['kaykit-medieval/barrel', 'kenney-pirate/barrel'], 0.5, { height: 1 }) ?? barrel(), -8.9, 3.3);
-    place(pickProp(['kaykit-medieval/crate_A_big', 'kenney-pirate/crate'], 0, { height: 0.9 }), 9.5, 3, 0.4);
-    place(pickProp(['kaykit-medieval/flag_red'], 0, { height: 3 }), -8, -3.5);
   }
 
   private newAim(s: Shooter): void {

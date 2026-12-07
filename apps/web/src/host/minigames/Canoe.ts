@@ -10,7 +10,7 @@ import { pickProp, prop } from '../three/props';
 import { Water } from '../stages/environment';
 import { TEAM_COLORS } from './ArenaMinigame';
 import { RowMinigame, type Rower } from './RowMinigame';
-import { themeProps, themeSlab } from './scenery';
+import { GroundSpots, themeProps, themeSlab } from './scenery';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { surface } from '../three/surfaces';
 
@@ -53,6 +53,7 @@ class CanoeRun extends RowMinigame {
     this.scene.add(this.water.mesh);
     // Margens com o cenário do mapa (árvores, rochas, prédios…)
     const theme = themeProps(ctx.theme);
+    const spots = new GroundSpots();
     for (const side of [-1, 1]) {
       const bankGeo = new THREE.BoxGeometry(90, 1.2, 8);
       const bank = mesh(bankGeo, themeSlab(ctx.theme, bankGeo), { receive: true });
@@ -67,7 +68,11 @@ class CanoeRun extends RowMinigame {
             ? pickProp(theme.small, ctx.rng.next(), { height: 0.6 + ctx.rng.next() * 0.8 })
             : pickProp(theme.tall, ctx.rng.next(), { height: 3.5 + ctx.rng.next() * 3.5 });
         if (!t) continue;
-        t.position.set(-40 + i * 5.3 + ctx.rng.next() * 2, 0.4, side * (near ? 8 + ctx.rng.next() * 1.5 : 8 + ctx.rng.next() * 4));
+        const x = -40 + i * 5.3 + ctx.rng.next() * 2;
+        const z = side * (near ? 8 + ctx.rng.next() * 1.5 : 8 + ctx.rng.next() * 4);
+        // Prédios e rochas grandes não entram uns nos outros.
+        if (!spots.claim(t, x, z)) continue;
+        t.position.set(x, 0.4, z);
         this.scene.add(t);
       }
     }
