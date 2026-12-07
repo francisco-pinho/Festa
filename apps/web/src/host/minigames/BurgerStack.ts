@@ -10,6 +10,7 @@ import { disposeObject, mesh, toon } from '../three/materials';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { rankBy } from './rank';
+import { surface } from '../three/surfaces';
 
 type Kind = 'patty' | 'cheese' | 'lettuce' | 'tomato' | 'onion';
 const KINDS: Kind[] = ['patty', 'cheese', 'lettuce', 'tomato', 'patty', 'onion'];
@@ -72,7 +73,7 @@ class BurgerStackRun extends RowMinigame {
     this.cooks = this.row.map((r) => {
       r.model.root.position.z = -1.1;
       // Mesa com prato e o pão de baixo.
-      const table = mesh(new THREE.BoxGeometry(1.8, TABLE_Y, 1.2), toon('#b8743f'), { receive: true });
+      const table = mesh(new THREE.BoxGeometry(1.8, TABLE_Y, 1.2), surface('wood', '#b8743f'), { receive: true });
       table.position.set(r.x, TABLE_Y / 2, 0.4);
       const plate = mesh(new THREE.CylinderGeometry(R * 1.5, R * 1.3, 0.06, 20), toon('#f4f1ea'));
       plate.position.set(r.x, TABLE_Y + 0.03, 0.4);

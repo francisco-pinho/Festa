@@ -211,6 +211,8 @@ export class Engine {
       const mats = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
       for (const m of mats ? [mats].flat() : []) {
         for (const v of Object.values(m)) upload(v);
+        // Texturas que só entram pelo shader (three/surfaces.ts).
+        for (const t of (m.userData.textures as THREE.Texture[] | undefined) ?? []) upload(t);
         const u = (m as THREE.ShaderMaterial).uniforms;
         if (u) for (const x of Object.values(u)) upload(x.value);
       }

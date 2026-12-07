@@ -12,6 +12,7 @@ import { prop } from '../three/props';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { rankBy } from './rank';
+import { surface } from '../three/surfaces';
 
 const START_Z = 2.5;
 /** Distância máxima (força 1) e travagem da bola. */
@@ -46,7 +47,7 @@ class RightForceRun extends RowMinigame {
     const n = this.row.length;
     const width = n * 2.6 + 1;
     // Pista comprida com marcas de metro a metro
-    const track = mesh(new THREE.BoxGeometry(width, 0.1, MAX_DIST + 6), toon('#d9c08a'), { cast: false, receive: true });
+    const track = mesh(new THREE.BoxGeometry(width, 0.1, MAX_DIST + 6), surface('clay', '#d9c08a'), { cast: false, receive: true });
     track.position.set(0, 0.03, START_Z - (MAX_DIST + 6) / 2 + 1.5);
     this.scene.add(track);
     for (let m = 2; m <= MAX_DIST; m += 2) {

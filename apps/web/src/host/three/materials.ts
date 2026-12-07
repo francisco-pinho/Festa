@@ -119,6 +119,8 @@ export function disposeObject(obj: THREE.Object3D): void {
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       for (const m of mats) {
         if ([...cache.values()].includes(m as THREE.MeshToonMaterial)) continue;
+        // Superfícies partilhadas (three/surfaces.ts): servem para os próximos cenários.
+        if (m.userData.shared) continue;
         (m as THREE.MeshBasicMaterial).map?.dispose();
         m.dispose();
       }

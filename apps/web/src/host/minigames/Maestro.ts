@@ -8,9 +8,10 @@ import * as THREE from 'three';
 import type { ButtonId } from '@festa/shared';
 import { CharacterModel } from '../three/CharacterModel';
 import { NARRATOR } from '../three/characterAssets';
-import { disposeObject, mesh, textSprite, toon } from '../three/materials';
+import { disposeObject, mesh, textSprite } from '../three/materials';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
+import { slab, surface } from '../three/surfaces';
 
 type Dir = 'up' | 'down' | 'left' | 'right';
 const DIRS: Dir[] = ['up', 'down', 'left', 'right'];
@@ -46,7 +47,8 @@ class MaestroRun extends RowMinigame {
     super(ctx, { spacing: 2.3 });
     // Os jogadores ficam mais à frente; o maestro num estrado ao fundo.
     for (const r of this.row) r.model.root.position.z = 2.5;
-    const podium = mesh(new THREE.CylinderGeometry(1.6, 1.8, 0.7, 24), toon('#7a3fd1'));
+    const podiumGeo = new THREE.CylinderGeometry(1.6, 1.8, 0.7, 24);
+    const podium = mesh(podiumGeo, slab(podiumGeo, surface('planks', '#7a3fd1', { detail: 0.8 }), surface('paint', '#7a3fd1')));
     podium.position.set(0, 0.35, -3);
     this.scene.add(podium);
     this.maestro = new CharacterModel(NARRATOR);

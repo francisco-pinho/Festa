@@ -11,6 +11,7 @@ import { TEAM_COLORS } from './ArenaMinigame';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { PROPS, pickProp } from '../three/props';
+import { surface } from '../three/surfaces';
 
 const W = 3.2; // largura da pista
 const PUSH = 3.2; // segundos de empurrão
@@ -52,7 +53,7 @@ class BobsledRun extends RowMinigame {
 
   constructor(ctx: MinigameContext) {
     super(ctx, { ground: null, decor: false });
-    const snow = mesh(new THREE.PlaneGeometry(200, 260), toon('#f4f8ff'), { cast: false, receive: true });
+    const snow = mesh(new THREE.PlaneGeometry(200, 260), surface('snow', '#f4f8ff'), { cast: false, receive: true });
     snow.rotation.x = -Math.PI / 2;
     snow.position.set(0, -0.6, -60);
     this.scene.add(snow);
@@ -136,7 +137,7 @@ class BobsledRun extends RowMinigame {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setIndex(idx);
     geo.computeVertexNormals();
-    const ice = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ color: '#cfeeff', roughness: 0.1, clearcoat: 1, side: THREE.DoubleSide }));
+    const ice = new THREE.Mesh(geo, surface('ice', '#cfeeff', { rough: 0.1, physical: { clearcoat: 1, side: THREE.DoubleSide } }));
     ice.receiveShadow = true;
     this.scene.add(ice);
     for (const pts of [wallL, wallR]) {

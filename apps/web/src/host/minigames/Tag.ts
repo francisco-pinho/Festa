@@ -17,6 +17,7 @@ import { ArenaMinigame, type Actor } from './ArenaMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { themeScenery } from './scenery';
 import { explode } from '../three/explosion';
+import { surface, type SurfaceKind } from '../three/surfaces';
 
 interface Pillar {
   x: number;
@@ -45,6 +46,7 @@ interface Blast {
 /** Como fica a arena em cada ronda. */
 interface Layout {
   floor: string;
+  floorKind: SurfaceKind;
   pillars: Pillar[];
   patches: Patch[];
   /** Segundos entre minas e máximo de minas ao mesmo tempo. */
@@ -65,6 +67,7 @@ const BAR_LEN = 7.5;
 const LAYOUTS: Layout[] = [
   {
     floor: '#7ccf5b',
+    floorKind: 'grass',
     pillars: [
       { x: -5, z: -4, r: 1.4 },
       { x: 5, z: -4, r: 1.4 },
@@ -83,6 +86,7 @@ const LAYOUTS: Layout[] = [
   },
   {
     floor: '#e3eef5',
+    floorKind: 'snow',
     pillars: [
       { x: 0, z: 0, r: 1.5 },
       { x: -8, z: -6.5, r: 1.2 },
@@ -102,6 +106,7 @@ const LAYOUTS: Layout[] = [
   },
   {
     floor: '#d9b77a',
+    floorKind: 'sand',
     pillars: [
       { x: 0, z: 0, r: 1.5 },
       { x: -6, z: -5.5, r: 1.1 },
@@ -139,19 +144,19 @@ class TagRun extends ArenaMinigame {
     this.roundNo = Math.min(LAYOUTS.length, Math.max(1, ctx.round ?? 1));
     this.layout = LAYOUTS[this.roundNo - 1]!;
     this.dashCooldownTime = 1.6;
-    const floor = mesh(new THREE.BoxGeometry(HALF * 2 + 2, 1, HALF * 2 + 2), toon(this.layout.floor), { cast: false, receive: true });
+    const floor = mesh(new THREE.BoxGeometry(HALF * 2 + 2, 1, HALF * 2 + 2), surface(this.layout.floorKind, this.layout.floor), { cast: false, receive: true });
     floor.position.y = -0.5;
     this.scene.add(floor);
     for (const side of [-1, 1]) {
       for (const axis of ['x', 'z'] as const) {
-        const wall = mesh(new THREE.BoxGeometry(axis === 'x' ? 0.6 : HALF * 2 + 2, 1, axis === 'x' ? HALF * 2 + 2 : 0.6), toonUnique('#c98b4f'));
+        const wall = mesh(new THREE.BoxGeometry(axis === 'x' ? 0.6 : HALF * 2 + 2, 1, axis === 'x' ? HALF * 2 + 2 : 0.6), surface('brick', '#c98b4f'));
         wall.position.set(axis === 'x' ? side * (HALF + 0.3) : 0, 0.5, axis === 'z' ? side * (HALF + 0.3) : 0);
         this.scene.add(wall);
         this.walls.push({ mesh: wall, axis, side });
       }
     }
     for (const p of this.layout.pillars) {
-      const pillar = mesh(new THREE.CylinderGeometry(p.r, p.r * 1.1, 2.4, 20), toon('#9aa3ad'));
+      const pillar = mesh(new THREE.CylinderGeometry(p.r, p.r * 1.1, 2.4, 20), surface('stone', '#9aa3ad'));
       pillar.position.set(p.x, 1.2, p.z);
       this.scene.add(pillar);
     }
@@ -159,7 +164,7 @@ class TagRun extends ArenaMinigame {
     for (const p of this.layout.patches) {
       const m = mesh(
         new THREE.CylinderGeometry(p.r, p.r, 0.05, 32),
-        p.kind === 'mud' ? toonUnique('#6b4a2b') : toonUnique('#bfe9ff', { emissive: '#bfe9ff', emissiveIntensity: 0.15 }),
+        p.kind === 'mud' ? surface('dirt', '#6b4a2b', { rough: 0.45 }) : surface('ice', '#bfe9ff', { params: { emissive: '#bfe9ff', emissiveIntensity: 0.15 } }),
         { cast: false, receive: true },
       );
       m.position.set(p.x, 0.03, p.z);

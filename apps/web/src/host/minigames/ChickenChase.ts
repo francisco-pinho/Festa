@@ -9,7 +9,8 @@ import * as THREE from 'three';
 import { mesh, toon, toonUnique } from '../three/materials';
 import { ArenaMinigame, type Actor } from './ArenaMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
-import { themeGround, themeScenery } from './scenery';
+import { themeScenery, themeSlab } from './scenery';
+import { surface } from '../three/surfaces';
 
 const R = 8;
 const CATCH = 0.95;
@@ -57,11 +58,13 @@ class ChickenChaseRun extends ArenaMinigame {
 
   constructor(ctx: MinigameContext) {
     super(ctx);
-    const floor = mesh(new THREE.CylinderGeometry(R + 0.6, R + 0.6, 0.4, 48), toon(themeGround(ctx.theme)), { receive: true, cast: false });
+    const floorGeo = new THREE.CylinderGeometry(R + 0.6, R + 0.6, 0.4, 48);
+    const floor = mesh(floorGeo, themeSlab(ctx.theme, floorGeo), { receive: true, cast: false });
     floor.position.y = -0.2;
     this.scene.add(floor);
     // Cerca de madeira à volta.
-    const wood = toon('#a0703c');
+    const wood = surface('wood', '#a0703c', { along: 'y' });
+    const railWood = surface('wood', '#a0703c');
     for (let i = 0; i < 40; i++) {
       const a = (i / 40) * Math.PI * 2;
       const post = mesh(new THREE.BoxGeometry(0.16, 0.9, 0.16), wood);
@@ -69,7 +72,7 @@ class ChickenChaseRun extends ArenaMinigame {
       this.scene.add(post);
     }
     for (const y of [0.35, 0.75]) {
-      const rail = mesh(new THREE.TorusGeometry(R + 0.3, 0.05, 6, 64), wood, { cast: false });
+      const rail = mesh(new THREE.TorusGeometry(R + 0.3, 0.05, 6, 64), railWood, { cast: false });
       rail.rotation.x = Math.PI / 2;
       rail.position.y = y;
       this.scene.add(rail);

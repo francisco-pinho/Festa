@@ -11,6 +11,7 @@ import { ArenaMinigame, type Actor } from './ArenaMinigame';
 import { ringDecor } from './scenery';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { explode } from '../three/explosion';
+import { slab, surface } from '../three/surfaces';
 
 const R = 9;
 /** Distância a que se pode passar a bomba (Ⓑ). */
@@ -33,7 +34,8 @@ class HotPotatoRun extends ArenaMinigame {
 
   constructor(ctx: MinigameContext) {
     super(ctx);
-    const floor = mesh(new THREE.CylinderGeometry(R, R + 0.4, 1, 48), toon('#c9a26b'), { receive: true });
+    const floorGeo = new THREE.CylinderGeometry(R, R + 0.4, 1, 48);
+    const floor = mesh(floorGeo, slab(floorGeo, surface('dirt', '#c9a26b'), surface('rock', '#a5814f')), { receive: true });
     floor.position.y = -0.5;
     this.scene.add(floor);
     ringDecor(this.scene, ctx.rng, R + 6, 24, { ground: '#000', theme: ctx.theme });

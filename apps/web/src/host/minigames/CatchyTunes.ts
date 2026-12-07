@@ -11,6 +11,7 @@ import { ArenaMinigame, type Actor } from './ArenaMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { themeScenery } from './scenery';
 import { rankBy } from './rank';
+import { slab, surface } from '../three/surfaces';
 
 const R = 8.5;
 const START_Y = 16;
@@ -70,7 +71,8 @@ class CatchyTunesRun extends ArenaMinigame {
   constructor(ctx: MinigameContext) {
     super(ctx);
     // Palco redondo branco com teclas de piano à volta.
-    const stage = mesh(new THREE.CylinderGeometry(R + 0.4, R + 0.8, 1, 48), toon('#f4f1ea'), { receive: true, cast: false });
+    const stageGeo = new THREE.CylinderGeometry(R + 0.4, R + 0.8, 1, 48);
+    const stage = mesh(stageGeo, slab(stageGeo, surface('planks', '#f4f1ea', { detail: 0.7 }), surface('paint', '#f4f1ea')), { receive: true, cast: false });
     stage.position.y = -0.5;
     this.scene.add(stage);
     const keys = 56;

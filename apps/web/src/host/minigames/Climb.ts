@@ -11,6 +11,7 @@ import { mesh, toon, toonUnique } from '../three/materials';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { rankBy } from './rank';
+import { surface } from '../three/surfaces';
 
 const LANE = 2.2;
 const COLS = [-0.65, 0, 0.65];
@@ -47,7 +48,7 @@ class ClimbRun extends RowMinigame {
   private next = 1.5;
   private winner: Climber | null = null;
   private readonly rockGeo = new THREE.DodecahedronGeometry(0.38, 0);
-  private readonly rockMat = toon('#7a6a5a');
+  private readonly rockMat = surface('rock', '#7a6a5a', { local: true });
   private readonly markerGeo = new THREE.BoxGeometry(0.5, 0.18, 0.1);
   private camY = 3;
 
@@ -55,7 +56,7 @@ class ClimbRun extends RowMinigame {
     super(ctx, { spacing: LANE, decor: false });
     const width = this.row.length * LANE + 1;
     // Parede com presas coloridas e uma faixa clara a separar as pistas.
-    const wall = mesh(new THREE.BoxGeometry(width, TOP + 3, 0.6), toon('#b9a48a'), { receive: true });
+    const wall = mesh(new THREE.BoxGeometry(width, TOP + 3, 0.6), surface('rock', '#b9a48a'), { receive: true });
     wall.position.set(0, (TOP + 3) / 2, WALL_Z - 0.3);
     this.scene.add(wall);
     const holdColors = ['#ff3b5c', '#2f7dff', '#ffd23f', '#25c26b', '#ff8a3a', '#7a3fd1'];
@@ -71,7 +72,7 @@ class ClimbRun extends RowMinigame {
       this.scene.add(line);
     }
     // Topo: beiral com bandeirinhas.
-    const ledge = mesh(new THREE.BoxGeometry(width, 0.3, 1.4), toon('#8a6a4a'));
+    const ledge = mesh(new THREE.BoxGeometry(width, 0.3, 1.4), surface('wood', '#8a6a4a'));
     ledge.position.set(0, TOP + 0.15, WALL_Z + 0.2);
     this.scene.add(ledge);
     for (const r of this.row) {

@@ -10,8 +10,9 @@ import { pickProp, prop } from '../three/props';
 import { Water } from '../stages/environment';
 import { TEAM_COLORS } from './ArenaMinigame';
 import { RowMinigame, type Rower } from './RowMinigame';
-import { themeGround, themeProps } from './scenery';
+import { themeProps, themeSlab } from './scenery';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
+import { surface } from '../three/surfaces';
 
 const START = -24;
 /** Duração de uma remada (pá à frente → puxa para trás → levanta e volta). */
@@ -53,7 +54,8 @@ class CanoeRun extends RowMinigame {
     // Margens com o cenário do mapa (árvores, rochas, prédios…)
     const theme = themeProps(ctx.theme);
     for (const side of [-1, 1]) {
-      const bank = mesh(new THREE.BoxGeometry(90, 1.2, 8), toon(themeGround(ctx.theme)), { receive: true });
+      const bankGeo = new THREE.BoxGeometry(90, 1.2, 8);
+      const bank = mesh(bankGeo, themeSlab(ctx.theme, bankGeo), { receive: true });
       bank.position.set(0, -0.2, side * 10);
       this.scene.add(bank);
       // Na margem do lado da câmara só plantas baixas (as árvores tapavam a vista).
@@ -83,7 +85,7 @@ class CanoeRun extends RowMinigame {
         this.scene.add(flag);
         continue;
       }
-      const post = mesh(new THREE.CylinderGeometry(0.15, 0.15, 4, 8), toon('#ff3b5c'));
+      const post = mesh(new THREE.CylinderGeometry(0.15, 0.15, 4, 8), surface('paint', '#ff3b5c'));
       post.position.set(FINISH, 2, side * 6.5);
       this.scene.add(post);
     }

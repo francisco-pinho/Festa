@@ -9,6 +9,7 @@ import { mesh, toon, toonUnique } from '../three/materials';
 import { ArenaMinigame, TEAM_COLORS, type Actor } from './ArenaMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { themeScenery } from './scenery';
+import { surface } from '../three/surfaces';
 
 const HX = 11; // meio comprimento do campo
 const HZ = 6.5; // meia largura
@@ -31,7 +32,7 @@ class ShellSoccerRun extends ArenaMinigame {
     this.dashCooldownTime = 0.9;
     // Relvado às riscas, linhas e balizas
     for (let i = 0; i < 8; i++) {
-      const stripe = mesh(new THREE.BoxGeometry((HX * 2) / 8, 1, HZ * 2), toon(i % 2 ? '#5fbf4a' : '#6dcc56'), { cast: false, receive: true });
+      const stripe = mesh(new THREE.BoxGeometry((HX * 2) / 8, 1, HZ * 2), surface('grass', i % 2 ? '#5fbf4a' : '#6dcc56', { detail: 0.8 }), { cast: false, receive: true });
       stripe.position.set(-HX + (i + 0.5) * ((HX * 2) / 8), -0.5, 0);
       this.scene.add(stripe);
     }
@@ -66,11 +67,11 @@ class ShellSoccerRun extends ArenaMinigame {
       this.scene.add(goal);
       // Paredes do campo (fora da boca da baliza)
       for (const gz of [-1, 1]) {
-        const wall = mesh(new THREE.BoxGeometry(0.4, 0.8, HZ - GOAL), toon('#e9e2c9'));
+        const wall = mesh(new THREE.BoxGeometry(0.4, 0.8, HZ - GOAL), surface('paint', '#e9e2c9'));
         wall.position.set(side * (HX + 0.2), 0.4, gz * (GOAL + (HZ - GOAL) / 2));
         this.scene.add(wall);
       }
-      const longWall = mesh(new THREE.BoxGeometry(HX * 2 + 0.8, 0.8, 0.4), toon('#e9e2c9'));
+      const longWall = mesh(new THREE.BoxGeometry(HX * 2 + 0.8, 0.8, 0.4), surface('paint', '#e9e2c9'));
       longWall.position.set(0, 0.4, side * (HZ + 0.2));
       this.scene.add(longWall);
     }

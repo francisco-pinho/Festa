@@ -10,6 +10,7 @@ import type { ButtonId } from '@festa/shared';
 import { disposeObject, mesh, textSprite, toon, toonUnique } from '../three/materials';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
+import { surface } from '../three/surfaces';
 
 const DOOR_X = [-3.4, 0, 3.4];
 const KEYS: ButtonId[] = ['left', 'up', 'right'];
@@ -70,7 +71,7 @@ class GhostHallRun extends RowMinigame {
   private banner: THREE.Sprite | null = null;
 
   constructor(ctx: MinigameContext) {
-    super(ctx, { spacing: SPACING, ground: '#6b5a7a', decor: false });
+    super(ctx, { spacing: SPACING, ground: '#6b5a7a', floor: 'planks', decor: false });
     this.scene.background = new THREE.Color('#2a2140');
     this.scene.fog = new THREE.Fog('#2a2140', 18, 45);
     for (const r of this.row) {
@@ -124,7 +125,7 @@ class GhostHallRun extends RowMinigame {
     }
     this.room++;
     const colors = PALETTES[(this.room - 1) % PALETTES.length]!;
-    const wall = mesh(new THREE.BoxGeometry(12, 5, 0.4), toon('#4a3f5c'), { receive: true });
+    const wall = mesh(new THREE.BoxGeometry(12, 5, 0.4), surface('brick', '#4a3f5c', { accent: '#6b6275' }), { receive: true });
     wall.position.set(0, 2.5, WALL_Z);
     this.hall.add(wall);
     const ghosts = this.room >= 4 ? 2 : 1;
@@ -133,14 +134,15 @@ class GhostHallRun extends RowMinigame {
       // Vão escuro atrás da porta.
       const hole = mesh(new THREE.BoxGeometry(1.9, 3, 0.1), toon('#120c1f'), { cast: false });
       hole.position.set(x, 1.5, WALL_Z + 0.16);
-      const frame = mesh(new THREE.BoxGeometry(2.2, 3.3, 0.3), toon('#2b2236'));
+      const frame = mesh(new THREE.BoxGeometry(2.2, 3.3, 0.3), surface('wood', '#2b2236', { along: 'y' }));
       frame.position.set(x, 1.65, WALL_Z + 0.1);
       const num = textSprite(['◀', '▲', '▶'][i]!, { height: 0.6, color: '#ffffff', stroke: '#1d1433', inWorld: true });
       num.position.set(x, 3.8, WALL_Z + 0.4);
       // A porta roda à volta da dobradiça (lado esquerdo).
       const pivot = new THREE.Group();
       pivot.position.set(x - 0.92, 0, WALL_Z + 0.32);
-      const panel = mesh(new THREE.BoxGeometry(1.84, 2.95, 0.12), toon(colors[i]!));
+      // `local`: a porta abre, as tábuas vão com ela.
+      const panel = mesh(new THREE.BoxGeometry(1.84, 2.95, 0.12), surface('planks', colors[i]!, { local: true, along: 'y' }));
       panel.position.set(0.92, 1.5, 0);
       const knob = mesh(new THREE.SphereGeometry(0.09, 10, 8), toon('#ffd23f'));
       knob.position.set(1.6, 1.4, 0.1);

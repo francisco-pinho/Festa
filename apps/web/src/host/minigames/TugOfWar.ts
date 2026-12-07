@@ -15,8 +15,9 @@ import { disposeObject, mesh, textSprite, toon, toonUnique } from '../three/mate
 import { damp } from '../three/tweens';
 import { setupSky } from '../stages/environment';
 import { ropeTexture } from './JumpRope';
-import { themeGround, themeScenery } from './scenery';
+import { themeFloor, themeScenery } from './scenery';
 import type { MinigameContext, MinigameDef, MinigameRun, MinigameScore, MinigameSeat } from './types';
+import { surface } from '../three/surfaces';
 
 /** Raio do buraco. */
 const HOLE_R = 1.3;
@@ -133,15 +134,15 @@ class TugOfWarRun implements MinigameRun {
     shape.holes.push(hole);
     const groundGeo = new THREE.ShapeGeometry(shape, 64);
     groundGeo.rotateX(-Math.PI / 2);
-    this.scene.add(mesh(groundGeo, toon(themeGround(this.ctx.theme)), { cast: false, receive: true }));
+    this.scene.add(mesh(groundGeo, themeFloor(this.ctx.theme), { cast: false, receive: true }));
 
     // Lama à volta (anel mais escuro) e orla levantada.
     const mudGeo = new THREE.RingGeometry(HOLE_R, HOLE_R + 1.1, 48);
     mudGeo.rotateX(-Math.PI / 2);
-    const mud = mesh(mudGeo, toon('#6b4a2a'), { cast: false, receive: true });
+    const mud = mesh(mudGeo, surface('dirt', '#6b4a2a', { rough: 0.5 }), { cast: false, receive: true });
     mud.position.y = 0.01;
     this.scene.add(mud);
-    const lip = mesh(new THREE.TorusGeometry(HOLE_R + 0.04, 0.11, 6, 48), toon('#5a3b20'), { cast: false });
+    const lip = mesh(new THREE.TorusGeometry(HOLE_R + 0.04, 0.11, 6, 48), surface('dirt', '#5a3b20'), { cast: false });
     lip.rotation.x = Math.PI / 2;
     lip.scale.z = 0.5;
     lip.position.y = 0.03;

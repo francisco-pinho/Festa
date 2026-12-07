@@ -10,6 +10,7 @@ import type { ButtonId } from '@festa/shared';
 import { disposeObject, mesh, textSprite, toon, toonUnique } from '../three/materials';
 import { DuelMinigame, type Duelist } from './DuelMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
+import { surface } from '../three/surfaces';
 
 const PLANKS = 12;
 const START_X = -6.9;
@@ -48,7 +49,7 @@ class BridgeWorkRun extends DuelMinigame {
     river.position.set(0, 0.02, 0);
     this.scene.add(river);
     for (const sx of [-1, 1]) {
-      const bank = mesh(new THREE.BoxGeometry(0.3, 0.25, 9), toon('#c9a26b'), { cast: false });
+      const bank = mesh(new THREE.BoxGeometry(0.3, 0.25, 9), surface('dirt', '#c9a26b'), { cast: false });
       bank.position.set(sx * (PLANKS / 2 + 0.25), 0.1, 0);
       this.scene.add(bank);
     }
@@ -58,7 +59,7 @@ class BridgeWorkRun extends DuelMinigame {
       d.model.faceYaw(Math.PI / 2, true);
       const planks: THREE.Mesh[] = [];
       for (let k = 0; k < PLANKS; k++) {
-        const plank = mesh(new THREE.BoxGeometry(0.92, 0.14, 1.5), toon(k % 2 ? '#a8743f' : '#b8844f'), { receive: true });
+        const plank = mesh(new THREE.BoxGeometry(0.92, 0.14, 1.5), surface('wood', k % 2 ? '#a8743f' : '#b8844f', { along: 'z' }), { receive: true });
         plank.position.set(-PLANKS / 2 + 0.5 + k, 0.12, z);
         plank.visible = false;
         this.scene.add(plank);
@@ -67,7 +68,7 @@ class BridgeWorkRun extends DuelMinigame {
       // Cordas da ponte (postes nas duas margens).
       for (const sx of [-1, 1])
         for (const sz of [-0.8, 0.8]) {
-          const post = mesh(new THREE.CylinderGeometry(0.07, 0.08, 1.1, 6), toon('#7a4a22'));
+          const post = mesh(new THREE.CylinderGeometry(0.07, 0.08, 1.1, 6), surface('wood', '#7a4a22', { along: 'y' }));
           post.position.set(sx * (PLANKS / 2 + 0.3), 0.55, z + sz);
           this.scene.add(post);
         }

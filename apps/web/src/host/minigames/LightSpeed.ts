@@ -7,9 +7,10 @@
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
 import type { ButtonId } from '@festa/shared';
-import { disposeObject, mesh, textSprite, toon, toonUnique } from '../three/materials';
+import { disposeObject, mesh, textSprite, toonUnique } from '../three/materials';
 import { DuelMinigame, type Duelist } from './DuelMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
+import { surface } from '../three/surfaces';
 
 const LAMPS: ButtonId[] = ['up', 'right', 'down', 'left', 'a', 'b'];
 const LABEL: Record<string, [string, string]> = {
@@ -59,9 +60,9 @@ class LightSpeedRun extends DuelMinigame {
     for (const d of this.duelists) {
       // Painel atrás de cada um, à altura da cabeça.
       const center = new THREE.Vector3(d.side * 3.2, 3.3, -1.2);
-      const panel = mesh(new THREE.BoxGeometry(3.9, 2.4, 0.25), toon('#2b2236'));
+      const panel = mesh(new THREE.BoxGeometry(3.9, 2.4, 0.25), surface('metal', '#2b2236', { metal: 0.3 }));
       panel.position.copy(center);
-      const legs = mesh(new THREE.BoxGeometry(0.2, 2.2, 0.2), toon('#2b2236'));
+      const legs = mesh(new THREE.BoxGeometry(0.2, 2.2, 0.2), surface('metal', '#2b2236', { metal: 0.3, along: 'y' }));
       legs.position.set(center.x, 1.1, center.z);
       this.scene.add(panel, legs);
       const bulbs = SPOT.map(([x, y], i) => {

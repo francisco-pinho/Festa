@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { mesh, toon, toonUnique } from '../three/materials';
 import { DuelMinigame, type Duelist } from './DuelMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
+import { surface } from '../three/surfaces';
 
 /** Machadadas para derrubar a árvore. */
 const CHOPS = 30;
@@ -33,7 +34,8 @@ interface Lumberjack {
 /** Árvore de desenho animado: tronco castanho e copa de três cones, com o pé na origem. */
 function cartoonTree(rng: () => number): { tree: THREE.Group; notch: THREE.Mesh } {
   const tree = new THREE.Group();
-  const trunk = mesh(new THREE.CylinderGeometry(0.32, 0.42, 3, 12), toon('#8a5a2b'));
+  // `local`: a árvore tomba, a casca vai com ela.
+  const trunk = mesh(new THREE.CylinderGeometry(0.32, 0.42, 3, 12), surface('bark', '#8a5a2b', { local: true, along: 'y' }));
   trunk.position.y = 1.5;
   tree.add(trunk);
   const greens = ['#3f9a3a', '#4fb548', '#2f7d2c'];

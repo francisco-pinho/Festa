@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { canvasTexture, FONT, mesh, toon, toonUnique } from '../three/materials';
 import { DuelMinigame, type Duelist } from './DuelMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
+import { surface } from '../three/surfaces';
 
 const LIVES = 3;
 const R = 4.2;
@@ -60,7 +61,7 @@ class ClockHopRun extends DuelMinigame {
     );
     face.position.y = 0.15;
     this.scene.add(face);
-    const rim = mesh(new THREE.TorusGeometry(R + 0.5, 0.18, 8, 48), toon('#c9a227'));
+    const rim = mesh(new THREE.TorusGeometry(R + 0.5, 0.18, 8, 48), surface('metal', '#c9a227', { metal: 0.8 }));
     rim.rotation.x = Math.PI / 2;
     rim.position.y = 0.3;
     this.scene.add(rim);

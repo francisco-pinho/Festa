@@ -11,6 +11,7 @@ import { disposeObject, mesh, textSprite, toon } from '../three/materials';
 import { setupSky } from '../stages/environment';
 import { TEAM_COLORS } from './ArenaMinigame';
 import { ringDecor } from './scenery';
+import { surface, type SurfaceKind } from '../three/surfaces';
 import type { MinigameContext, MinigameRun, MinigameScore, MinigameSeat } from './types';
 import { rankSurvival, teamWinners } from './rank';
 
@@ -36,11 +37,11 @@ export abstract class RowMinigame implements MinigameRun {
 
   constructor(
     protected readonly ctx: MinigameContext,
-    opts: { ground?: string | null; spacing?: number; decor?: boolean } = {},
+    opts: { ground?: string | null; floor?: SurfaceKind; spacing?: number; decor?: boolean } = {},
   ) {
     setupSky(this.scene, { fog: [60, 170] });
     if (opts.ground !== null) {
-      const ground = mesh(new THREE.CircleGeometry(70, 48), toon(opts.ground ?? '#8fd16a'), { cast: false, receive: true });
+      const ground = mesh(new THREE.CircleGeometry(70, 48), surface(opts.floor ?? 'grass', opts.ground ?? '#8fd16a'), { cast: false, receive: true });
       ground.rotation.x = -Math.PI / 2;
       this.scene.add(ground);
     }

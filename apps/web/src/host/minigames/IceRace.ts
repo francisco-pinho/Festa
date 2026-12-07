@@ -11,6 +11,7 @@ import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { rankBy } from './rank';
 import { themeScenery } from './scenery';
 import { PROPS, pickProp } from '../three/props';
+import { surface } from '../three/surfaces';
 
 /** Elipses da pista: parede de fora, ilha do meio e a linha central (para os bots). */
 const OUT = { a: 14, b: 8.5 };
@@ -49,18 +50,18 @@ class IceRaceRun extends ArenaMinigame {
     this.dashLength = 0.35;
     this.dashCooldownTime = 1.2;
     // Neve à volta, pista de gelo (com a ilha no meio) e as tábuas da parede.
-    const snow = mesh(new THREE.CylinderGeometry(30, 30, 1, 48), toon('#f4f8ff'), { cast: false, receive: true });
+    const snow = mesh(new THREE.CylinderGeometry(30, 30, 1, 48), surface('snow', '#f4f8ff'), { cast: false, receive: true });
     snow.position.y = -0.55;
     this.scene.add(snow);
     const iceShape = new THREE.Shape(ellipseShape(OUT).getPoints());
     iceShape.holes.push(ellipseShape(IN));
     const iceGeo = new THREE.ShapeGeometry(iceShape, 1);
     iceGeo.rotateX(Math.PI / 2);
-    const ice = new THREE.Mesh(iceGeo, new THREE.MeshPhysicalMaterial({ color: '#bfe6ff', roughness: 0.08, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide }));
+    const ice = new THREE.Mesh(iceGeo, surface('ice', '#bfe6ff', { rough: 0.08, physical: { clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide } }));
     ice.position.y = 0.01;
     ice.receiveShadow = true;
     this.scene.add(ice);
-    const island = mesh(new THREE.CylinderGeometry(1, 1, 0.8, 48), toon('#ffffff'));
+    const island = mesh(new THREE.CylinderGeometry(1, 1, 0.8, 48), surface('snow', '#ffffff'));
     island.scale.set(IN.a, 1, IN.b);
     island.position.y = 0.4;
     this.scene.add(island);

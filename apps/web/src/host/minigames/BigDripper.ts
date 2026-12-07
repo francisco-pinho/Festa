@@ -9,8 +9,9 @@ import * as THREE from 'three';
 import { disposeObject, mesh, toon, toonUnique } from '../three/materials';
 import { ArenaMinigame, type Actor } from './ArenaMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
-import { themeGround, themeScenery } from './scenery';
+import { themeScenery, themeSlab } from './scenery';
 import { rankBy } from './rank';
+import { surface } from '../three/surfaces';
 
 const HX = 8;
 const HZ = 5.5;
@@ -68,12 +69,13 @@ class BigDripperRun extends ArenaMinigame {
 
   constructor(ctx: MinigameContext) {
     super(ctx);
-    const floor = mesh(new THREE.BoxGeometry(HX * 2 + 1.2, 1, HZ * 2 + 1.2), toon(themeGround(ctx.theme)), { receive: true, cast: false });
+    const floorGeo = new THREE.BoxGeometry(HX * 2 + 1.2, 1, HZ * 2 + 1.2);
+    const floor = mesh(floorGeo, themeSlab(ctx.theme, floorGeo), { receive: true, cast: false });
     floor.position.y = -0.5;
     this.scene.add(floor);
     themeScenery(this.scene, ctx.rng, ctx.theme, HX + 2.5);
     // Canos ao comprido, com bicas viradas para baixo.
-    const pipeMat = toon('#7d8a96');
+    const pipeMat = surface('metal', '#7d8a96');
     for (const z of [-3.6, 0, 3.6]) {
       const pipe = mesh(new THREE.CylinderGeometry(0.14, 0.14, HX * 2 + 2, 10), pipeMat, { cast: false });
       pipe.rotation.z = Math.PI / 2;

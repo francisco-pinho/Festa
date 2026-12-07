@@ -16,6 +16,7 @@ import { sound } from './audio/Sound';
 import { narrator } from './audio/Narrator';
 import { ScreenShare } from './ScreenShare';
 import { FONT } from './three/materials';
+import { prepareSurfaces } from './three/surfaces';
 
 const engine = new Engine(document.getElementById('game')!);
 const hud = new Hud(engine);
@@ -112,6 +113,8 @@ const ready = Promise.all([
   ),
 ]).then(() => {
   if (!toLobby) loading.hide();
+  // Texturas dos cenários dos minijogos: desenham-se aos poucos enquanto se espera na sala.
+  prepareSurfaces();
 });
 
 // Modo tester (só em dev): /teste é o jogo com o QR do painel, a voltar ao último cenário.

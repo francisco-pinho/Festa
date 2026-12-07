@@ -12,6 +12,7 @@ import { mesh, textSprite, toon } from '../three/materials';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { rankBy } from './rank';
+import { surface } from '../three/surfaces';
 
 const COLS = 4;
 const ROWS = 3;
@@ -119,11 +120,11 @@ class DifferencesRun extends RowMinigame {
       [1, right],
     ] as const) {
       const cx = side * PANEL_X;
-      const back = mesh(new THREE.BoxGeometry(COLS * CELL_X + 0.4, ROWS * CELL_Y + 0.4, 0.2), toon('#8a6a4a'), { receive: true });
+      const back = mesh(new THREE.BoxGeometry(COLS * CELL_X + 0.4, ROWS * CELL_Y + 0.4, 0.2), surface('planks', '#8a6a4a'), { receive: true });
       back.position.set(cx, PANEL_Y, PANEL_Z - 0.4);
       this.scene.add(back);
       for (let r = 0; r <= ROWS; r++) {
-        const shelf = mesh(new THREE.BoxGeometry(COLS * CELL_X + 0.4, 0.08, 0.6), toon('#b8844f'));
+        const shelf = mesh(new THREE.BoxGeometry(COLS * CELL_X + 0.4, 0.08, 0.6), surface('wood', '#b8844f'));
         shelf.position.set(cx, PANEL_Y - (ROWS * CELL_Y) / 2 + r * CELL_Y - 0.02, PANEL_Z - 0.1);
         this.scene.add(shelf);
       }
@@ -134,7 +135,7 @@ class DifferencesRun extends RowMinigame {
         this.scene.add(t);
       });
     }
-    const legs = mesh(new THREE.BoxGeometry(PANEL_X * 2 + COLS * CELL_X, 0.2, 0.2), toon('#6b4a2a'));
+    const legs = mesh(new THREE.BoxGeometry(PANEL_X * 2 + COLS * CELL_X, 0.2, 0.2), surface('wood', '#6b4a2a'));
     legs.position.set(0, PANEL_Y - (ROWS * CELL_Y) / 2 - 0.3, PANEL_Z - 0.3);
     this.scene.add(legs);
     const tagL = textSprite('Original', { height: 0.45, color: '#ffffff', stroke: '#1d1433' });

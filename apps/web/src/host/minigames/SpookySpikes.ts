@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { disposeObject, mesh, textSprite, toon, toonUnique } from '../three/materials';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
+import { surface } from '../three/surfaces';
 
 const SPACING = 1.9;
 const JUMP = 0.62;
@@ -48,7 +49,7 @@ class SpookySpikesRun extends RowMinigame {
     super(ctx, { spacing: SPACING, ground: '#4a5a3a' });
     this.half = (this.row.length * SPACING) / 2 + 1;
     // Caminho de pedra escura por onde vêm os obstáculos.
-    const path = mesh(new THREE.PlaneGeometry(this.half * 2 + 1, 44), toon('#4b4058'), { cast: false, receive: true });
+    const path = mesh(new THREE.PlaneGeometry(this.half * 2 + 1, 44), surface('cobble', '#4b4058'), { cast: false, receive: true });
     path.rotation.x = -Math.PI / 2;
     path.position.set(0, 0.02, -14);
     this.scene.add(path);

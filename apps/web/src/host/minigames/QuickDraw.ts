@@ -17,6 +17,7 @@ import { damp } from '../three/tweens';
 import { DuelMinigame, type Duelist } from './DuelMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { bunting, swayBunting } from './scenery';
+import { surface } from '../three/surfaces';
 
 const LIVES = 3;
 /** Altura do estrado onde estão os duelistas. */
@@ -197,26 +198,21 @@ class QuickDrawRun extends DuelMinigame {
   /** Estrado de madeira, bandeirinhas, barris, tochas e cerca atrás. */
   private buildStage(): void {
     const rng = this.ctx.rng;
-    const deck = mesh(new THREE.BoxGeometry(13.6, FLOOR, 5.2), toon('#a8743f'), { cast: false, receive: true });
+    // Tábuas ao comprido (com frestas, pregos e nós) e a orla da frente.
+    const deck = mesh(new THREE.BoxGeometry(13.6, FLOOR, 5.2), surface('planks', '#a8743f'), { cast: false, receive: true });
     deck.position.set(0, FLOOR / 2, -1);
     this.scene.add(deck);
-    // Tábuas: frestas escuras ao comprido e a orla da frente.
-    for (let i = 0; i < 9; i++) {
-      const gap = mesh(new THREE.BoxGeometry(13.6, 0.01, 0.035), toon('#5e3b1d'), { cast: false });
-      gap.position.set(0, FLOOR + 0.005, -3.6 + i * 0.58);
-      this.scene.add(gap);
-    }
-    const trim = mesh(new THREE.BoxGeometry(13.9, FLOOR + 0.06, 0.18), toon('#6b4524'), { cast: false });
+    const trim = mesh(new THREE.BoxGeometry(13.9, FLOOR + 0.06, 0.18), surface('wood', '#6b4524'), { cast: false });
     trim.position.set(0, (FLOOR + 0.06) / 2, 1.65);
     this.scene.add(trim);
-    const podium = mesh(new THREE.BoxGeometry(1.4, 0.4, 1.1), toon('#8a5a2b'), { receive: true });
+    const podium = mesh(new THREE.BoxGeometry(1.4, 0.4, 1.1), surface('planks', '#8a5a2b'), { receive: true });
     podium.position.set(0, FLOOR + 0.2, -2.6);
     this.scene.add(podium);
 
     // Bandeirinhas entre dois mastros, atrás do árbitro.
     const span = 6.8;
     for (const sx of [-1, 1]) {
-      const mast = mesh(new THREE.CylinderGeometry(0.08, 0.1, 4, 8), toon('#6b4524'));
+      const mast = mesh(new THREE.CylinderGeometry(0.08, 0.1, 4, 8), surface('wood', '#6b4524', { along: 'y' }));
       mast.position.set(sx * span, FLOOR + 2, -3.7);
       this.scene.add(mast);
     }

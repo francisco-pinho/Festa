@@ -7,13 +7,20 @@
 import * as THREE from 'three';
 import type { Rng } from '@festa/game';
 import { PROPS, pickProp } from '../three/props';
+import { slab, surface, type SurfaceKind, type SurfaceOpts } from '../three/surfaces';
+import { addGrassRing } from '../stages/realism';
+import { settings } from '../game/Settings';
 
 export type Theme = 'island' | 'volcano' | 'castle' | 'park' | 'city';
 
 interface Look {
   ground: string;
+  /** De que é feito o chão (relva, terra, passeio…). */
+  floor: SurfaceKind;
   /** Faixa junto à zona de jogo (areia, pedra…), opcional. */
-  rim?: string;
+  rim?: [SurfaceKind, string];
+  /** Lados das plataformas e dos degraus feitos com o chão do tema. */
+  side: [SurfaceKind, string];
   small: readonly string[];
   big: readonly string[];
   back: readonly string[];
@@ -28,7 +35,9 @@ function look(theme: Theme): Look {
     case 'volcano':
       return {
         ground: '#5a4038',
-        rim: '#3a2a26',
+        floor: 'dirt',
+        rim: ['rock', '#3a2a26'],
+        side: ['rock', '#4a3630'],
         small: [...PROPS.rocks, ...PROPS.pebbles, ...PROPS.deadTrees.slice(0, 2)],
         big: [...PROPS.tallRocks, ...PROPS.deadTrees],
         back: [...PROPS.mountains, ...PROPS.tallRocks],
@@ -37,7 +46,9 @@ function look(theme: Theme): Look {
     case 'castle':
       return {
         ground: '#5f9a48',
-        rim: '#8a8478',
+        floor: 'grass',
+        rim: ['cobble', '#8a8478'],
+        side: ['stone', '#8a8478'],
         small: [...PROPS.graveyard, ...PROPS.fences, ...PROPS.spooky.filter((k) => /pumpkin|lantern|candle/.test(k))],
         big: [...PROPS.deadTrees, ...PROPS.medievalNature.filter((k) => /tree/.test(k))],
         back: [...PROPS.medieval, ...PROPS.medievalNature.filter((k) => /mountain|hills/.test(k))],
@@ -46,6 +57,8 @@ function look(theme: Theme): Look {
     case 'park':
       return {
         ground: '#7ccf5b',
+        floor: 'grass',
+        side: ['dirt', '#8a6a48'],
         small: PROPS.park.filter((k) => /flower|bench|trash/.test(k)).concat(PROPS.plants),
         big: [...PROPS.park.filter((k) => /tree|market|circus/i.test(k)), ...PROPS.trees],
         back: [...PROPS.park.filter((k) => /arch|stage|train/.test(k)), ...PROPS.minigolf.filter((k) => /windmill|castle/.test(k)), ...PROPS.trees],
@@ -54,7 +67,9 @@ function look(theme: Theme): Look {
     case 'city':
       return {
         ground: '#8d8aa0',
-        rim: '#6e6a80',
+        floor: 'pavement',
+        rim: ['asphalt', '#6e6a80'],
+        side: ['plaster', '#a19eb3'],
         small: [...PROPS.street, ...PROPS.plants.slice(0, 4)],
         big: [...PROPS.cars, ...PROPS.trees.slice(0, 5)],
         back: PROPS.buildings,
@@ -63,7 +78,9 @@ function look(theme: Theme): Look {
     default:
       return {
         ground: '#7ccf5b',
-        rim: '#f2d58b',
+        floor: 'grass',
+        rim: ['sand', '#f2d58b'],
+        side: ['dirt', '#9a7650'],
         small: [...PROPS.plants, ...PROPS.beach.filter(noItems), ...PROPS.sandRocks],
         big: [...PROPS.palms, ...PROPS.trees],
         back: [...PROPS.palms, ...PROPS.trees, ...PROPS.tallRocks],
@@ -87,18 +104,21 @@ export function themeScenery(
   const c = opts.center ?? new THREE.Vector3();
   const inner = radius + (opts.water ? 3 : 0.5);
   // Chão (anel) debaixo de todo o cenário: nada fica a flutuar.
-  const ground = new THREE.Mesh(new THREE.RingGeometry(inner, radius + 40, 72, 1), new THREE.MeshToonMaterial({ color: lk.ground }));
+  const ground = new THREE.Mesh(new THREE.RingGeometry(inner, radius + 40, 72, 1), surface(lk.floor, lk.ground));
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(c.x, -0.02, c.z);
   ground.receiveShadow = true;
   scene.add(ground);
   if (lk.rim) {
-    const rim = new THREE.Mesh(new THREE.RingGeometry(inner, inner + 2.2, 72, 1), new THREE.MeshToonMaterial({ color: lk.rim }));
+    const rim = new THREE.Mesh(new THREE.RingGeometry(inner, inner + 2.2, 72, 1), surface(...lk.rim));
     rim.rotation.x = -Math.PI / 2;
     rim.position.set(c.x, -0.01, c.z);
     rim.receiveShadow = true;
     scene.add(rim);
   }
+  // Relva a sério (tufos ao vento) para lá da faixa.
+  if (lk.floor === 'grass' && settings.value.graphics !== 'baixo')
+    addGrassRing(scene, new THREE.Vector3(c.x, -0.02, c.z), inner + (lk.rim ? 2.4 : 0.3), inner + 18, lk.ground, settings.value.graphics === 'alto' ? 4000 : 2000);
   const place = (keys: readonly string[], n: number, r0: number, r1: number, h: [number, number]) => {
     for (let i = 0; i < n; i++) {
       // `behind`: só atrás e dos lados (a câmara está à frente, em +Z, e não pode ficar tapada).
@@ -130,6 +150,24 @@ export function themeGround(theme: Theme | undefined): string {
   return look(theme ?? 'island').ground;
 }
 
+/** Material do chão do tema (relva, terra, passeio…), com textura. `opts.local` para chãos que mexem. */
+export function themeFloor(theme: Theme | undefined, opts: SurfaceOpts = {}): THREE.MeshStandardMaterial {
+  const lk = look(theme ?? 'island');
+  return surface(lk.floor, lk.ground, opts);
+}
+
+/** Materiais de uma plataforma (caixa ou cilindro) feita do chão do tema: chão em cima, terra/rocha dos lados. */
+export function themeSlab(theme: Theme | undefined, geo: THREE.BufferGeometry, opts: SurfaceOpts = {}): THREE.Material[] {
+  const lk = look(theme ?? 'island');
+  return slab(geo, surface(lk.floor, lk.ground, opts), surface(...lk.side, opts));
+}
+
+/** Faixa/borda do tema (areia, rocha, calçada, asfalto); no parque, terra. */
+export function themeRim(theme: Theme | undefined, opts: SurfaceOpts = {}): THREE.MeshStandardMaterial {
+  const lk = look(theme ?? 'island');
+  return surface(...(lk.rim ?? lk.side), opts);
+}
+
 /** Água do minijogo com o tema: no vulcão passa a lava. */
 export function themeWater(water: THREE.Mesh, theme: Theme | undefined): void {
   if (theme !== 'volcano') return;
@@ -142,12 +180,12 @@ export function themeWater(water: THREE.Mesh, theme: Theme | undefined): void {
  * Compatibilidade: o anel de cenário antigo. Com `theme`, usa o cenário do tema;
  * sem tema, é o da ilha.
  */
-export function ringDecor(scene: THREE.Scene, rng: Rng, radius: number, count = 26, opts: { props?: readonly string[]; trees?: readonly string[]; ground?: string; theme?: Theme } = {}): void {
+export function ringDecor(scene: THREE.Scene, rng: Rng, radius: number, count = 26, opts: { props?: readonly string[]; trees?: readonly string[]; ground?: string; floor?: SurfaceKind; theme?: Theme } = {}): void {
   if (opts.props || opts.trees) {
     // Cenário escolhido pelo minijogo (ex.: só pinheiros e pedras na neve).
     const trees = opts.trees ?? PROPS.trees;
     const props = opts.props ?? PROPS.plants;
-    const ground = new THREE.Mesh(new THREE.RingGeometry(radius - 1, radius + 40, 64), new THREE.MeshToonMaterial({ color: opts.ground ?? '#f4f8ff' }));
+    const ground = new THREE.Mesh(new THREE.RingGeometry(radius - 1, radius + 40, 64), surface(opts.floor ?? 'snow', opts.ground ?? '#f4f8ff'));
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.02;
     ground.receiveShadow = true;

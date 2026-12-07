@@ -4,13 +4,14 @@
  * (se saírem todos, ganham os últimos a cair). Ⓐ dá um sprint para fugir à pressa.
  */
 import * as THREE from 'three';
-import { mesh, toon, toonUnique } from '../three/materials';
+import { mesh, toonUnique } from '../three/materials';
 import { ArenaMinigame, type Actor } from './ArenaMinigame';
 import { ringDecor } from './scenery';
 import { teamWinners } from './rank';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { explode } from '../three/explosion';
 import { PROPS, pickProp } from '../three/props';
+import { slab, surface } from '../three/surfaces';
 
 const R = 10;
 
@@ -52,7 +53,8 @@ class MeteorsRun extends ArenaMinigame {
 
   constructor(ctx: MinigameContext) {
     super(ctx);
-    const floor = mesh(new THREE.CylinderGeometry(R + 1, R + 1.6, 1, 48), toon('#7ccf5b'), { cast: false, receive: true });
+    const floorGeo = new THREE.CylinderGeometry(R + 1, R + 1.6, 1, 48);
+    const floor = mesh(floorGeo, slab(floorGeo, surface('grass', '#7ccf5b'), surface('dirt', '#8a6a48')), { cast: false, receive: true });
     floor.position.y = -0.5;
     this.scene.add(floor);
     ringDecor(this.scene, ctx.rng, R + 4, 22, { ground: '#000', theme: ctx.theme });

@@ -9,8 +9,9 @@ import * as THREE from 'three';
 import { mesh, toon, toonUnique } from '../three/materials';
 import { ArenaMinigame, type Actor } from './ArenaMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
-import { themeGround, themeScenery } from './scenery';
+import { themeScenery, themeSlab } from './scenery';
 import { rankBy } from './rank';
+import { surface } from '../three/surfaces';
 
 const R = 9;
 const SPEED = 7;
@@ -45,13 +46,14 @@ class CrownCaptureRun extends ArenaMinigame {
 
   constructor(ctx: MinigameContext) {
     super(ctx);
-    const floor = mesh(new THREE.CylinderGeometry(R + 0.6, R + 1.2, 1, 48), toon(themeGround(ctx.theme)), { receive: true, cast: false });
+    const floorGeo = new THREE.CylinderGeometry(R + 0.6, R + 1.2, 1, 48);
+    const floor = mesh(floorGeo, themeSlab(ctx.theme, floorGeo), { receive: true, cast: false });
     floor.position.y = -0.5;
     this.scene.add(floor);
-    const rim = mesh(new THREE.TorusGeometry(R + 0.4, 0.2, 8, 64), toon('#c9a24a'), { cast: false });
+    const rim = mesh(new THREE.TorusGeometry(R + 0.4, 0.2, 8, 64), surface('metal', '#c9a24a', { metal: 0.8 }), { cast: false });
     rim.rotation.x = Math.PI / 2;
     this.scene.add(rim);
-    this.pedestal = mesh(new THREE.CylinderGeometry(0.55, 0.7, 0.4, 20), toon('#8a6bd1'));
+    this.pedestal = mesh(new THREE.CylinderGeometry(0.55, 0.7, 0.4, 20), surface('stone', '#8a6bd1'));
     this.pedestal.position.y = 0.2;
     this.scene.add(this.pedestal);
     themeScenery(this.scene, ctx.rng, ctx.theme, R + 1.5);

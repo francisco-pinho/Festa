@@ -11,6 +11,7 @@ import { disposeObject, mesh, textSprite, toon } from '../three/materials';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { rankBy } from './rank';
+import { surface } from '../three/surfaces';
 
 type Fruit = 'apple' | 'banana' | 'orange' | 'grapes';
 const FRUITS: Fruit[] = ['apple', 'banana', 'orange', 'grapes'];
@@ -121,7 +122,7 @@ class FruitFocusRun extends RowMinigame {
     this.scene.add(this.legend);
     // Fruteira ao fundo, de onde saltam as frutas.
     for (const sx of [-1, 1]) {
-      const crate = mesh(new THREE.BoxGeometry(1.6, 1, 1.6), toon('#b8743f'));
+      const crate = mesh(new THREE.BoxGeometry(1.6, 1, 1.6), surface('planks', '#b8743f'));
       crate.position.set(sx * 11, 0.5, -3);
       this.scene.add(crate);
     }

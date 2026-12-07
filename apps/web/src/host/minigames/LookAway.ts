@@ -10,6 +10,7 @@ import type { ButtonId } from '@festa/shared';
 import { disposeObject, mesh, textSprite, toon, toonUnique } from '../three/materials';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
+import { slab, surface } from '../three/surfaces';
 
 type Dir = 'up' | 'down' | 'left' | 'right';
 const DIRS: Dir[] = ['up', 'down', 'left', 'right'];
@@ -64,7 +65,8 @@ class LookAwayRun extends RowMinigame {
     this.group = this.row.filter((r) => r !== this.solo);
     // O solitário fica à frente, num estrado, de frente para o grupo (e para a câmara).
     if (this.solo) {
-      const stage = mesh(new THREE.CylinderGeometry(1.3, 1.5, 0.5, 24), toon('#2f7dff'));
+      const stageGeo = new THREE.CylinderGeometry(1.3, 1.5, 0.5, 24);
+      const stage = mesh(stageGeo, slab(stageGeo, surface('planks', '#2f7dff', { detail: 0.8 }), surface('paint', '#2f7dff')));
       stage.position.set(0, 0.25, -4.5);
       this.scene.add(stage);
       this.solo.model.root.position.set(0, 0.5, -4.5);

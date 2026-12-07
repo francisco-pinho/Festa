@@ -12,6 +12,7 @@ import { ringDecor } from './scenery';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { explode } from '../three/explosion';
 import { prop } from '../three/props';
+import { slab, surface } from '../three/surfaces';
 
 const BOMB = 'kaykit-platformer/bomb';
 
@@ -49,13 +50,14 @@ class BomberRun extends ArenaMinigame {
     const round = Math.max(1, ctx.round ?? 1);
     this.fall = Math.max(0.75, 1.15 - (round - 1) * 0.15);
     this.reload = Math.max(0.55, 0.9 - (round - 1) * 0.12);
-    const floor = mesh(new THREE.CylinderGeometry(R + 1, R + 1.4, 1, 48), toon('#e7cf95'), { cast: false, receive: true });
+    const floorGeo = new THREE.CylinderGeometry(R + 1, R + 1.4, 1, 48);
+    const floor = mesh(floorGeo, slab(floorGeo, surface('sand', '#e7cf95'), surface('dirt', '#b8945e')), { cast: false, receive: true });
     floor.position.y = -0.5;
     this.scene.add(floor);
     // Torre do bombardeiro
-    const tower = mesh(new THREE.CylinderGeometry(1.6, 2.2, TOWER_H, 16), toon('#8d6e63'));
+    const tower = mesh(new THREE.CylinderGeometry(1.6, 2.2, TOWER_H, 16), surface('brick', '#8d6e63'));
     tower.position.set(0, TOWER_H / 2 - 0.5, TOWER_Z);
-    const top = mesh(new THREE.CylinderGeometry(2, 1.7, 0.5, 16), toon('#5d4037'));
+    const top = mesh(new THREE.CylinderGeometry(2, 1.7, 0.5, 16), surface('stone', '#5d4037'));
     top.position.set(0, TOWER_H - 0.25, TOWER_Z);
     this.scene.add(tower, top);
     ringDecor(this.scene, ctx.rng, R + 4, 22, { ground: '#000', theme: ctx.theme });

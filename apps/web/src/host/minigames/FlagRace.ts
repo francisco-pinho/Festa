@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { mesh, toon } from '../three/materials';
 import { DuelMinigame, type Duelist } from './DuelMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
+import { surface } from '../three/surfaces';
 
 const START = -14;
 const FINISH = 14;
@@ -42,7 +43,7 @@ class FlagRaceRun extends DuelMinigame {
     super(ctx, { ground: '#8fd16a', scenery: { radius: 17, count: 34 } });
     // Pista: duas faixas vermelhas com linhas brancas, partida e meta.
     for (const z of LANE_Z) {
-      const lane = mesh(new THREE.BoxGeometry(FINISH - START + 4, 0.04, 2.2), toon('#c8503a'), { cast: false, receive: true });
+      const lane = mesh(new THREE.BoxGeometry(FINISH - START + 4, 0.04, 2.2), surface('tartan', '#c8503a'), { cast: false, receive: true });
       lane.position.set((START + FINISH) / 2, 0.02, z);
       this.scene.add(lane);
       for (const x of HURDLES) {

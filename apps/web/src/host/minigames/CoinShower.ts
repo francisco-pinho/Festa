@@ -12,9 +12,10 @@ import { prop } from '../three/props';
 import { ArenaMinigame, type Actor } from './ArenaMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { rankBy, teamWinners } from './rank';
-import { themeGround, themeScenery } from './scenery';
+import { themeScenery, themeSlab } from './scenery';
 import { explode } from '../three/explosion';
 import { damp } from '../three/tweens';
+import { surface } from '../three/surfaces';
 
 const ARENA_R = 12;
 const GRAVITY = 18;
@@ -60,10 +61,12 @@ class CoinShowerRun extends ArenaMinigame {
   constructor(ctx: MinigameContext) {
     super(ctx);
     // Ilha alta (vai bem para dentro de água): quando inclina e sobe, os lados nunca ficam no ar.
-    const ground = mesh(new THREE.CylinderGeometry(ARENA_R + 0.6, ARENA_R + 2.2, 8, 48), toon(themeGround(ctx.theme)), { cast: false, receive: true });
+    // `local`: a ilha inclina, o padrão vai com ela.
+    const groundGeo = new THREE.CylinderGeometry(ARENA_R + 0.6, ARENA_R + 2.2, 8, 48);
+    const ground = mesh(groundGeo, themeSlab(ctx.theme, groundGeo, { local: true }), { cast: false, receive: true });
     ground.position.y = -4;
     const rimColor = ctx.theme === 'volcano' ? '#3a2a26' : ctx.theme === 'city' || ctx.theme === 'castle' ? '#8a8478' : '#f2d58b';
-    const rim = mesh(new THREE.TorusGeometry(ARENA_R + 0.6, 0.35, 8, 64), toon(rimColor));
+    const rim = mesh(new THREE.TorusGeometry(ARENA_R + 0.6, 0.35, 8, 64), surface('stone', rimColor, { local: true }));
     rim.rotation.x = Math.PI / 2;
     this.platform.add(ground, rim);
     this.scene.add(this.platform);

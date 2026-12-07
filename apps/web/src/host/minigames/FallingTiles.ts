@@ -11,6 +11,7 @@ import { ArenaMinigame, type Actor } from './ArenaMinigame';
 import { teamWinners } from './rank';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { themeScenery } from './scenery';
+import { surface } from '../three/surfaces';
 
 const HEX = 1.05; // raio de cada hexágono
 const RADIUS = 8.6;
@@ -20,7 +21,7 @@ interface Tile {
   x: number;
   z: number;
   mesh: THREE.Mesh;
-  mat: THREE.MeshToonMaterial;
+  mat: THREE.MeshStandardMaterial;
   /** Já tem a racha (alguém passou por cima uma vez). */
   cracked: boolean;
   /** −1 = ainda não está a cair; ≥0 = segundos desde que começou a desfazer-se (2.ª passagem). */
@@ -55,7 +56,8 @@ class FallingTilesRun extends ArenaMinigame {
         const x = col * w + (row % 2 ? w / 2 : 0);
         const z = row * HEX * 1.5;
         if (Math.hypot(x, z) > RADIUS) continue;
-        const mat = toonUnique(colors[(Math.abs(row) + Math.abs(col)) % colors.length]!);
+        // `local`: a peça treme e cai, o padrão vai com ela.
+        const mat = surface('tiles', colors[(Math.abs(row) + Math.abs(col)) % colors.length]!, { local: true, rough: 0.5 });
         const m = mesh(geo, mat, { receive: true });
         m.rotation.y = Math.PI / 6;
         m.position.set(x, -0.25, z);

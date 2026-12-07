@@ -11,6 +11,7 @@ import { prop } from '../three/props';
 import { ArenaMinigame, type Actor } from './ArenaMinigame';
 import { teamWinners } from './rank';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
+import { surface } from '../three/surfaces';
 
 const N = 6;
 const TILE = 2.3;
@@ -25,7 +26,7 @@ const COLORS = [
 
 interface Tile {
   mesh: THREE.Mesh;
-  mat: THREE.MeshToonMaterial;
+  mat: THREE.MeshStandardMaterial;
   color: number;
   /** 0 = no sítio, 1 = caído. */
   drop: number;
@@ -67,7 +68,8 @@ class ColorFloorRun extends ArenaMinigame {
     super(ctx);
     for (let i = 0; i < N; i++)
       for (let j = 0; j < N; j++) {
-        const mat = toonUnique('#ffffff');
+        // Azulejo a sério (juntas, brilho); `local`: cai e parte-se, o padrão vai com ele.
+        const mat = surface('tiles', '#ffffff', { local: true, rough: 0.5 });
         const m = mesh(new THREE.BoxGeometry(TILE - 0.08, 0.5, TILE - 0.08), mat, { receive: true });
         m.position.set(-HALF + TILE / 2 + i * TILE, -0.25, -HALF + TILE / 2 + j * TILE);
         this.scene.add(m);
@@ -91,15 +93,18 @@ class ColorFloorRun extends ArenaMinigame {
 
   /** Estacas de madeira nos cruzamentos, vigas por baixo das juntas e tábuas de bordo à volta. */
   private buildPier(): void {
-    const wood = toon(WOOD);
-    const dark = toon('#5c3d22');
+    const wood = surface('wood', WOOD);
+    const dark = surface('wood', '#5c3d22');
+    const darkZ = surface('wood', '#5c3d22', { along: 'z' });
+    const postWood = surface('wood', WOOD, { along: 'y' });
+    const postDark = surface('wood', '#5c3d22', { along: 'y' });
     const postGeo = new THREE.CylinderGeometry(0.2, 0.24, 6, 8);
     for (let i = 0; i <= N; i++)
       for (let j = 0; j <= N; j++) {
         const edge = i === 0 || j === 0 || i === N || j === N;
         if (!edge && (i + j) % 2) continue;
         const corner = (i === 0 || i === N) && (j === 0 || j === N);
-        const p = mesh(postGeo, (i + j) % 2 ? wood : dark, { cast: false });
+        const p = mesh(postGeo, (i + j) % 2 ? postWood : postDark, { cast: false });
         // Nos cantos a estaca sobe acima do chão (cabeço de amarração).
         p.position.set(-HALF + i * TILE, corner ? -2.6 : -3.4, -HALF + j * TILE);
         this.scene.add(p);
@@ -114,16 +119,17 @@ class ColorFloorRun extends ArenaMinigame {
     for (let k = 0; k <= N; k++) {
       const a = mesh(new THREE.BoxGeometry(N * TILE + 0.4, 0.3, 0.26), wood, { cast: false });
       a.position.set(0, -0.68, -HALF + k * TILE);
-      const b = mesh(new THREE.BoxGeometry(0.26, 0.3, N * TILE + 0.4), dark, { cast: false });
+      const b = mesh(new THREE.BoxGeometry(0.26, 0.3, N * TILE + 0.4), darkZ, { cast: false });
       b.position.set(-HALF + k * TILE, -0.98, 0);
       this.scene.add(a, b);
     }
     // Tábuas de bordo à volta do cais.
-    const plankMat = toon('#9a6b3c');
+    const plankMat = surface('wood', '#9a6b3c');
+    const plankMatZ = surface('wood', '#9a6b3c', { along: 'z' });
     for (const s of [-1, 1]) {
       const px = mesh(new THREE.BoxGeometry(N * TILE + 1.2, 0.18, 0.5), plankMat, { receive: true });
       px.position.set(0, -0.05, s * (HALF + 0.25));
-      const pz = mesh(new THREE.BoxGeometry(0.5, 0.18, N * TILE + 1.2), plankMat, { receive: true });
+      const pz = mesh(new THREE.BoxGeometry(0.5, 0.18, N * TILE + 1.2), plankMatZ, { receive: true });
       pz.position.set(s * (HALF + 0.25), -0.05, 0);
       this.scene.add(px, pz);
     }

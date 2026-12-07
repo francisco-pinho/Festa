@@ -13,6 +13,7 @@ import { disposeObject, mesh, textSprite, toon } from '../three/materials';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { rankBy } from './rank';
+import { surface } from '../three/surfaces';
 
 type Food = 'burger' | 'pizza' | 'icecream' | 'donut';
 const FOODS: Food[] = ['burger', 'pizza', 'icecream', 'donut'];
@@ -100,9 +101,9 @@ class MemoryMenuRun extends RowMinigame {
     super(ctx, { spacing: SPACING });
     for (const r of this.row) r.model.root.position.z = 2.2;
     // Balcão do cozinheiro ao fundo.
-    const counter = mesh(new THREE.BoxGeometry(8, 1, 1.6), toon('#b8743f'), { receive: true });
+    const counter = mesh(new THREE.BoxGeometry(8, 1, 1.6), surface('planks', '#b8743f', { along: 'y' }), { receive: true });
     counter.position.set(0, 0.5, -3);
-    const top = mesh(new THREE.BoxGeometry(8.2, 0.1, 1.8), toon('#f2efe6'), { receive: true });
+    const top = mesh(new THREE.BoxGeometry(8.2, 0.1, 1.8), surface('tiles', '#f2efe6'), { receive: true });
     top.position.set(0, 1.05, -3);
     this.scene.add(counter, top);
     this.chef = new CharacterModel(NARRATOR);

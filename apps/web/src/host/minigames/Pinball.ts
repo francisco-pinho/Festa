@@ -7,10 +7,11 @@
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
 import { getCharacter } from '@festa/game';
-import { disposeObject, mesh, textSprite, toon, toonUnique } from '../three/materials';
+import { disposeObject, mesh, textSprite, toonUnique } from '../three/materials';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { rankBy } from './rank';
+import { surface } from '../three/surfaces';
 
 const R = 8.5; // raio da mesa
 const HOLE = 0.36; // meia abertura do buraco (rad)
@@ -55,9 +56,9 @@ class PinballRun extends RowMinigame {
   constructor(ctx: MinigameContext) {
     super(ctx, { spacing: 2.5, decor: true });
     // Mesa
-    const table = mesh(new THREE.CylinderGeometry(R + 0.6, R + 0.9, 1, 64), toon('#2a1f45'), { receive: true });
+    const table = mesh(new THREE.CylinderGeometry(R + 0.6, R + 0.9, 1, 64), surface('wood', '#2a1f45', { rough: 0.45 }), { receive: true });
     table.position.y = 0.5;
-    const felt = mesh(new THREE.CircleGeometry(R, 64), toonUnique('#3a6fd8'), { cast: false, receive: true });
+    const felt = mesh(new THREE.CircleGeometry(R, 64), surface('felt', '#3a6fd8'), { cast: false, receive: true });
     felt.rotation.x = -Math.PI / 2;
     felt.position.y = 1.01;
     this.scene.add(table, felt);
@@ -82,7 +83,7 @@ class PinballRun extends RowMinigame {
       this.scene.add(mouth);
       const paddleMesh = mesh(new THREE.BoxGeometry(2 * PADDLE * (R - 0.5), 0.5, 0.35), toonUnique(color, { emissive: color, emissiveIntensity: 0.3 }));
       this.scene.add(paddleMesh);
-      const cover = mesh(new THREE.BoxGeometry(2 * HOLE * R, 0.6, 0.4), toon('#9aa3ad'));
+      const cover = mesh(new THREE.BoxGeometry(2 * HOLE * R, 0.6, 0.4), surface('metal', '#9aa3ad'));
       cover.position.set(Math.cos(angle) * (R + 0.1), 1.3, Math.sin(angle) * (R + 0.1));
       cover.rotation.y = -angle + Math.PI / 2;
       cover.visible = false;

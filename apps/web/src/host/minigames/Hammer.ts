@@ -10,6 +10,7 @@ import { pickProp, prop } from '../three/props';
 import { ArenaMinigame, type Actor } from './ArenaMinigame';
 import { ringDecor } from './scenery';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
+import { slab, surface } from '../three/surfaces';
 
 const MALLET = 'kaykit-tools/mallet';
 
@@ -32,7 +33,8 @@ class HammerRun extends ArenaMinigame {
 
   constructor(ctx: MinigameContext) {
     super(ctx);
-    const floor = mesh(new THREE.BoxGeometry(HALF * 2 + 2, 1, HALF * 2 + 2), toon('#9ad46b'), { receive: true });
+    const floorGeo = new THREE.BoxGeometry(HALF * 2 + 2, 1, HALF * 2 + 2);
+    const floor = mesh(floorGeo, slab(floorGeo, surface('grass', '#9ad46b'), surface('dirt', '#8a6a48')), { receive: true });
     floor.position.y = -0.5;
     this.scene.add(floor);
     for (const o of OBSTACLES) {

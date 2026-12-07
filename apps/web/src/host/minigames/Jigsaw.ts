@@ -10,6 +10,7 @@ import { canvasTexture, FONT, mesh, toon } from '../three/materials';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { rankBy } from './rank';
+import { surface } from '../three/surfaces';
 
 const N = 3;
 const TILE = 0.62;
@@ -118,9 +119,9 @@ class JigsawRun extends RowMinigame {
     const start = Array.from({ length: N * N }, () => ctx.rng.int(0, 3));
     for (const i of ctx.rng.shuffle([...start.keys()]).slice(0, 6)) if (!start[i]) start[i] = ctx.rng.int(1, 3);
     this.boards = this.row.map((r) => {
-      const easel = mesh(new THREE.BoxGeometry(N * TILE + 0.3, N * TILE + 0.3, 0.12), toon('#6b4a2a'));
+      const easel = mesh(new THREE.BoxGeometry(N * TILE + 0.3, N * TILE + 0.3, 0.12), surface('wood', '#6b4a2a'));
       easel.position.set(r.x, BOARD_Y, -0.9);
-      const leg = mesh(new THREE.BoxGeometry(0.12, BOARD_Y, 0.12), toon('#6b4a2a'));
+      const leg = mesh(new THREE.BoxGeometry(0.12, BOARD_Y, 0.12), surface('wood', '#6b4a2a', { along: 'y' }));
       leg.position.set(r.x, BOARD_Y / 2, -1);
       this.scene.add(easel, leg);
       const tiles: THREE.Mesh[] = [];

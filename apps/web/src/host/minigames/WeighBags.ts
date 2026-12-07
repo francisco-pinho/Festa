@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { disposeObject, mesh, textSprite, toon } from '../three/materials';
 import { DuelMinigame, type Duelist } from './DuelMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
+import { surface } from '../three/surfaces';
 
 /** Até quantos kg a balança mostra o peso. */
 const SHOWN = 10;
@@ -46,13 +47,13 @@ class WeighBagsRun extends DuelMinigame {
     for (const d of this.duelists) {
       const x = d.side * 1.5;
       // Balança: base, coluna e prato.
-      const base = mesh(new THREE.BoxGeometry(1.3, 0.25, 1.1), toon('#5a6b7d'));
+      const base = mesh(new THREE.BoxGeometry(1.3, 0.25, 1.1), surface('tread', '#5a6b7d', { scale: 0.5 }));
       base.position.set(x, 0.125, 0.4);
-      const column = mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.8, 8), toon('#9aa6b2'));
+      const column = mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.8, 8), surface('metal', '#9aa6b2', { along: 'y' }));
       column.position.set(x, 0.65, 0.4);
-      const plate = mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.08, 20), toon('#c0c8d0'));
+      const plate = mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.08, 20), surface('metal', '#c0c8d0', { local: true }));
       plate.position.set(x, 1.08, 0.4);
-      const sack = mesh(new THREE.SphereGeometry(0.5, 14, 10), toon('#c9a26b'));
+      const sack = mesh(new THREE.SphereGeometry(0.5, 14, 10), surface('fabric', '#c9a26b', { local: true, scale: 0.6 }));
       sack.position.set(x, 1.12, 0.4);
       sack.scale.set(0.5, 0.1, 0.5);
       const tie = mesh(new THREE.CylinderGeometry(0.06, 0.12, 0.18, 8), toon('#8a6a3a'));

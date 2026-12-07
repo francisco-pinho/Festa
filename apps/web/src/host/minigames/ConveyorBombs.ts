@@ -12,6 +12,7 @@ import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { rankBy } from './rank';
 import { explode } from '../three/explosion';
 import { prop } from '../three/props';
+import { surface } from '../three/surfaces';
 
 const BOMB = 'kaykit-platformer/bomb';
 
@@ -50,7 +51,7 @@ class ConveyorRun extends RowMinigame {
     for (const r of this.row) {
       r.model.root.position.z = 1.6;
       r.model.faceYaw(Math.PI, true);
-      const belt = mesh(new THREE.BoxGeometry(1.6, 0.3, LEN), toon('#3a3150'), { receive: true });
+      const belt = mesh(new THREE.BoxGeometry(1.6, 0.3, LEN), surface('rubber', '#3a3150', { along: 'z' }), { receive: true });
       belt.position.set(r.x, 0.4, 1 - LEN / 2);
       const stripes: THREE.Mesh[] = [];
       for (let i = 0; i < 9; i++) {
@@ -60,7 +61,7 @@ class ConveyorRun extends RowMinigame {
         stripes.push(st);
       }
       for (const side of [-1, 1]) {
-        const rail = mesh(new THREE.BoxGeometry(0.12, 0.5, LEN), toon('#9aa3ad'));
+        const rail = mesh(new THREE.BoxGeometry(0.12, 0.5, LEN), surface('metal', '#9aa3ad', { along: 'z' }));
         rail.position.set(r.x + side * 0.86, 0.6, 1 - LEN / 2);
         this.scene.add(rail);
       }
@@ -71,7 +72,7 @@ class ConveyorRun extends RowMinigame {
     }
     // Calha lá em cima, onde as bombas mudam de passadeira.
     const n = this.lanes.length;
-    const top = mesh(new THREE.BoxGeometry(n * 2.8 + 1.5, 0.5, 1.2), toon('#ff6b7a'));
+    const top = mesh(new THREE.BoxGeometry(n * 2.8 + 1.5, 0.5, 1.2), surface('paint', '#ff6b7a'));
     top.position.set(0, 0.9, 1 - LEN - 0.6);
     this.scene.add(top);
     this.camera.position.set(0, 9, 9.5);

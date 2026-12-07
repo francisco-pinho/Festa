@@ -9,7 +9,8 @@ import * as THREE from 'three';
 import { disposeObject, mesh, textSprite, toon, toonUnique } from '../three/materials';
 import { ArenaMinigame, type Actor } from './ArenaMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
-import { themeGround, themeScenery } from './scenery';
+import { themeScenery, themeSlab } from './scenery';
+import { surface } from '../three/surfaces';
 
 const R = 7.5;
 const POLE_R = 0.7;
@@ -54,13 +55,14 @@ class ShockDodgeRun extends ArenaMinigame {
 
   constructor(ctx: MinigameContext) {
     super(ctx);
-    const floor = mesh(new THREE.CylinderGeometry(R + 0.5, R + 1, 1, 48), toon(themeGround(ctx.theme)), { receive: true, cast: false });
+    const floorGeo = new THREE.CylinderGeometry(R + 0.5, R + 1, 1, 48);
+    const floor = mesh(floorGeo, themeSlab(ctx.theme, floorGeo), { receive: true, cast: false });
     floor.position.y = -0.5;
     this.scene.add(floor);
     // Cerca elétrica: postes e dois cabos amarelos.
     for (let i = 0; i < 28; i++) {
       const a = (i / 28) * Math.PI * 2;
-      const post = mesh(new THREE.CylinderGeometry(0.08, 0.1, 1, 6), toon('#5a5f6b'));
+      const post = mesh(new THREE.CylinderGeometry(0.08, 0.1, 1, 6), surface('metal', '#5a5f6b', { along: 'y' }));
       post.position.set(Math.cos(a) * (R + 0.2), 0.5, Math.sin(a) * (R + 0.2));
       this.scene.add(post);
     }
@@ -71,13 +73,13 @@ class ShockDodgeRun extends ArenaMinigame {
       this.scene.add(wire);
     }
     // Poste no meio, com uma bola que brilha quando vai disparar.
-    const pole = mesh(new THREE.CylinderGeometry(0.25, POLE_R, 3, 12), toon('#6b7280'));
+    const pole = mesh(new THREE.CylinderGeometry(0.25, POLE_R, 3, 12), surface('metal', '#6b7280', { along: 'y' }));
     pole.position.y = 1.5;
     this.glow = toonUnique('#7fe3ff', { emissive: '#3fa7ff', emissiveIntensity: 0.2 });
     const ball = mesh(new THREE.SphereGeometry(0.55, 16, 12), this.glow);
     ball.position.y = 3.3;
     for (const s of [-1, 1]) {
-      const arm = mesh(new THREE.BoxGeometry(1.6, 0.12, 0.12), toon('#6b7280'));
+      const arm = mesh(new THREE.BoxGeometry(1.6, 0.12, 0.12), surface('metal', '#6b7280'));
       arm.position.y = 2.6;
       arm.rotation.y = s > 0 ? 0 : Math.PI / 2;
       this.scene.add(arm);

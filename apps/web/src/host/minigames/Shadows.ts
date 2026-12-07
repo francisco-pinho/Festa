@@ -11,6 +11,7 @@ import { disposeObject, mesh, textSprite, toon } from '../three/materials';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { rankBy } from './rank';
+import { surface } from '../three/surfaces';
 
 type ShapeId = 'star' | 'heart' | 'circle' | 'triangle' | 'square' | 'diamond' | 'moon' | 'cross' | 'house' | 'drop';
 const SHAPES: ShapeId[] = ['star', 'heart', 'circle', 'triangle', 'square', 'diamond', 'moon', 'cross', 'house', 'drop'];
@@ -165,12 +166,12 @@ class ShadowsRun extends RowMinigame {
     }
     this.players = this.row.map((r) => ({ r, answer: null, at: 0, points: 0, sign: null, botAt: 0 }));
     // Ecrã branco iluminado por trás, numa moldura.
-    const frame = mesh(new THREE.BoxGeometry(6.6, 4.4, 0.3), toon('#3a2f48'));
+    const frame = mesh(new THREE.BoxGeometry(6.6, 4.4, 0.3), surface('wood', '#3a2f48'));
     frame.position.set(0, SCREEN_Y, SCREEN_Z - 0.2);
     const screen = mesh(new THREE.BoxGeometry(6.2, 4, 0.1), new THREE.MeshBasicMaterial({ color: '#fff6dc' }), { cast: false });
     screen.position.set(0, SCREEN_Y, SCREEN_Z - 0.02);
     for (const sx of [-1, 1]) {
-      const leg = mesh(new THREE.BoxGeometry(0.25, SCREEN_Y, 0.25), toon('#3a2f48'));
+      const leg = mesh(new THREE.BoxGeometry(0.25, SCREEN_Y, 0.25), surface('wood', '#3a2f48', { along: 'y' }));
       leg.position.set(sx * 3, SCREEN_Y / 2, SCREEN_Z - 0.2);
       this.scene.add(leg);
     }
@@ -269,7 +270,7 @@ class ShadowsRun extends RowMinigame {
     this.clear(this.options);
     sets.forEach((set, k) => {
       const cx = (k - 1.5) * 2.6;
-      const board = mesh(new THREE.BoxGeometry(2.4, 1.25, 0.12), toon('#2b2236'));
+      const board = mesh(new THREE.BoxGeometry(2.4, 1.25, 0.12), surface('wood', '#2b2236'));
       board.position.set(cx, 1.05, SCREEN_Z + 0.6);
       this.options.add(board);
       set.forEach((id, i) => {

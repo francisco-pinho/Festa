@@ -5,11 +5,12 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { mesh, toon, toonUnique } from '../three/materials';
+import { mesh, toonUnique } from '../three/materials';
 import { PROPS, pickProp } from '../three/props';
 import { ArenaMinigame, type Actor } from './ArenaMinigame';
 import { teamWinners } from './rank';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
+import { surface } from '../three/surfaces';
 
 const W = 11; // meia largura
 const TOP = -12;
@@ -47,25 +48,25 @@ class SnowballsRun extends ArenaMinigame {
     this.scene.background = new THREE.Color('#cfe6ff');
     this.scene.fog = new THREE.Fog('#dfeaf5', 45, 120);
     // Neve por todo o lado (tapa a água: nada flutua).
-    const field = mesh(new THREE.PlaneGeometry(220, 220), toon('#eef4fb'), { cast: false, receive: true });
+    const field = mesh(new THREE.PlaneGeometry(220, 220), surface('snow', '#eef4fb'), { cast: false, receive: true });
     field.rotation.x = -Math.PI / 2;
     field.position.y = -0.03;
     this.scene.add(field);
     // Encosta a subir atrás do campo, com a crista lá em cima.
     const slopeGeo = new THREE.PlaneGeometry(W * 2 + 30, Math.hypot(SLOPE_LEN, SLOPE_H), 1, 1);
-    const slope = mesh(slopeGeo, toon('#e4ecf7'), { cast: false, receive: true });
+    const slope = mesh(slopeGeo, surface('snow', '#e4ecf7'), { cast: false, receive: true });
     slope.rotation.x = -Math.PI / 2 + Math.atan2(SLOPE_H, SLOPE_LEN);
     slope.position.set(0, SLOPE_H / 2, TOP - SLOPE_LEN / 2);
     this.scene.add(slope);
-    const crest = mesh(new THREE.BoxGeometry(W * 2 + 30, 2, 8), toon('#eef4fb'), { cast: false, receive: true });
+    const crest = mesh(new THREE.BoxGeometry(W * 2 + 30, 2, 8), surface('snow', '#eef4fb'), { cast: false, receive: true });
     crest.position.set(0, SLOPE_H - 0.6, TOP - SLOPE_LEN - 3.5);
     this.scene.add(crest);
     // Montanhas com neve lá ao fundo
     for (let i = 0; i < 7; i++) {
       const h = 22 + ((i * 37) % 14);
-      const mtn = mesh(new THREE.ConeGeometry(14 + (i % 3) * 4, h, 7), toon('#8a95a8'), { cast: false });
+      const mtn = mesh(new THREE.ConeGeometry(14 + (i % 3) * 4, h, 7), surface('rock', '#8a95a8', { scale: 3 }), { cast: false });
       mtn.position.set(-45 + i * 15, h / 2 + SLOPE_H - 4, TOP - SLOPE_LEN - 20 - (i % 2) * 10);
-      const cap = mesh(new THREE.ConeGeometry((14 + (i % 3) * 4) * 0.45, h * 0.45, 7), toon('#ffffff'), { cast: false });
+      const cap = mesh(new THREE.ConeGeometry((14 + (i % 3) * 4) * 0.45, h * 0.45, 7), surface('snow', '#ffffff', { scale: 3 }), { cast: false });
       cap.position.set(mtn.position.x, mtn.position.y + h * 0.28, mtn.position.z);
       this.scene.add(mtn, cap);
     }
@@ -79,11 +80,11 @@ class SnowballsRun extends ArenaMinigame {
       tree.position.set(x, slopeY(z), z);
       this.scene.add(tree);
     }
-    const snow = mesh(new THREE.BoxGeometry(W * 2 + 2, 1, BOTTOM - TOP + 4), toon('#d3dfee'), { cast: false, receive: true });
+    const snow = mesh(new THREE.BoxGeometry(W * 2 + 2, 1, BOTTOM - TOP + 4), surface('snow', '#d3dfee'), { cast: false, receive: true });
     snow.position.set(0, -0.5, (TOP + BOTTOM) / 2);
     this.scene.add(snow);
     for (const side of [-1, 1]) {
-      const bank = mesh(new THREE.BoxGeometry(1, 1.4, BOTTOM - TOP + 4), toon('#e4ecff'));
+      const bank = mesh(new THREE.BoxGeometry(1, 1.4, BOTTOM - TOP + 4), surface('snow', '#e4ecff'));
       bank.position.set(side * (W + 1.2), 0.2, (TOP + BOTTOM) / 2);
       this.scene.add(bank);
     }

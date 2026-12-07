@@ -11,6 +11,7 @@ import { Water } from '../stages/environment';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { rankBy, teamWinners } from './rank';
+import { surface } from '../three/surfaces';
 
 const PRIZES = [
   { emoji: '🧰', name: 'Baú!', points: 5, chance: 0.18 },
@@ -52,17 +53,13 @@ class FishingRun extends RowMinigame {
     const n = this.row.length;
     const width = n * 2.6 + 2;
     // Pontão de madeira com estacas
-    const deck = mesh(new THREE.BoxGeometry(width, 0.3, 3.2), toon('#a8743f'), { receive: true });
+    // Tábuas ao comprido (do cais para a água), com juntas e pregos.
+    const deck = mesh(new THREE.BoxGeometry(width, 0.3, 3.2), surface('planks', '#a8743f', { along: 'z' }), { receive: true });
     deck.position.set(0, -0.15, 1.2);
     this.scene.add(deck);
-    for (let i = 0; i < width; i += 1.2) {
-      const plank = mesh(new THREE.BoxGeometry(0.04, 0.31, 3.2), toon('#7a4f28'), { cast: false });
-      plank.position.set(-width / 2 + i, -0.14, 1.2);
-      this.scene.add(plank);
-    }
     for (const sx of [-1, 1])
       for (const z of [-0.3, 2.7]) {
-        const post = mesh(new THREE.CylinderGeometry(0.15, 0.15, 2.4, 8), toon('#5b3a1e'));
+        const post = mesh(new THREE.CylinderGeometry(0.15, 0.15, 2.4, 8), surface('wood', '#5b3a1e', { along: 'y' }));
         post.position.set((sx * width) / 2, -0.9, z);
         this.scene.add(post);
       }

@@ -6,11 +6,12 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { mesh, toon, toonUnique } from '../three/materials';
+import { mesh, toonUnique } from '../three/materials';
 import { ArenaMinigame, type Actor } from './ArenaMinigame';
 import { teamWinners } from './rank';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { themeScenery } from './scenery';
+import { surface } from '../three/surfaces';
 
 const HALF = 8;
 const THICK = 0.8;
@@ -39,14 +40,14 @@ class WallHoleRun extends ArenaMinigame {
   constructor(ctx: MinigameContext) {
     super(ctx);
     this.round = Math.max(1, ctx.round ?? 1);
-    const floor = mesh(new THREE.BoxGeometry(HALF * 2, 1, HALF * 2), toon('#9ad0ff'), { cast: false, receive: true });
+    const floor = mesh(new THREE.BoxGeometry(HALF * 2, 1, HALF * 2), surface('tiles', '#9ad0ff', { rough: 0.5 }), { cast: false, receive: true });
     floor.position.y = -0.5;
     this.scene.add(floor);
     // Xadrez no chão para se perceber bem onde se está
     for (let i = -HALF + 1; i < HALF; i += 2)
       for (let j = -HALF + 1; j < HALF; j += 2) {
         if (((i + j) / 2) % 2 === 0) continue;
-        const tile = mesh(new THREE.BoxGeometry(2, 0.02, 2), toon('#7fbdf0'), { cast: false, receive: true });
+        const tile = mesh(new THREE.BoxGeometry(2, 0.02, 2), surface('tiles', '#7fbdf0', { rough: 0.5 }), { cast: false, receive: true });
         tile.position.set(i, 0.01, j);
         this.scene.add(tile);
       }
@@ -99,7 +100,8 @@ class WallHoleRun extends ArenaMinigame {
     // Monta a parede em blocos, deixando os buracos.
     const group = new THREE.Group();
     const color = ['#ff6b7a', '#ffa41b', '#b98cff', '#4cd964'][n % 4]!;
-    const mat = toonUnique(color);
+    // `local`: a parede avança, os tijolos vão com ela.
+    const mat = surface('brick', color, { local: true });
     const edges = [-HALF - 0.5, ...gaps.flatMap((g) => [g.c - g.w / 2, g.c + g.w / 2]).sort((a, b) => a - b), HALF + 0.5];
     for (let i = 0; i < edges.length; i += 2) {
       const from = edges[i]!;

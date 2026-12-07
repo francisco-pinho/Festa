@@ -143,6 +143,27 @@ export function addGrassField(board: Board, group: THREE.Group, bounds: { minX: 
 }
 
 /**
+ * Relva 3D num anel plano (o chão à volta dos minijogos), de `r0` a `r1` à volta de `center`, com a
+ * cor do chão. Mais densa perto da zona de jogo; ao longe os tufos encolhem sozinhos.
+ */
+export function addGrassRing(parent: THREE.Object3D, center: THREE.Vector3, r0: number, r1: number, ground: THREE.ColorRepresentation, max = 4000): THREE.InstancedMesh | null {
+  const r = rand(31);
+  const c = new THREE.Color(ground);
+  const mats: THREE.Matrix4[] = [];
+  const colors: THREE.Color[] = [];
+  const p = new THREE.Vector3();
+  for (let i = 0; i < max * 2 && mats.length < max; i++) {
+    // Raio com mais pontos perto de dentro (lá ao fundo quase não se veem).
+    const rad = r0 + (r1 - r0) * r() ** 1.6;
+    const a = r() * Math.PI * 2;
+    p.set(center.x + Math.cos(a) * rad, center.y, center.z + Math.sin(a) * rad);
+    if (sparse(p.x, p.z, r)) continue;
+    addTuft(mats, colors, p, c, r);
+  }
+  return grassMesh(parent, mats, colors);
+}
+
+/**
  * Relva 3D num terreno com cor por vértice (mapas do Blender): tufos nos vértices verdes e pouco
  * inclinados, longe dos caminhos e das casas, com a cor do chão de baixo. Lê os vértices em vez de
  * lançar raios (o terreno tem dezenas de milhares de triângulos).
@@ -210,7 +231,7 @@ function addTuft(mats: THREE.Matrix4[], colors: THREE.Color[], at: THREE.Vector3
 }
 
 /** Junta os tufos numa só malha instanciada, a abanar ao vento. */
-function grassMesh(group: THREE.Group, mats: THREE.Matrix4[], colors: THREE.Color[]): THREE.InstancedMesh | null {
+function grassMesh(group: THREE.Object3D, mats: THREE.Matrix4[], colors: THREE.Color[]): THREE.InstancedMesh | null {
   if (!mats.length) return null;
   const inst = new THREE.InstancedMesh(tuftGeometry(), windMaterial(), mats.length);
   mats.forEach((m, i) => {

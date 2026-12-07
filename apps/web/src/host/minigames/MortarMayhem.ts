@@ -7,10 +7,11 @@
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
 import type { ButtonId } from '@festa/shared';
-import { disposeObject, mesh, textSprite, toon, toonUnique } from '../three/materials';
+import { disposeObject, mesh, textSprite, toon } from '../three/materials';
 import { explode } from '../three/explosion';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
+import { surface } from '../three/surfaces';
 
 type Dir = 'up' | 'down' | 'left' | 'right';
 const DIRS: Dir[] = ['up', 'down', 'left', 'right'];
@@ -65,13 +66,13 @@ class MortarMayhemRun extends RowMinigame {
   constructor(ctx: MinigameContext) {
     super(ctx, { spacing: SPACING });
     this.players = this.row.map((r) => {
-      const base = mesh(new THREE.BoxGeometry(T * 3 + 0.3, 0.3, T * 3 + 0.3), toon('#6b5a48'), { receive: true });
+      const base = mesh(new THREE.BoxGeometry(T * 3 + 0.3, 0.3, T * 3 + 0.3), surface('stone', '#6b5a48'), { receive: true });
       base.position.set(r.x, 0.05, 0);
       this.scene.add(base);
       const tiles: THREE.Mesh[] = [];
       for (let row = 0; row < 3; row++)
         for (let col = 0; col < 3; col++) {
-          const tile = mesh(new THREE.BoxGeometry(T - 0.08, 0.12, T - 0.08), toonUnique(TILE), { receive: true, cast: false });
+          const tile = mesh(new THREE.BoxGeometry(T - 0.08, 0.12, T - 0.08), surface('pavement', TILE, { unique: true }), { receive: true, cast: false });
           tile.position.set(r.x + (col - 1) * T, 0.26, (row - 1) * T);
           this.scene.add(tile);
           tiles.push(tile);
@@ -307,7 +308,7 @@ class MortarMayhemRun extends RowMinigame {
       }
     }
     for (const [tile, v] of this.flashes) {
-      const mat = tile.material as THREE.MeshToonMaterial;
+      const mat = tile.material as THREE.MeshStandardMaterial;
       const left = v > 0 ? Math.max(0, v - dt) : Math.min(0, v + dt);
       mat.color.set(TILE).lerp(new THREE.Color(v > 0 ? '#ff7a2a' : '#4cd964'), Math.abs(left) * 1.6);
       if (left === 0) this.flashes.delete(tile);

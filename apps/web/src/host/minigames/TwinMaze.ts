@@ -6,10 +6,11 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { mesh, textSprite, toon, toonUnique } from '../three/materials';
+import { mesh, textSprite, toonUnique } from '../three/materials';
 import { RowMinigame, type Rower } from './RowMinigame';
 import { TEAM_COLORS } from './ArenaMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
+import { surface } from '../three/surfaces';
 
 const W = 7;
 const H = 7;
@@ -125,10 +126,10 @@ class TwinMazeRun extends RowMinigame {
   }
 
   private buildMaze(o: THREE.Vector3, team: Team): void {
-    const floor = mesh(new THREE.BoxGeometry(W * C + 0.6, 0.3, H * C + 0.6), toon('#e8dcc0'), { receive: true, cast: false });
+    const floor = mesh(new THREE.BoxGeometry(W * C + 0.6, 0.3, H * C + 0.6), surface('stone', '#e8dcc0'), { receive: true, cast: false });
     floor.position.set(o.x + (W * C) / 2, -0.15, o.z + (H * C) / 2);
     this.scene.add(floor);
-    const mat = toon(team === 'blue' ? '#3a5a9a' : '#9a3a4a');
+    const mat = surface('brick', team === 'blue' ? '#3a5a9a' : '#9a3a4a');
     const wallH = 0.7;
     for (let i = 0; i < W * H; i++) {
       const cx = i % W;

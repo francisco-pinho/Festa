@@ -4,11 +4,12 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { mesh, toon, toonUnique } from '../three/materials';
+import { mesh, toonUnique } from '../three/materials';
 import { ArenaMinigame, type Actor } from './ArenaMinigame';
 import { teamWinners } from './rank';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { themeScenery } from './scenery';
+import { surface } from '../three/surfaces';
 
 const START_R = 10;
 const END_R = 4.5;
@@ -25,7 +26,8 @@ class SumoRun extends ArenaMinigame {
     this.dashLength = 0.22;
     this.dashCooldownTime = 1.4;
 
-    this.platform = mesh(new THREE.CylinderGeometry(1, 1, 1.2, 64), toon('#e8d3a2'), { receive: true });
+    // Barro batido; o padrão fica no mundo: quando o ringue encolhe, a borda corta-o (não o espreme).
+    this.platform = mesh(new THREE.CylinderGeometry(1, 1, 1.2, 64), surface('clay', '#e8d3a2'), { receive: true });
     this.platform.position.y = -0.6;
     const pattern = mesh(new THREE.RingGeometry(0.9, 0.98, 64), toonUnique('#ff7b00'), { cast: false });
     pattern.rotation.x = -Math.PI / 2;

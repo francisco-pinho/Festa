@@ -14,6 +14,7 @@ import { prop } from '../three/props';
 
 const FENCE = 'kaykit-medieval/fence_wood_straight';
 import { rankBy } from './rank';
+import { surface } from '../three/surfaces';
 
 interface Sheep {
   group: THREE.Group;
@@ -92,11 +93,11 @@ class CountSheepRun extends RowMinigame {
       }
     } else {
       for (let i = -8; i <= 8; i++) {
-        const post = mesh(new THREE.BoxGeometry(0.15, 1.1, 0.15), toon('#a8743f'));
+        const post = mesh(new THREE.BoxGeometry(0.15, 1.1, 0.15), surface('wood', '#a8743f', { along: 'y' }));
         post.position.set(i * 1.6, 0.55, -7.5);
         this.scene.add(post);
       }
-      const rail = mesh(new THREE.BoxGeometry(26, 0.12, 0.08), toon('#a8743f'), { cast: false });
+      const rail = mesh(new THREE.BoxGeometry(26, 0.12, 0.08), surface('wood', '#a8743f'), { cast: false });
       rail.position.set(0, 0.85, -7.5);
       this.scene.add(rail);
     }

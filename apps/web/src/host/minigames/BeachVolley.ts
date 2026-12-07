@@ -14,6 +14,7 @@ import { disposeObject, mesh, textSprite, toon, toonUnique } from '../three/mate
 import { PROPS, prop } from '../three/props';
 import { ArenaMinigame, TEAM_COLORS, type Actor } from './ArenaMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
+import { surface } from '../three/surfaces';
 
 const NET_H = 2.6;
 const G = 14;
@@ -80,7 +81,7 @@ class VolleyRun extends ArenaMinigame {
     }
     // Rede com postes e fita
     for (const z of [-HZ - 0.5, HZ + 0.5]) {
-      const post = mesh(new THREE.CylinderGeometry(0.1, 0.1, NET_H + 0.2, 10), toon('#e8e8e8'));
+      const post = mesh(new THREE.CylinderGeometry(0.1, 0.1, NET_H + 0.2, 10), surface('paint', '#e8e8e8'));
       post.position.set(0, (NET_H + 0.2) / 2, z);
       this.scene.add(post);
     }
@@ -118,12 +119,12 @@ class VolleyRun extends ArenaMinigame {
     this.water.mesh.position.y = -0.35;
     // Areia: vai de trás da câmara até ao mar, que fica ao fundo.
     const depth = HZ * 2 + 40;
-    const sand = mesh(new THREE.BoxGeometry(HX * 2 + 70, 1, depth), toon('#f2d58b'), { cast: false, receive: true });
+    const sand = mesh(new THREE.BoxGeometry(HX * 2 + 70, 1, depth), surface('sand', '#f2d58b'), { cast: false, receive: true });
     sand.position.set(0, -0.5, HZ + 6 - depth / 2 + 20);
     this.scene.add(sand);
     // Faixa de areia molhada junto à água.
     const shoreZ = sand.position.z - depth / 2;
-    const wet = mesh(new THREE.BoxGeometry(HX * 2 + 70, 1, 3), toon('#d9b56b'), { cast: false, receive: true });
+    const wet = mesh(new THREE.BoxGeometry(HX * 2 + 70, 1, 3), surface('sand', '#d9b56b', { rough: 0.55, bump: 0.5 }), { cast: false, receive: true });
     wet.position.set(0, -0.52, shoreZ + 1.5);
     this.scene.add(wet);
     // Palmeiras atrás do campo e dos lados; chapéus de sol e toalhas entre elas.
@@ -140,7 +141,7 @@ class VolleyRun extends ArenaMinigame {
       o.rotation.y = rng.next() * Math.PI * 2;
       this.scene.add(o);
       if (umbrella) {
-        const towel = mesh(new THREE.BoxGeometry(1, 0.03, 1.9), toonUnique(['#ff6b7a', '#3fa7ff', '#ffd23f', '#7be38a'][i % 4]!), { cast: false });
+        const towel = mesh(new THREE.BoxGeometry(1, 0.03, 1.9), surface('fabric', ['#ff6b7a', '#3fa7ff', '#ffd23f', '#7be38a'][i % 4]!), { cast: false });
         towel.position.set(x + 1.2, 0.02, z + 0.4);
         towel.rotation.y = rng.next() * 0.6 - 0.3;
         this.scene.add(towel);

@@ -11,6 +11,7 @@ import { disposeObject, mesh, toon } from '../three/materials';
 import { RowMinigame, type Rower } from './RowMinigame';
 import { TEAM_COLORS } from './ArenaMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
+import { surface } from '../three/surfaces';
 
 type Topping = 'cream' | 'strawberry' | 'chocolate' | 'candle' | 'sprinkles';
 const TOPPINGS: Topping[] = ['cream', 'strawberry', 'chocolate', 'candle', 'sprinkles'];
@@ -94,7 +95,7 @@ class CakeFactoryRun extends RowMinigame {
       const z = ti === 0 ? -2.6 : 1.6;
       const members = this.row.filter((r) => r.seat.team === team);
       // Passadeira: base escura, rolos e uma faixa da cor da equipa.
-      const base = mesh(new THREE.BoxGeometry(HALF * 2 + 1, BELT_Y, 1.3), toon('#3a3a4a'), { receive: true });
+      const base = mesh(new THREE.BoxGeometry(HALF * 2 + 1, BELT_Y, 1.3), surface('rubber', '#3a3a4a'), { receive: true });
       base.position.set(0, BELT_Y / 2, z);
       const stripe = mesh(new THREE.BoxGeometry(HALF * 2 + 1, 0.06, 0.12), toon(TEAM_COLORS[team]), { cast: false });
       stripe.position.set(0, BELT_Y + 0.01, z + 0.66);
@@ -113,9 +114,9 @@ class CakeFactoryRun extends RowMinigame {
         r.model.root.position.set(x, 0, z - 1.3);
         r.model.faceYaw(0, true);
         const topping = TOPPINGS[i % TOPPINGS.length]!;
-        const arm = mesh(new THREE.BoxGeometry(0.15, 0.15, 1.2), toon('#c0c8d0'), { cast: false });
+        const arm = mesh(new THREE.BoxGeometry(0.15, 0.15, 1.2), surface('metal', '#c0c8d0', { along: 'z' }), { cast: false });
         arm.position.set(x, BELT_Y + 1.6, z - 0.5);
-        const nozzle = mesh(new THREE.ConeGeometry(0.22, 0.4, 10), toon('#c0c8d0'));
+        const nozzle = mesh(new THREE.ConeGeometry(0.22, 0.4, 10), surface('metal', '#c0c8d0'));
         nozzle.rotation.x = Math.PI;
         nozzle.position.set(x, BELT_Y + 1.35, z);
         const sample = toppingModel(topping, false, () => ctx.rng.next());

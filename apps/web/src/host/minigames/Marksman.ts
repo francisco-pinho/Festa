@@ -11,7 +11,8 @@ import { hasProp, pickProp, prop } from '../three/props';
 import { getCharacter } from '@festa/game';
 import { DuelMinigame, type Duelist } from './DuelMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
-import { bunting, swayBunting, themeGround, themeProps } from './scenery';
+import { bunting, swayBunting, themeFloor, themeProps } from './scenery';
+import { surface } from '../three/surfaces';
 
 const SHOTS = 5;
 /** Raio do alvo (onde a mira pode ir parar). */
@@ -91,7 +92,7 @@ class MarksmanRun extends DuelMinigame {
   private clock = 0;
 
   constructor(ctx: MinigameContext) {
-    super(ctx, { ground: themeGround(ctx.theme), spacing: 3 });
+    super(ctx, { floor: themeFloor(ctx.theme), spacing: 3 });
     // Vista de lado: duas pistas, arqueiros à esquerda virados para os alvos à direita.
     for (const d of this.duelists) {
       const z = laneZ(d);
@@ -113,10 +114,10 @@ class MarksmanRun extends DuelMinigame {
         });
         target.position.set(TARGET_X, TARGET_Y, z);
       }
-      const post = mesh(new THREE.CylinderGeometry(0.1, 0.1, 1.6), toon('#7a5230'));
+      const post = mesh(new THREE.CylinderGeometry(0.1, 0.1, 1.6), surface('wood', '#7a5230', { along: 'y' }));
       post.position.set(TARGET_X + 0.1, 0.8, z);
       // Pista de terra entre o arqueiro e o alvo
-      const lane = mesh(new THREE.BoxGeometry(TARGET_X - SHOOT_X + 2, 0.04, 2.2), toon('#c9a26b'), { cast: false, receive: true });
+      const lane = mesh(new THREE.BoxGeometry(TARGET_X - SHOOT_X + 2, 0.04, 2.2), surface('dirt', '#c9a26b'), { cast: false, receive: true });
       lane.position.set((TARGET_X + SHOOT_X) / 2, 0.02, z);
       this.scene.add(target, post, lane);
     }
@@ -160,7 +161,7 @@ class MarksmanRun extends DuelMinigame {
     this.scene.add(line);
     // Fardos de palha atrás dos alvos
     for (let i = 0; i < 6; i++) {
-      const bale = mesh(new THREE.CylinderGeometry(0.7, 0.7, 1.3, 16), toon(i % 2 ? '#e8c45a' : '#d9b24c'));
+      const bale = mesh(new THREE.CylinderGeometry(0.7, 0.7, 1.3, 16), surface('hay', i % 2 ? '#e8c45a' : '#d9b24c'));
       bale.rotation.z = Math.PI / 2;
       bale.rotation.y = Math.PI / 2;
       bale.position.set(TARGET_X + 2.2, 0.7 + (i >= 4 ? 1.3 : 0), -3 + (i % 4) * 2);

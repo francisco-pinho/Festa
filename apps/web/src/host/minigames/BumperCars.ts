@@ -12,6 +12,7 @@ import { ArenaMinigame, TEAM_COLORS, type Actor } from './ArenaMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { themeScenery } from './scenery';
 import { rankBy } from './rank';
+import { surface } from '../three/surfaces';
 
 const HX = 9;
 const HZ = 6;
@@ -59,7 +60,7 @@ class BumperCarsRun extends ArenaMinigame {
   constructor(ctx: MinigameContext) {
     super(ctx);
     // Pista retangular com borracha à volta.
-    const floor = mesh(new THREE.BoxGeometry(HX * 2 + 1, 1, HZ * 2 + 1), toon('#5a6478'), { receive: true, cast: false });
+    const floor = mesh(new THREE.BoxGeometry(HX * 2 + 1, 1, HZ * 2 + 1), surface('tread', '#5a6478'), { receive: true, cast: false });
     floor.position.y = -0.5;
     this.scene.add(floor);
     for (let x = -HX + 1; x < HX; x += 2) {
@@ -67,7 +68,7 @@ class BumperCarsRun extends ArenaMinigame {
       stripe.position.set(x, 0.01, 0);
       this.scene.add(stripe);
     }
-    const rail = toon('#ffd23f');
+    const rail = surface('rubber', '#ffd23f');
     for (const [w, d, x, z] of [
       [HX * 2 + 1.4, 0.4, 0, HZ + 0.5],
       [HX * 2 + 1.4, 0.4, 0, -HZ - 0.5],

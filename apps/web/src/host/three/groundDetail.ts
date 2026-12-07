@@ -132,6 +132,8 @@ export function detailGround(scene: THREE.Scene): void {
     if (!m.isMesh || m.userData.groundDone) return;
     const mat = m.material as THREE.MeshToonMaterial | THREE.MeshStandardMaterial;
     if (Array.isArray(mat) || !mat || (mat as THREE.MeshToonMaterial).map || !('color' in mat)) return;
+    // Superfícies de three/surfaces.ts já têm o seu pormenor.
+    if (mat.userData.surface) return;
     const geo = m.geometry;
     if (!geo.attributes.uv) return;
     geo.computeBoundingBox();
