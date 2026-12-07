@@ -48,6 +48,13 @@ export interface MenuRequest {
   corner?: boolean;
   /** Não desenha nada: a navegação continua, mas quem mostra a escolha é outro painel (via `onFocus`). */
   hidden?: boolean;
+  /**
+   * Escolha pela direção (ex.: setas de um cruzamento): o joystick e a cruz apontam para a opção
+   * (x→direita, y→baixo, no ecrã) em vez de andarem pela lista.
+   */
+  steer?: (x: number, y: number) => string | undefined;
+  /** Botões que escolhem logo um id (ex.: Ⓨ ver o tabuleiro). */
+  keys?: Partial<Record<ButtonId, string>>;
 }
 
 interface OpenMenu {
@@ -145,7 +152,26 @@ export class ScreenMenus {
       this.render(menu);
       req.onFocus?.(req.options[menu.sel]!.id);
       if (req.bot) void this.watchAuto(menu, req.bot);
+      if (req.steer && req.player) void this.watchSteer(menu, req.player);
     });
+  }
+
+  /** Escolha pela direção: segue o ângulo do joystick (não só as 4 direções da cruz). */
+  private async watchSteer(menu: OpenMenu, player: HubPlayer): Promise<void> {
+    while (this.open.includes(menu)) {
+      await this.engine.wait(0.05);
+      const { x, y } = player.stick;
+      if (Math.hypot(x, y) >= 0.5 && !this.isBlocked()) this.steerTo(menu, x, y);
+    }
+  }
+
+  private steerTo(m: OpenMenu, x: number, y: number): void {
+    const i = m.req.options.findIndex((o) => o.id === m.req.steer?.(x, y));
+    if (i < 0 || i === m.sel) return;
+    m.sel = i;
+    sound.play('tick', { vol: 0.6 });
+    m.req.onFocus?.(m.req.options[i]!.id);
+    this.render(m);
   }
 
   /** Fecha um menu aberto por fora (devolve `id` a quem o abriu). */
@@ -175,6 +201,7 @@ export class ScreenMenus {
     // O cursor anda até à escolha, uma casa de cada vez.
     while (target >= 0 && menu.sel !== target && this.open.includes(menu)) {
       menu.sel += Math.sign(target - menu.sel);
+      menu.req.onFocus?.(menu.req.options[menu.sel]!.id);
       this.render(menu);
       sound.play('tick', { vol: 0.5 });
       await this.engine.wait(0.12);
@@ -187,6 +214,18 @@ export class ScreenMenus {
   }
 
   private input(m: OpenMenu, b: ButtonId): void {
+    const key = m.req.keys?.[b];
+    if (key !== undefined) {
+      sound.play('click');
+      return m.finish(key);
+    }
+    if (m.req.steer && (b === 'up' || b === 'down' || b === 'left' || b === 'right')) {
+      // O joystick dá o ângulo certo; a cruz só as 4 direções.
+      const s = m.req.player?.stick;
+      if (s && Math.hypot(s.x, s.y) >= 0.35) this.steerTo(m, s.x, s.y);
+      else this.steerTo(m, b === 'right' ? 1 : b === 'left' ? -1 : 0, b === 'down' ? 1 : b === 'up' ? -1 : 0);
+      return;
+    }
     const opts = m.req.options;
     const cols = Math.max(1, m.req.columns ?? 1);
     const cur = opts[m.sel]!;

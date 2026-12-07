@@ -36,6 +36,50 @@ export interface Seat3D {
   characterId: string;
 }
 
+/** Uma seta no chão de um cruzamento. */
+interface JunctionArrow {
+  spaceId: number;
+  root: THREE.Group;
+  body: THREE.MeshToonMaterial;
+  rim: THREE.MeshBasicMaterial;
+  label: THREE.Sprite;
+  labelScale: THREE.Vector3;
+  /** Centro da seta (sem o vaivém) e direção do caminho. */
+  base: THREE.Vector3;
+  dir: THREE.Vector3;
+  disabled: boolean;
+}
+
+const OUTLINE = '#0a0f2a';
+
+/** Seta grossa deitada no chão, a apontar para +Z, com `pad` a mais à volta (para o contorno). */
+function arrowGeometry(pad: number, depth: number): THREE.BufferGeometry {
+  const p = pad;
+  const shape = new THREE.Shape([
+    new THREE.Vector2(-0.32 - p, -1 - p),
+    new THREE.Vector2(0.32 + p, -1 - p),
+    new THREE.Vector2(0.32 + p, 0.05 - p),
+    new THREE.Vector2(0.8 + p * 2.2, 0.05 - p),
+    new THREE.Vector2(0, 1.05 + p * 2),
+    new THREE.Vector2(-0.8 - p * 2.2, 0.05 - p),
+    new THREE.Vector2(-0.32 - p, 0.05 - p),
+  ]);
+  return new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, depth, 0);
+}
+
+/** Afasta ângulos (rad) que fiquem a menos de `min` uns dos outros, para as setas não se taparem. */
+function spreadAngles(a: number[], min: number): void {
+  for (let it = 0; it < 4; it++)
+    for (let i = 0; i < a.length; i++)
+      for (let j = i + 1; j < a.length; j++) {
+        const d = Math.atan2(Math.sin(a[j]! - a[i]!), Math.cos(a[j]! - a[i]!));
+        if (Math.abs(d) >= min) continue;
+        const push = ((min - Math.abs(d)) / 2) * (d < 0 ? -1 : 1);
+        a[i]! -= push;
+        a[j]! += push;
+      }
+}
+
 interface Floater {
   sprite: THREE.Sprite;
   life: number;
@@ -61,7 +105,9 @@ export class BoardStage implements Stage {
   private readonly starBeam: THREE.Mesh;
   private readonly dice: Dice[] = [];
   private readonly floaters: Floater[] = [];
+  /** Setas e legendas do cruzamento. */
   private readonly arrows = new THREE.Group();
+  private junction: { token: CharacterModel; arrows: JunctionArrow[]; sel: number } | null = null;
   private stepSprite: THREE.Sprite | null = null;
 
   private camPos = new THREE.Vector3(0, 60, 50);
@@ -589,45 +635,114 @@ export class BoardStage implements Stage {
 
   // ── Cruzamentos ─────────────────────────────────────────
 
-  /** Mostra setas coloridas para cada caminho. */
-  showArrows(fromId: number, options: { spaceId: number; color: string }[]): void {
-    this.hideArrows();
+  /**
+   * Num cruzamento: uma seta grande no chão por cada caminho, aos pés de quem escolhe e na cor
+   * dele. A câmara aproxima-se de cima para se verem todas. `selectJunction` realça uma.
+   */
+  showJunction(seatId: string, fromId: number, color: string, options: { spaceId: number; label: string; disabled?: boolean }[]): void {
+    for (const a of this.junction?.arrows ?? []) this.dropArrow(a);
     const from = getSpace(this.board, fromId);
-    for (const o of options) {
+    // À altura dos pés (o tampo da casa pode estar levantado pelo terreno).
+    const y = this.token(seatId).root.position.y + 0.06;
+    // Direção de cada ramo (a casa seguinte; nos túneis, a saída). Setas quase iguais afastam-se.
+    const yaws = options.map((o) => {
       const to = getSpace(this.board, o.spaceId);
-      const dir = new THREE.Vector3(to.x - from.x, 0, to.z - from.z).normalize();
-      const arrow = new THREE.Group();
-      const head = mesh(new THREE.ConeGeometry(0.45, 0.9, 12), toon(o.color));
-      head.rotation.x = Math.PI / 2;
-      head.position.z = 0.5;
-      const shaft = mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.8, 10), toon(o.color));
-      shaft.rotation.x = Math.PI / 2;
-      shaft.position.z = -0.2;
-      arrow.add(head, shaft);
-      arrow.position.set(from.x + dir.x * 2, 1.2 + (from.y ?? 0), from.z + dir.z * 2);
-      arrow.userData.baseY = 1.2 + (from.y ?? 0);
-      arrow.rotation.y = Math.atan2(dir.x, dir.z);
-      this.arrows.add(arrow);
-    }
+      return Math.atan2(to.x - from.x, to.z - from.z);
+    });
+    spreadAngles(yaws, 0.8);
+    const r = 2.2; // a cauda começa logo à beira da casa
+    const arrows = options.map((o, i): JunctionArrow => {
+      const yaw = yaws[i]!;
+      const dir = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+      const base = new THREE.Vector3(from.x + dir.x * r, y, from.z + dir.z * r);
+      const body = toonUnique(o.disabled ? '#8a8fa3' : color, { emissive: color, emissiveIntensity: 0, transparent: true });
+      const rim = new THREE.MeshBasicMaterial({ color: OUTLINE, transparent: true });
+      const root = new THREE.Group();
+      const rimMesh = mesh(arrowGeometry(0.12, 0.06), rim, { cast: false });
+      rimMesh.position.y = -0.02;
+      root.add(rimMesh, mesh(arrowGeometry(0, 0.12), body, { cast: false }));
+      root.position.copy(base);
+      root.rotation.y = yaw;
+      const label = textSprite(o.label, { height: 0.7 });
+      label.position.copy(base).addScaledVector(dir, 2.1).setY(y + 0.9);
+      this.arrows.add(root, label);
+      return { spaceId: o.spaceId, root, body, rim, label, labelScale: label.scale.clone(), base, dir, disabled: !!o.disabled };
+    });
+    this.junction = { token: this.token(seatId), arrows, sel: -1 };
+    this.focus(seatId);
+    this.followDistance = 0.8;
   }
 
-  hideArrows(): void {
-    for (const a of [...this.arrows.children]) {
-      this.arrows.remove(a);
-      disposeObject(a);
-    }
+  /** Realça a seta de um caminho (cursor do comando ou do bot) e vira a personagem para lá. */
+  selectJunction(spaceId: number): void {
+    const j = this.junction;
+    if (!j) return;
+    j.sel = j.arrows.findIndex((a) => a.spaceId === spaceId);
+    j.arrows.forEach((a, i) => {
+      const on = i === j.sel;
+      a.rim.color.set(on ? '#ffffff' : OUTLINE);
+      a.body.opacity = on ? 1 : a.disabled ? 0.35 : 0.55;
+      a.label.material.opacity = on ? 1 : 0.6;
+      a.label.scale.copy(a.labelScale).multiplyScalar(on ? 1 : 0.7);
+      a.label.renderOrder = on ? 2 : 1;
+    });
+    const a = j.arrows[j.sel];
+    if (a) j.token.faceTowards(a.base.x + a.dir.x * 3, a.base.z + a.dir.z * 3);
   }
 
-  /** Seta (emoji) que descreve, no ecrã, a direção de uma casa para outra. */
-  screenDirection(fromId: number, toId: number): string {
-    const a = getSpace(this.board, fromId);
-    const b = getSpace(this.board, toId);
-    const pa = this.engine.project(new THREE.Vector3(a.x, 0, a.z));
-    const pb = this.engine.project(new THREE.Vector3(b.x, 0, b.z));
-    const angle = Math.atan2(pb.y - pa.y, pb.x - pa.x); // y para baixo
-    const arrows = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
-    const idx = Math.round(((angle + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 4)) % 8;
-    return arrows[idx]!;
+  /** Caminho cuja seta aponta mais perto de uma direção no ecrã (x→direita, y→baixo). */
+  junctionTowards(x: number, y: number): number | undefined {
+    const want = Math.atan2(y, x);
+    let best: number | undefined;
+    let bestDiff = Infinity;
+    for (const a of this.junction?.arrows ?? []) {
+      const p = this.engine.project(a.base);
+      const q = this.engine.project(a.base.clone().add(a.dir));
+      const d = Math.atan2(q.y - p.y, q.x - p.x) - want;
+      const diff = Math.abs(Math.atan2(Math.sin(d), Math.cos(d)));
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        best = a.spaceId;
+      }
+    }
+    return best;
+  }
+
+  /** Fecha o cruzamento: a seta escolhida dá um pulo e desaparece com as outras. */
+  async clearJunction(): Promise<void> {
+    const j = this.junction;
+    this.junction = null;
+    if (!j) return;
+    const picked = j.arrows[j.sel];
+    for (const a of j.arrows) if (a !== picked) this.dropArrow(a);
+    if (!picked) return;
+    const s0 = picked.root.scale.x;
+    await this.engine.tween(0.3, (k) => {
+      picked.root.scale.setScalar(s0 + k * 0.5);
+      picked.body.opacity = picked.rim.opacity = picked.label.material.opacity = 1 - k;
+    });
+    this.dropArrow(picked);
+  }
+
+  private dropArrow(a: JunctionArrow): void {
+    this.arrows.remove(a.root, a.label);
+    disposeObject(a.root);
+    disposeObject(a.label);
+  }
+
+  /** Animação das setas do cruzamento: a escolhida pulsa e avança um pouco, "por aqui". */
+  private updateJunction(dt: number, time: number): void {
+    const j = this.junction;
+    if (!j) return;
+    const pulse = Math.sin(time * 6);
+    j.arrows.forEach((a, i) => {
+      const on = i === j.sel;
+      const s = on ? 1.2 + pulse * 0.06 : 0.85;
+      a.root.scale.setScalar(lerp(a.root.scale.x, s, damp(12, dt)));
+      const push = on ? 0.15 + pulse * 0.12 : 0;
+      a.root.position.copy(a.base).addScaledVector(a.dir, push);
+      a.body.emissiveIntensity = on ? 0.35 + pulse * 0.15 : 0;
+    });
   }
 
   // ── Ciclo ───────────────────────────────────────────────
@@ -646,7 +761,7 @@ export class BoardStage implements Stage {
       s.position.y = 3.9 + Math.sin(time * 2) * 0.25;
       (this.starBeam.material as THREE.MeshBasicMaterial).opacity = 0.16 + Math.sin(time * 3) * 0.06;
     }
-    for (const a of this.arrows.children) a.position.y = ((a.userData.baseY as number | undefined) ?? 1.2) + Math.sin(time * 5) * 0.15;
+    this.updateJunction(dt, time);
 
     for (let i = this.floaters.length - 1; i >= 0; i--) {
       const f = this.floaters[i]!;
@@ -975,42 +1090,6 @@ export class BoardStage implements Stage {
     for (const [i, p] of players.entries()) {
       const r = this.token(p.id).root.position;
       label(p.name, r.x, r.z, 5 + (i % 3) * 1.6, 2.3, '#ffffff');
-    }
-  }
-
-  /** Num cruzamento: câmara aérea que mostra cada caminho e a distância até à estrela. */
-  showJunction(fromId: number, options: { spaceId: number; label: string; color: string }[]): void {
-    const pts: { x: number; z: number }[] = [getSpace(this.board, fromId)];
-    for (const o of options) {
-      let cur = o.spaceId;
-      for (let i = 0; i < 7; i++) {
-        const s = getSpace(this.board, cur);
-        pts.push(s);
-        cur = s.next[0]!;
-      }
-      const tipId = (() => {
-        let c = o.spaceId;
-        for (let i = 0; i < 3; i++) c = getSpace(this.board, c).next[0]!;
-        return c;
-      })();
-      const tip = getSpace(this.board, tipId);
-      const s = textSprite(o.label, { height: 1.8, color: o.color });
-      s.position.set(tip.x, 3.5, tip.z);
-      this.mapLabels.add(s);
-    }
-    const xs = pts.map((p) => p.x);
-    const zs = pts.map((p) => p.z);
-    const minX = Math.min(...xs);
-    const maxX = Math.max(...xs);
-    const minZ = Math.min(...zs);
-    const maxZ = Math.max(...zs);
-    this.frame((minX + maxX) / 2, (minZ + maxZ) / 2, maxX - minX, maxZ - minZ);
-  }
-
-  clearJunction(): void {
-    for (const l of [...this.mapLabels.children]) {
-      this.mapLabels.remove(l);
-      disposeObject(l);
     }
   }
 

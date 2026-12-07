@@ -19,6 +19,10 @@ export interface ChoicesLayout {
   prompt: string;
   options: MenuOption[];
   columns?: number;
+  /** Escolha pela direção (setas de um cruzamento): ver `MenuRequest.steer`. No telemóvel aparece o joystick. */
+  steer?: (x: number, y: number) => string | undefined;
+  /** Ⓨ (ou −) escolhe logo esta opção (ex.: ver o tabuleiro). */
+  y?: { id: string; label: string };
 }
 
 /** Lançar dados: A lança (ou abanar); Ⓨ mapa inteiro; X abre os itens no ecrã grande. */
@@ -172,7 +176,12 @@ export class SeatControl {
       case 'pick':
         return l;
       case 'choices':
-        return pad({ title: l.prompt, sub: 'Escolhe no ecrã grande', stick: 'dpad', buttons: { a: 'Escolher', plus: 'Menu' } });
+        return pad({
+          title: l.prompt,
+          sub: l.steer ? 'Aponta para uma seta e carrega em A' : 'Escolhe no ecrã grande',
+          stick: l.steer ? 'stick' : 'dpad',
+          buttons: { a: 'Escolher', y: l.y?.label, plus: 'Menu' },
+        });
       case 'dice': {
         const items = (l.extras ?? []).filter((x) => x.id !== 'map');
         const map = l.extras?.find((x) => x.id === 'map');
@@ -291,6 +300,8 @@ export class SeatControl {
       onFocus: opts.onFocus,
       hidden: opts.hideMenu,
       corner: opts.corner,
+      steer: l.steer,
+      keys: l.y ? { y: l.y.id, minus: l.y.id } : undefined,
       isAuto: () => this.isAuto(seat),
       bot: { pick: opts.bot, delay: opts.botDelay ?? 0.9 },
     });

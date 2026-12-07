@@ -100,7 +100,6 @@ import { ResultsStage } from '../stages/ResultsStage';
 import type { Theme } from '../minigames/scenery';
 import type { PartyHooks } from '../tester/PartyHooks';
 
-const PATH_COLORS = ['#ffd23f', '#3fd0ff', '#ff6fb5'];
 /** Moedas para quem acerta no vencedor de um duelo (apostas no telemóvel). */
 const BET_COINS = 2;
 
@@ -814,50 +813,48 @@ export class PartyFlow {
   private async chooseJunction(p: PartyPlayer, spaceId: number, options: number[]): Promise<number> {
     const state = this.state;
     const dist = distancesTo(state.board, state.starSpaceId, state.flags);
-    const info = options.map((id, i) => {
+    const info = options.map((id) => {
       const tunnel = tunnelBetween(state.board, spaceId, id);
       const toll = tollBetween(state.board, spaceId, id);
       const d = (dist.get(id) ?? 99) + 1;
       const TUNNEL_NAMES = { metro: 'Ⓜ️ Metro', cave: '🕳️ Gruta', cart: '🛤️ Vagoneta', elevator: '🛗 Elevador', coaster: '🎢 Montanha-russa' } as const;
-      const name = tunnel ? (tunnel.kind === 'cave' ? `🕳️ ${tunnel.name}` : TUNNEL_NAMES[tunnel.kind]) : toll ? `💰 ${toll.name}` : `Caminho ${i + 1}`;
+      const name = tunnel ? (tunnel.kind === 'cave' ? `🕳️ ${tunnel.name}` : TUNNEL_NAMES[tunnel.kind]) : toll ? `💰 ${toll.name}` : '';
       const price = pathCost(state, p, spaceId, id);
-      const cost = price ? ` · ${price}🪙` : toll ? ' · grátis (é tua)' : '';
-      return {
-        id,
-        color: PATH_COLORS[i % PATH_COLORS.length]!,
-        label: `${name}${cost} · ⭐ a ${d}`,
-        disabled: price > 0 && p.coins < price,
-      };
+      const cost = price ? `${price}🪙` : toll ? 'grátis (é tua)' : '';
+      return { id, label: [name, cost, `⭐ a ${d}`].filter(Boolean).join(' · '), disabled: price > 0 && p.coins < price };
     });
     // Nunca fica preso: se não puder pagar nenhum, paga o que tiver.
     if (info.every((o) => o.disabled)) for (const o of info) o.disabled = false;
-    this.stage.showArrows(spaceId, info.map((o) => ({ spaceId: o.id, color: o.color })));
-    this.stage.showJunction(spaceId, info.map((o) => ({ spaceId: o.id, label: o.label, color: o.color })));
-    this.hud.hint(`${p.name}: por onde vais?`, true);
+    for (const o of info) if (o.disabled) o.label += ' · sem moedas';
+    // Setas no chão, aos pés, uma por caminho: o comando aponta, A confirma.
+    this.stage.showJunction(p.id, spaceId, getCharacter(p.characterId).color, info.map((o) => ({ spaceId: o.id, label: o.label, disabled: o.disabled })));
     const enabled = info.filter((o) => !o.disabled);
-    // Também se pode ver o tabuleiro inteiro antes de escolher.
+    // Também se pode ver o tabuleiro inteiro (Ⓨ) antes de escolher.
     let choice: string;
     for (;;) {
+      this.hud.hint(this.mapOpen ? `${p.name}: Ⓨ volta às setas` : `${p.name}: por onde vais? · Ⓨ ver o tabuleiro`, true);
       choice = await this.ctl.decide(this.seat(p.id), {
         layout: {
           kind: 'choices',
           prompt: 'Por onde vais?',
-          options: [
-            ...info.map((o) => ({ id: `path:${o.id}`, label: `${this.stage.screenDirection(spaceId, o.id)}  ${o.label}`, color: o.color, disabled: o.disabled })),
-            { id: 'map', label: this.mapOpen ? '🗺️ Fechar mapa' : '🗺️ Ver mapa' },
-          ],
+          options: info.map((o) => ({ id: `path:${o.id}`, label: o.label, disabled: o.disabled })),
+          steer: (x, y) => {
+            const id = this.stage.junctionTowards(x, y);
+            return id === undefined ? undefined : `path:${id}`;
+          },
+          y: { id: 'map', label: this.mapOpen ? 'Fechar tabuleiro' : 'Ver tabuleiro' },
         },
         valid: [...enabled.map((o) => `path:${o.id}`), 'map'],
         bot: () => `path:${botChooseNext(state, enabled.map((o) => o.id), this.rng, settings.botSkill, p.coins)}`,
         botDelay: 1.2,
-        corner: this.mapOpen,
+        hideMenu: true,
+        onFocus: (id) => this.stage.selectJunction(Number(id.slice(5))),
       });
       if (choice !== 'map') break;
       this.toggleMap();
     }
     this.closeMap();
-    this.stage.hideArrows();
-    this.stage.clearJunction();
+    await this.stage.clearJunction();
     this.stage.focus(p.id);
     this.hud.hint(null);
     this.ctl.setLayout(this.seat(p.id), { kind: 'wait', message: 'A caminho…' });
