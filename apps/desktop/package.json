@@ -9,8 +9,10 @@
   "scripts": {
     "prepare-app": "node build.mjs",
     "start": "node build.mjs && electron .",
-    "dist": "node build.mjs && electron-builder --win nsis portable",
-    "typecheck": "tsc --noEmit"
+    "dist": "node build.mjs && electron-builder",
+    "typecheck": "tsc --noEmit",
+    "dist:win": "node build.mjs && electron-builder --win nsis portable",
+    "dist:linux": "node build.mjs && electron-builder --linux AppImage deb"
   },
   "devDependencies": {
     "electron": "44.10.0",
@@ -41,7 +43,11 @@
     ],
     "npmRebuild": false,
     "win": {
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "target": [
+        "nsis",
+        "portable"
+      ]
     },
     "nsis": {
       "oneClick": false,
@@ -53,6 +59,21 @@
     },
     "portable": {
       "artifactName": "Festa-${version}-portatil.exe"
+    },
+    "linux": {
+      "executableName": "festa",
+      "icon": "build/icon.png",
+      "category": "Game",
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "artifactName": "Festa-${version}.${ext}",
+      "maintainer": "francisco-pinho",
+      "synopsis": "Jogo de festa com telemóveis como comandos"
+    },
+    "deb": {
+      "artifactName": "Festa-${version}_${arch}.${ext}"
     }
   }
 }

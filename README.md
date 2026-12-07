@@ -35,6 +35,7 @@ Os telemóveis não instalam nada: leem o QR code (ou abrem `http://<pc>/play`) 
 
 A forma mais rápida de experimentar: descarrega a versão **portátil** em [Releases](../../releases) e abre-a
 (Windows, não precisa de instalar). Os telemóveis entram pelo QR code que aparece no ecrã.
+No **Ubuntu**, constrói a app com `./construir-app.sh` (ver [App de computador](#app-de-computador-windows-e-ubuntu)).
 
 ## Arranque rápido
 
@@ -54,6 +55,8 @@ npm run dev
 - Se o QR mostrar o IP errado (VirtualBox, VPN, WSL…), carrega em **I** no lobby.
 
 > **Windows:** da primeira vez, o Windows pergunta se o Node.js pode aceitar ligações na rede. Aceita para **redes privadas**, senão os telemóveis não chegam ao PC.
+>
+> **Ubuntu:** se a firewall `ufw` estiver ativa (`sudo ufw status`), abre as portas: `sudo ufw allow 5173,3000/tcp`.
 
 ## Como se joga
 
@@ -85,7 +88,7 @@ npm run dev:https
 mostra um aviso de segurança — escolhe "Avançar/Continuar". No iPhone aparece ainda um botão para
 autorizar o movimento. Sem HTTPS, tudo funciona com gestos de arrastar no ecrã.
 
-## App de computador (Festa.exe)
+## App de computador (Windows e Ubuntu)
 
 ```bash
 npm run app
@@ -93,6 +96,14 @@ npm run app
 
 Gera em `apps/desktop/release/` o **instalador** (`Festa-0.1.0-instalador.exe`) e a versão **portátil**
 (`Festa-0.1.0-portatil.exe`, corre sem instalar). A app traz tudo: o servidor, o jogo e o `cloudflared`.
+
+**No Ubuntu** (`npm run app` ou `./construir-app.sh`) gera `Festa-0.1.0.AppImage` e `Festa-0.1.0_amd64.deb`:
+- AppImage: `chmod +x Festa-0.1.0.AppImage && ./Festa-0.1.0.AppImage` (se queixar de FUSE:
+  `sudo apt install libfuse2t64`, ou `libfuse2` no Ubuntu 22.04).
+- .deb: `sudo apt install ./apps/desktop/release/Festa-0.1.0_amd64.deb` (fica no menu de aplicações).
+- O `cloudflared` só entra na app se estiver instalado no PC ao construir; para **Jogar online**, instala o
+  `cloudflared-linux-amd64.deb` de [github.com/cloudflare/cloudflared/releases](https://github.com/cloudflare/cloudflared/releases/latest)
+  com `sudo apt install ./cloudflared-linux-amd64.deb`.
 - Abre em ecrã inteiro (**F11** alterna; **Alt+F4** fecha).
 - Os telemóveis entram pelo QR, em HTTPS (para os sensores de movimento). Na rede de casa aparece uma vez
   o aviso de ligação não privada: **Avançadas → Continuar**.
