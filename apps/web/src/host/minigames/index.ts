@@ -46,6 +46,8 @@ import { BridgeWork } from './BridgeWork';
 import { WeighBags } from './WeighBags';
 import { LightSpeed } from './LightSpeed';
 import { FlagRace } from './FlagRace';
+import { Climb } from './Climb';
+import { BumperCars } from './BumperCars';
 import type { MinigameDef } from './types';
 
 /** Para adicionar um minijogo: cria o ficheiro e acrescenta-o aqui. */
@@ -61,6 +63,8 @@ export const MINIGAMES: MinigameDef[] = [
   TimberChop, ClockHop, ChickenChase, ShockDodge, BridgeWork, WeighBags, LightSpeed, FlagRace,
   // Lote 6
   MortarMayhem, SpookySpikes, CrownCapture, MemoryMenu, CatchyTunes, BigDripper, GhostHall, FruitFocus, FruitFocusDuel,
+  // Lote 4
+  Climb, BumperCars,
 ];
 
 /**
