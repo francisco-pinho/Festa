@@ -15,23 +15,23 @@ Não copiamos nomes, personagens nem visual — só a **ideia de jogo**, com nom
 | 2 | ✅ | Chuva de Meteoros, Olha para o Lado, Bombardeiro (1 vs 3), Conta as Ovelhas, Força Certa, Parede com Buraco, Pesca de Baús, Memória, Corrida no Gelo |
 | 3 | ✅ | Plataformas que Caem, Pizza Rápida, Fotografia Certa, Futebol de Carapaças, Bombas Sobe-Desce, Pinball, Corrida de Bobsled, Volei de Praia |
 | 4 | 🔜 | Escalada, Labirinto a Dois, Bolos em Série (equipa), Hamburguer Alto, Sombras, Diferenças, Puzzle, Carros de Choque |
-| 5 (duelos) | 🔜 | ✅ Corta a Árvore, ✅ Salta o Ponteiro, ✅ Apanha a Galinha, Foge do Choque, Constrói a Ponte, Pesa os Sacos, Luzes por Ordem, Corrida da Bandeira |
-| 6 | ⬜ | Chuva de Morteiros, Picos Fantasma, Rei da Coroa, Ementa de Memória, Notas que Caem, Gotas no Balde, Escolhe a Porta, Fruta Certa |
+| 5 (duelos) | ✅ | Corta a Árvore, Salta o Ponteiro, Apanha a Galinha, Foge do Choque, Constrói a Ponte, Pesa os Sacos, Luzes por Ordem, Corrida da Bandeira |
+| 6 | ✅ | Chuva de Morteiros, Picos Fantasma, Rei da Coroa, Ementa de Memória, Notas que Caem, Gotas no Balde, Escolhe a Porta, Fruta Certa (também como duelo) |
 
 ---
 
 ## Mario Party 7
 
 **4 jogadores**
-- ⬜ Catchy Tunes — apanhar notas que caem
+- ✅ Catchy Tunes → Notas que Caem
 - ✅ Bubble Brawl → Empurra-Empurra
 - ⬜ Track & Yield — vagonetas: escolher o caminho certo
 - ✅ Fun Run → Corrida no Gelo
 - ✅ Cointagious → Apanhada
 - ⬜ Snow Ride — descida de trenó
 - ✅ Picture This → Fotografia Certa
-- ⬜ Ghost in the Hall — corredor com portas: escolher a certa
-- ⬜ Big Dripper — apanhar gotas com um balde
+- ✅ Ghost in the Hall → Escolhe a Porta
+- ✅ Big Dripper → Gotas no Balde
 - ✅ Target Tag → Pontaria
 - ⬜ Pokey Pummel — bater na torre de cactos de baixo para cima
 - ⬜ Take Me Ohm — ligar circuitos
@@ -75,14 +75,14 @@ Não copiamos nomes, personagens nem visual — só a **ideia de jogo**, com nom
 
 **Duelo**
 - ⬜ Warp Pipe Dreams — escolher o cano certo
-- ⬜ Weight for It — pesar sacos até ao valor certo
+- ✅ Weight for It → Pesa os Sacos
 - ⬜ Mad Props — hélices: subir mais alto
 - ⬜ Gimme a Sign — seguir sinais
-- ⬜ Bridge Work — construir a ponte mais depressa
+- ✅ Bridge Work → Constrói a Ponte
 - ⬜ Spin Doctor — rodar o mais rápido
 - ⬜ Hip Hop Drop — saltar no tempo certo
 - ⬜ Royal Rumpus — empurrar do trono
-- ⬜ Light Speed — acender luzes por ordem
+- ✅ Light Speed → Luzes por Ordem
 - ⬜ Apes of Wrath — macacos: bater no certo
 - ⬜ Fish & Cheeps — pescar
 - ⬜ Camp Ukiki — campismo: montar a tenda
@@ -154,7 +154,7 @@ Não copiamos nomes, personagens nem visual — só a **ideia de jogo**, com nom
 - ⬜ Cheep Cheep Chase — fugir do peixe
 - ⬜ Coconut Conk — apanhar cocos
 - ⬜ Bounce n Trounce — saltar em cima dos outros
-- ⬜ Motor Rooter — corrida de motas
+- ✅ Motor Rooter → Foge do Choque
 - ⬜ Mush Pit — empurrar para fora
 - ✅ Eatsa Pizza → Pizza Rápida
 - ✅ Snowball Summit → Bolas de Neve
@@ -203,7 +203,7 @@ Não copiamos nomes, personagens nem visual — só a **ideia de jogo**, com nom
 
 ## Mais fontes (pesquisa de 2026-11-20)
 
-Para termos **mais duelos** (só há 3: Pontaria, Saque Rápido, Cabo de Guerra) e mais minijogos.
+Para termos **mais duelos** (havia só 3: Pontaria, Saque Rápido, Cabo de Guerra; agora há 12) e mais minijogos.
 Os lotes 5 e 6 acima escolhem os que se jogam bem com o telemóvel.
 
 ### Duelos (1 contra 1)
@@ -211,7 +211,7 @@ Os lotes 5 e 6 acima escolhem os que se jogam bem com o telemóvel.
 **Mario Party 3 (tabuleiro de duelo)**
 - ✅ Tick Tock Hop → **Salta o Ponteiro** — saltar o ponteiro do relógio no tempo certo (lote 5)
 - ⬜ Vine With Me → Escolhe a Liana — escolher a liana certa (sorte)
-- ⬜ Motor Rooter → **Foge do Choque** — andar à volta de um poste elétrico e fugir da faísca (lote 5)
+- ✅ Motor Rooter → **Foge do Choque** — andar à volta de um poste elétrico e fugir das faíscas que ressaltam na cerca (lote 5)
 - ✅ Fowl Play → **Apanha a Galinha** — apanhar a galinha primeiro; encostá-la à parede ajuda (lote 5)
 - ⬜ Popgun Pick-Off — disparar a alvos de cartão
 - ⬜ Crowd Cover — fotografar a personagem certa no meio da multidão
@@ -223,18 +223,18 @@ Os lotes 5 e 6 acima escolhem os que se jogam bem com o telemóvel.
 
 **Wii Party (1 vs 1)**
 - ✅ Timber Topple → **Corta a Árvore** — carregar depressa: quem derrubar a árvore primeiro ganha (lote 5)
-- ⬜ Flag Footrace → **Corrida da Bandeira** — correr até à bandeira (lote 5)
+- ✅ Flag Footrace → **Corrida da Bandeira** — correr até à bandeira com Ⓐ Ⓑ alternados e saltar as barreiras (lote 5)
 - ⬜ Commuter Count — contar os passageiros do comboio que passa (≈ Conta as Ovelhas, mas a dois)
-- ⬜ Fruit Focus → Fruta Certa — dizer que fruta aparece mais (serve também para 4, lote 6)
+- ✅ Fruit Focus → **Fruta Certa** — dizer que fruta aparece mais (para todos e como duelo, lote 6)
 - ⬜ Delivery Duel, Roll to the Goal, Channel Changers, Spring Time, Jangle Wranglers, Poppin' Pilots, Pop-Up Bandits
 
 ### Minijogos (4 jogadores)
 
 **Pummel Party**
-- ⬜ Mortar Mayhem → **Chuva de Morteiros** — decorar as setas mostradas e mexer-se para fugir das explosões; ganha o último vivo (lote 6)
-- ⬜ Spooky Spikes → **Picos Fantasma** — saltar ou baixar para fugir dos picos; ganha o último vivo (lote 6)
-- ⬜ Crown Capture → **Rei da Coroa** — ficar com a coroa o máximo de tempo (lote 6)
-- ⬜ Memory Menu → **Ementa de Memória** — decorar o pedido (lote 6)
+- ✅ Mortar Mayhem → **Chuva de Morteiros** — decorar as setas mostradas e mexer-se para fugir das explosões; ganha o último vivo (lote 6)
+- ✅ Spooky Spikes → **Picos Fantasma** — saltar ou baixar para fugir dos picos; ganha o último vivo (lote 6)
+- ✅ Crown Capture → **Rei da Coroa** — ficar com a coroa o máximo de tempo (lote 6)
+- ✅ Memory Menu → **Ementa de Memória** — decorar o pedido (lote 6)
 - ⬜ Animal Arithmetic — contar animais (≈ Conta as Ovelhas)
 - ⬜ Acidic Atoll, Altitude Attack, Barn Brawl, Batty Batters, Billiard Battle, Bouncing Balls, Bounding Blocks, Breaking Blocks, Bullet Barrage, Cannon Circle, Daring Dogfight, Elemental Escalation, Explosive Exchange, Fractured Faces, Gift Grab, Grifting Gifts, Laser Leap, Magma & Mages, Miniature Motors, Morphing Maze, Motor Murder, Mystery Maze, Pack And Pile, Rockin Rhythm, Rotor Race, Rolly Ragdolls, Rusty Racers, Sandy Search, Searing Spotlights, Selfish Stride, Sharky Swim, Sidestep Slope, Slippery Sprint, Snowy Spin, Sorcerers Sprint, Speedy Sabers, Strategic Shockwave, Swift Shooters, Temporal Trails, Thunderous Trench, Traffic Theft, Tunneling Tanks, Word Wars
 

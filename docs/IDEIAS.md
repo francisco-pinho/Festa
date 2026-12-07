@@ -287,17 +287,17 @@ minijogo · desporto · tabuleiro · mapa · personagem · comando (telemóvel) 
 
 ---
 
-### [~] Mais duelos e mais minijogos
+### [x] Mais duelos e mais minijogos
 
 - **Tipo:** minijogo
 - **Prioridade (alta / média / baixa):**
 - **Onde no jogo (ecrã, minijogo, mapa…):** duelos e minijogos da festa
-- **Como funciona:** fazer mais duelos (só há 3: Pontaria, Saque Rápido e Cabo de Guerra) e mais minijogos, inspirados em jogos que já existem. A lista completa, com a pesquisa, está em `docs/MINIJOGOS-LISTA.md`: lote 5 (8 duelos) e lote 6 (8 minijogos).
+- **Como funciona:** fazer mais duelos (havia só 3: Pontaria, Saque Rápido e Cabo de Guerra) e mais minijogos, inspirados em jogos que já existem. A lista completa, com a pesquisa, está em `docs/MINIJOGOS-LISTA.md`: lote 5 (8 duelos) e lote 6 (8 minijogos).
 - **Controlos no telemóvel (botões, joystick, abanar…):** depende de cada um
 - **Como se ganha / o que acontece no fim:**
 - **Inspirado em (jogo, vídeo, link, imagem…):** Mario Party 3 e 7 (duelos), Wii Party (1 vs 1), Pummel Party
 - **Fotos (nomes dos ficheiros em `ideias-fotos/`):**
-- **Notas do Claude:** A fazer. Duelos novos já feitos (lote 5): Corta a Árvore (carregar depressa em A ou abanar para derrubar a árvore primeiro), Salta o Ponteiro (saltar o ponteiro de um relógio gigante; 3 corações; cada volta mais rápido) e Apanha a Galinha (cercado com joystick; a galinha foge; melhor de 3). Agora há 6 duelos. Falta: o resto do lote 5 (Foge do Choque, Constrói a Ponte, Pesa os Sacos, Luzes por Ordem, Corrida da Bandeira) e o lote 6 de minijogos. Falta confirmares os 3 novos no jogo (no menu «Testar minijogos» ou no painel de tester).
+- **Notas do Claude:** Feito (lotes 5 e 6). Agora há 12 duelos e mais 8 minijogos. Duelos novos: Corta a Árvore (carregar depressa em A ou abanar), Salta o Ponteiro (saltar o ponteiro do relógio; 3 corações), Apanha a Galinha (cercado; melhor de 3), Foge do Choque (o poste dispara faíscas que ressaltam na cerca; 3 corações; o arranque empurra o outro), Constrói a Ponte (carregar no botão que aparece por cima da cabeça: A, B ou uma seta; errar deixa tonto), Pesa os Sacos (cada A é 1 kg; a balança só mostra até 10 kg; B quando estiveres pronto; melhor de 3), Luzes por Ordem (decorar os números nas lâmpadas e acendê-las por ordem; errar apaga tudo; melhor de 3), Corrida da Bandeira (A e B alternados para correr, ⬆ para saltar as barreiras) e Fruta Certa em duelo. Minijogos novos: Chuva de Morteiros (decorar as setas e dar um passo por batida na grelha 3×3), Picos Fantasma (A salta os picos, B baixa-se da barra de fantasmas), Rei da Coroa (ficar com a coroa; arranque rouba-a), Ementa de Memória (decorar o pedido e montar o tabuleiro com a cruz), Notas que Caem (apanhar as douradas e verdes, fugir das roxas), Gotas no Balde (pôr o balde debaixo das gotas; balde cheio anda mais devagar), Escolhe a Porta (escolher a porta em segredo; atrás de uma está um fantasma) e Fruta Certa (carregar na seta da fruta que apareceu mais). Falta veres no jogo (menu «Testar minijogos» ou painel de tester) — afinações (velocidades, tempos, dificuldade dos bots) faço depois de experimentares.
 
 ---
 
