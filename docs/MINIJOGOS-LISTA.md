@@ -14,7 +14,7 @@ Não copiamos nomes, personagens nem visual — só a **ideia de jogo**, com nom
 | 1 | ✅ | Chão de Cores, Bolas de Neve, Corda Saltitona, Diz o Maestro, Balão Rebentão, Batata Quente, Martelão (1 vs 3), Canoa a Pares (2 vs 2) |
 | 2 | ✅ | Chuva de Meteoros, Olha para o Lado, Bombardeiro (1 vs 3), Conta as Ovelhas, Força Certa, Parede com Buraco, Pesca de Baús, Memória, Corrida no Gelo |
 | 3 | ✅ | Plataformas que Caem, Pizza Rápida, Fotografia Certa, Futebol de Carapaças, Bombas Sobe-Desce, Pinball, Corrida de Bobsled, Volei de Praia |
-| 4 | 🔜 | Escalada, Labirinto a Dois, Bolos em Série (equipa), Hamburguer Alto, Sombras, Diferenças, Puzzle, Carros de Choque |
+| 4 | ✅ | Escalada, Labirinto a Dois (equipa), Bolos em Série (equipa), Hamburguer Alto, Sombras (também como duelo), Diferenças, Puzzle, Carros de Choque |
 | 5 (duelos) | ✅ | Corta a Árvore, Salta o Ponteiro, Apanha a Galinha, Foge do Choque, Constrói a Ponte, Pesa os Sacos, Luzes por Ordem, Corrida da Bandeira |
 | 6 | ✅ | Chuva de Morteiros, Picos Fantasma, Rei da Coroa, Ementa de Memória, Notas que Caem, Gotas no Balde, Escolhe a Porta, Fruta Certa (também como duelo) |
 
@@ -102,7 +102,7 @@ Não copiamos nomes, personagens nem visual — só a **ideia de jogo**, com nom
 - ✅ Mushroom Mix-Up → Chão de Cores
 - ✅ Cast Aways → Pesca de Baús
 - ⬜ Hammer Drop — martelo a cair: saltar no tempo certo
-- ⬜ Face Lift — montar a cara (puzzle)
+- ✅ Face Lift → Puzzle (rodar as peças)
 - ⬜ Piranha's Pursuit — fugir da planta
 - ✅ Bobsled Run → Corrida de Bobsled
 - ✅ Tug o' War → Cabo de Guerra
@@ -118,7 +118,7 @@ Não copiamos nomes, personagens nem visual — só a **ideia de jogo**, com nom
 - ⬜ Sneak 'n' Snore — passar sem acordar o guarda
 - ⬜ Roll Call — contar personagens (parecido com Conta os Bonecos)
 - ⬜ Bowser's Big Blast — escolher o detonador (sorte)
-- ⬜ Cake Factory — bolos em série (equipa, lote 4)
+- ✅ Cake Factory → Bolos em Série (equipa)
 - ⬜ Speed Hockey — hóquei
 - ⬜ Slot-Car Derby — corrida de carrinhos
 - ✅ Mecha Marathon → Força Certa
@@ -127,7 +127,7 @@ Não copiamos nomes, personagens nem visual — só a **ideia de jogo**, com nom
 - ✅ Hot Rope Jump → Corda Saltitona
 - ✅ Bumper Balls → Empurra-Empurra
 - ⬜ Honeycomb Havoc — tirar fruta da árvore (estratégia por turnos)
-- ⬜ Bumper Balloon Cars — carros de choque com balões (lote 4)
+- ✅ Bumper Balloon Cars → Carros de Choque
 - ⬜ Sky Pilots — aviões
 - ⬜ Dizzy Dancing — tonto: apanhar o apito
 - ✅ Archer-ival → Pontaria
@@ -193,7 +193,7 @@ Não copiamos nomes, personagens nem visual — só a **ideia de jogo**, com nom
 
 - ⬜ Peligro en el puente, Toads equilibristas, Tiovivo fulminante, Banderas planetarias, Emparedados, Camino modular, Batalla de luz, Frente frío, Magma mía, El rocaminó, Tira y… ¡canasta!, Huida pedregosa, Golf basculante, Escalada de luces, Equilibrio marino, Naves electrizantes, Minitriatlón, Excavación a la carrera, Las llaves del éxito, Pingüizadores al límite, Riquezas sobre hielo, Monedas balanceadas, Tesoros hundidos, Plataformas precarias, ¡Deja tu sello!, A salto de Hormigoides, Disparos al atardecer, Galletas en serie, Placas aplastantes, Golpe de intuición, Dianas moviditas, Caídas calculadas, Fantasmón al ataque, Pesca con jaula, Ingresos líquidos, La grúa, Robo a martillazos, Carrera pendular, Frutas en banda, Corte de primera, Carrera fluvial de Dorrie, Pulso mecanizado, A toda mecha, Ojo que voy, Taxi en dos ejes, Ruinas de fortuna, Lazo a los cofres, Pesca de precisión, Máquina de guantazos, La bolera de Rocomiro, Ascensor de Fuzzys, Carrera de canicas, Pulso para los objetos, Premio alineado, Curling de objetos, Premio en caída, Zumo en serie, Pase y remate, Dianas navegantes, La defensa del portón, Lavado de Chomp Cadenas, Intercambio de cartas, Quien fuera Floruga, Miradas soslayadas, Puzles en equipo, Topos Monty mecánicos, Rompebloques, Crujiente y tostado, El dedo empujador, Hiperautopista, Piezas en busca de orden, Cañones entre las nubes
 - ✅ Con la fuerza justa → Força Certa · ✅ Parejas ocultas / Cartas gemelas → Memória · ✅ ¿Quien aparece más? → Conta as Ovelhas
-- ⬜ ✅ Precisión fotográfica / Imágenes coincidentes → Fotografia Certa · Diferencias encubiertas → Diferenças (lote 4) · Sombras superpuestas → Sombras (lote 4) · Hamburguesería de altura → Hamburguer Alto (lote 4)
+- ✅ Precisión fotográfica / Imágenes coincidentes → Fotografia Certa · Diferencias encubiertas → Diferenças · Sombras superpuestas → Sombras · Hamburguesería de altura → Hamburguer Alto
 - ✅ Bolazos de nieve → Bolas de Neve
 - ⬜ Cozinha em equipa: Potaje acompasado, Postre a cucharazos, Nata sincronizada, Unta conjunta, Tortitas en su punto, Bocatata, Imitación al curry, Brochetas al vuelo, Verduras a paladas
 - ⬜ Desafios «Contra…» (sobreviver): Contra el fuego, Contra las bolas de hierro, Contra las explosiones, Contra los Bill Balas, Contra las caídas
