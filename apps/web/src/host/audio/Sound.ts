@@ -66,7 +66,7 @@ const SONGS: Record<Track, Song> = {
 };
 
 /**
- * Música gravada (Kevin MacLeod, incompetech.com, CC BY 4.0 — ver Créditos): uma por tabuleiro,
+ * Música gravada (MintoDog, OpenGameArt, CC0 — ver Créditos): uma por tabuleiro,
  * várias para os minijogos (vão alternando), desportos, ecrã inicial e fim. Se um ficheiro falhar,
  * toca a música sintetizada (SONGS).
  */
@@ -393,7 +393,7 @@ class SoundEngine {
       this.fileBus.connect(this.master);
       this.applyVolumes();
     }
-    const a = new Audio(asset(`music/${key}.mp3`));
+    const a = new Audio(asset(`music/${key}.ogg`));
     a.loop = true;
     a.crossOrigin = 'anonymous';
     ctx.createMediaElementSource(a).connect(this.fileBus);

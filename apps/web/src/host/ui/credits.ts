@@ -1,20 +1,20 @@
 /** Créditos do jogo (música, jingles e modelos 3D), mostrados no menu principal. */
 
-/** Músicas do Kevin MacLeod (incompetech.com), licença CC BY 4.0: é obrigatório indicar o título. */
+/** Músicas do MintoDog (opengameart.org), licença CC0: o crédito não é obrigatório, mas fica. */
 export const MUSIC_CREDITS: { title: string; where: string }[] = [
-  { title: 'Carefree', where: 'ecrã inicial' },
-  { title: 'Island Meet and Greet', where: 'Ilha' },
-  { title: 'Volatile Reaction', where: 'Vulcão' },
-  { title: 'Master of the Feast', where: 'Castelo' },
-  { title: 'Merry Go', where: 'Parque de Diversões' },
-  { title: 'Digital Lemonade', where: 'Cidade Neon' },
-  { title: 'Monkeys Spinning Monkeys', where: 'minijogos' },
-  { title: 'Sneaky Snitch', where: 'minijogos' },
-  { title: 'Run Amok', where: 'minijogos' },
-  { title: 'Scheming Weasel (faster version)', where: 'minijogos' },
-  { title: 'Fluffing a Duck', where: 'minijogos' },
-  { title: 'Funk Game Loop', where: 'desportos' },
-  { title: 'Happy Happy Game Show', where: 'fim da festa' },
+  { title: 'Cozy Puzzle Title', where: 'ecrã inicial' },
+  { title: 'Joyful Jungle', where: 'Ilha' },
+  { title: 'Heat Adventure', where: 'Vulcão' },
+  { title: 'Magic Puzzle Title', where: 'Castelo' },
+  { title: 'Amusement park Stage', where: 'Parque de Diversões' },
+  { title: 'Cool City', where: 'Cidade Neon' },
+  { title: 'Joyfully', where: 'minijogos' },
+  { title: 'Sky Blue Street', where: 'minijogos' },
+  { title: 'Sunny City', where: 'minijogos' },
+  { title: 'Mountain Stage', where: 'minijogos' },
+  { title: 'Plains Stage', where: 'minijogos' },
+  { title: 'Fever Stadium', where: 'desportos' },
+  { title: 'Bravery Cheer', where: 'fim da festa' },
 ];
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -24,7 +24,7 @@ export function creditsLines(): string[] {
   return [
     '# Música',
     MUSIC_CREDITS.map((m) => `«${m.title}» (${m.where})`).join(' · '),
-    'Kevin MacLeod (incompetech.com) · Licensed under Creative Commons: By Attribution 4.0 License · http://creativecommons.org/licenses/by/4.0/',
+    'MintoDog (opengameart.org/users/mintodog) · CC0 1.0 (domínio público)',
     '# Jingles',
     '«Music Jingles» — Kenney (kenney.nl), CC0',
     '# Modelos 3D',
@@ -41,7 +41,7 @@ export function creditsHtml(): string {
     <div class="credits">
       <h2>Música</h2>
       <p>${MUSIC_CREDITS.map((m) => `«${esc(m.title)}» <small>(${esc(m.where)})</small>`).join(' · ')}</p>
-      <p>Kevin MacLeod (incompetech.com)<br>Licensed under Creative Commons: By Attribution 4.0 License<br><small>http://creativecommons.org/licenses/by/4.0/</small></p>
+      <p>MintoDog (opengameart.org/users/mintodog)<br>CC0 1.0 (domínio público)</p>
       <h2>Jingles</h2>
       <p>«Music Jingles» — Kenney (kenney.nl), CC0</p>
       <h2>Modelos 3D</h2>

@@ -1,27 +1,28 @@
 # Créditos
 
-## Música — Kevin MacLeod (incompetech.com)
+## Música — MintoDog (opengameart.org)
 
-Licensed under Creative Commons: By Attribution 4.0 License — http://creativecommons.org/licenses/by/4.0/
+CC0 1.0 (domínio público) — http://creativecommons.org/publicdomain/zero/1.0/ — o crédito não é obrigatório.
+Escolhidas por serem pouco conhecidas (as anteriores, do Kevin MacLeod, ouvem-se em todo o lado).
 
 | Ficheiro (`apps/web/public/music/`) | Música | Onde toca |
 |---|---|---|
-| lobby.mp3 | «Carefree» | ecrã inicial |
-| ilha.mp3 | «Island Meet and Greet» | tabuleiro Ilha |
-| vulcao.mp3 | «Volatile Reaction» | tabuleiro Vulcão |
-| castelo.mp3 | «Master of the Feast» | tabuleiro Castelo |
-| parque.mp3 | «Merry Go» | tabuleiro Parque de Diversões |
-| cidade.mp3 | «Digital Lemonade» | tabuleiro Cidade Neon |
-| minijogo1.mp3 | «Monkeys Spinning Monkeys» | minijogos |
-| minijogo2.mp3 | «Sneaky Snitch» | minijogos |
-| minijogo3.mp3 | «Run Amok» | minijogos |
-| minijogo4.mp3 | «Scheming Weasel (faster version)» | minijogos |
-| minijogo5.mp3 | «Fluffing a Duck» | minijogos |
-| desportos.mp3 | «Funk Game Loop» | desportos |
-| final.mp3 | «Happy Happy Game Show» | fim da festa |
+| lobby.ogg | «Cozy Puzzle Title» | ecrã inicial |
+| ilha.ogg | «Joyful Jungle» | tabuleiro Ilha |
+| vulcao.ogg | «Heat Adventure» | tabuleiro Vulcão |
+| castelo.ogg | «Magic Puzzle Title» | tabuleiro Castelo |
+| parque.ogg | «Amusement park Stage» | tabuleiro Parque de Diversões |
+| cidade.ogg | «Cool City» | tabuleiro Cidade Neon |
+| minijogo1.ogg | «Joyfully» (versão em ciclo) | minijogos |
+| minijogo2.ogg | «Sky Blue Street» | minijogos |
+| minijogo3.ogg | «Sunny City» | minijogos |
+| minijogo4.ogg | «Mountain Stage» | minijogos |
+| minijogo5.ogg | «Plains Stage» | minijogos |
+| desportos.ogg | «Fever Stadium» | desportos |
+| final.ogg | «Bravery Cheer» | fim da festa |
 
-Descarregadas de https://incompetech.com (MP3 originais). Os créditos também aparecem no jogo
-(menu principal → Créditos).
+Descarregadas de https://opengameart.org/users/mintodog (OGG originais: repetem sem a pausa dos MP3).
+Os créditos também aparecem no jogo (menu principal → Créditos).
 
 ## Jingles — Kenney (kenney.nl)
 
