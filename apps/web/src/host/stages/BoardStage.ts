@@ -8,17 +8,15 @@ import { getCharacter, getSpace, type Board, type SpaceType } from '@festa/game'
 import type { Engine, Stage } from '../three/Engine';
 import { CharacterModel, type CharacterAnim } from '../three/CharacterModel';
 import { Dice } from '../three/Dice';
-import { canvasTexture, disposeObject, FONT, mesh, textSprite, toon, toonUnique } from '../three/materials';
+import { disposeObject, mesh, textSprite, toon, toonUnique } from '../three/materials';
 import { damp, ease, lerp } from '../three/tweens';
 import { starMesh } from './environment';
 import { createBoardTheme, rideCurve, type BoardTheme } from './boardThemes';
 import { CABLE_ABOVE, ELEVATOR_RISE, rideVehicle, type RideKind } from './rideVehicles';
 import { BoardObjects } from './boardObjects';
 import { PROPS, pickProp, prop } from '../three/props';
-import { C as circle, P as poly, R as rect } from '../../common/icons';
+import { spaceTile, TILE_TOP } from './spaceTiles';
 
-const TILE_R = 1.15;
-const TILE_TOP = 0.32;
 const HEAD_Y = 2.3;
 
 /** Estrela do pack (KayKit Platformer), centrada como a feita à mão; sem ela, a estrela em código. */
@@ -31,113 +29,7 @@ function boardStar(size: number): THREE.Object3D {
   return g;
 }
 
-export const SPACE_STYLE: Record<SpaceType, { color: string; symbol: string }> = {
-  start: { color: '#ecebe4', symbol: '▶' },
-  blue: { color: '#2f7dff', symbol: '+' },
-  red: { color: '#ff3b5c', symbol: '−' },
-  lucky: { color: '#25c26b', symbol: '♣' },
-  unlucky: { color: '#7b3fd1', symbol: '!' },
-  event: { color: '#ffa41b', symbol: '?' },
-  shop: { color: '#1fd1c1', symbol: '🛒' },
-  item: { color: '#ff6fb5', symbol: '🎁' },
-  vs: { color: '#ffd23f', symbol: 'VS' },
-  villain: { color: '#3b2a4d', symbol: '😈' },
-  bank: { color: '#e0a800', symbol: '🏦' },
-  cannon: { color: '#4a4f58', symbol: '💥' },
-  lever: { color: '#a0522d', symbol: '🎚️' },
-};
-
-/**
- * Símbolo no tampo de cada tipo de casa: silhuetas brancas simples (grelha 24×24, caminhos SVG),
- * sem emojis. Cada parte pinta de branco; `stroke` traça em vez de pintar; `cut` usa a cor da casa
- * (pormenores dentro da silhueta). Os tipos sem desenho escrevem o texto do SPACE_STYLE (?, VS).
- */
-type Glyph = { d: string; stroke?: number; cut?: boolean }[];
-const SPACE_GLYPHS: Partial<Record<SpaceType, Glyph>> = {
-  start: [{ d: poly([[8, 4.5], [19.5, 12], [8, 19.5]]) }],
-  blue: [{ d: rect(9.8, 3.5, 4.4, 17, 2.2) + rect(3.5, 9.8, 17, 4.4, 2.2) }],
-  red: [{ d: rect(3.5, 9.8, 17, 4.4, 2.2) }],
-  // Trevo de quatro folhas com pé.
-  lucky: [
-    { d: 'M12 14Q12 19 15 22.5', stroke: 2.2 },
-    { d: circle(8, 7.5, 4.3) + circle(16, 7.5, 4.3) + circle(8, 15.5, 4.3) + circle(16, 15.5, 4.3) },
-    { d: 'M12 2.5V20.5M3 11.5H21', stroke: 1.1, cut: true },
-  ],
-  unlucky: [{ d: rect(10.2, 3, 3.6, 12.5, 1.8) + circle(12, 19.3, 2.2) }],
-  // Carrinho de compras.
-  shop: [
-    { d: 'M2.5 4.5H6L8.2 15.5H18.5', stroke: 2 },
-    { d: poly([[6.6, 7], [21, 7], [19, 13], [7.8, 13]]) },
-    { d: circle(9.5, 19, 2) + circle(17, 19, 2) },
-  ],
-  // Presente com fita e laço.
-  item: [
-    { d: rect(4, 11, 16, 9.5, 1.2) + rect(3, 7.5, 18, 4, 1) },
-    { d: 'M12 7.5V20.5', stroke: 2, cut: true },
-    { d: 'M12 7.5C10 3.5 6.5 3.8 7.2 6.2 7.6 7.4 10 7.5 12 7.5 14 7.5 16.4 7.4 16.8 6.2 17.5 3.8 14 3.5 12 7.5Z' },
-  ],
-  // Cara de diabo: cornos, olhos e sorriso.
-  villain: [
-    { d: circle(12, 13.5, 7.5) + poly([[5.2, 10], [4, 3], [9.6, 7.2]]) + poly([[18.8, 10], [20, 3], [14.4, 7.2]]) },
-    { d: poly([[7.8, 11.2], [11, 12.6], [8.4, 14]]) + poly([[16.2, 11.2], [13, 12.6], [15.6, 14]]), cut: true },
-    { d: 'M8.8 16.6Q12 19.4 15.2 16.6', stroke: 1.4, cut: true },
-  ],
-  // Banco: telhado, três colunas e degrau.
-  bank: [{ d: poly([[2.5, 9], [12, 3.2], [21.5, 9]]) + rect(3, 18.3, 18, 2.7, 0.5) + rect(5, 10.3, 2.6, 7) + rect(10.7, 10.3, 2.6, 7) + rect(16.4, 10.3, 2.6, 7) }],
-  // Canhão: cano com boca e culatra, roda com raios.
-  cannon: [
-    { d: poly([[3.2, 13.2], [17.6, 6.2], [20.2, 11.4], [5.8, 18.4]]) + poly([[16.6, 5], [19.1, 3.8], [22.4, 10.6], [19.9, 11.8]]) + circle(4, 16.2, 2.3) },
-    { d: circle(10.5, 16.8, 4.8), stroke: 1.4, cut: true },
-    { d: circle(10.5, 16.8, 4.3) },
-    { d: 'M10.5 13.6V20M7.3 16.8H13.7', stroke: 0.9, cut: true },
-  ],
-  // Alavanca: base, haste e bola.
-  lever: [
-    { d: 'M12 17L17 5.5', stroke: 2.4 },
-    { d: circle(17.4, 5, 3) },
-    { d: rect(4.5, 16, 15, 5, 1.6) },
-  ],
-};
-
-/** Desenha o símbolo da casa no centro do tampo, com uma sombra suave por baixo. */
-function drawSpaceGlyph(ctx: CanvasRenderingContext2D, type: SpaceType, size: number): void {
-  const { color, symbol } = SPACE_STYLE[type];
-  const ink = type === 'start' ? '#2f7dff' : '#ffffff';
-  const shadow = 'rgba(0,0,0,0.28)';
-  ctx.save();
-  ctx.shadowOffsetY = size * 0.015;
-  ctx.shadowBlur = size * 0.02;
-  const glyph = SPACE_GLYPHS[type];
-  if (!glyph) {
-    ctx.shadowColor = shadow;
-    ctx.fillStyle = ink;
-    ctx.font = `bold ${Math.round(size * (symbol.length > 1 ? 0.4 : 0.56))}px ${FONT}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(symbol, size / 2, size * 0.53);
-    ctx.restore();
-    return;
-  }
-  const s = (size * 0.56) / 24;
-  ctx.translate(size / 2 - 12 * s, size / 2 - 12 * s);
-  ctx.scale(s, s);
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  for (const part of glyph) {
-    const path = new Path2D(part.d);
-    const paint = part.cut ? color : ink;
-    ctx.shadowColor = part.cut ? 'transparent' : shadow;
-    if (part.stroke) {
-      ctx.strokeStyle = paint;
-      ctx.lineWidth = part.stroke;
-      ctx.stroke(path);
-    } else {
-      ctx.fillStyle = paint;
-      ctx.fill(path);
-    }
-  }
-  ctx.restore();
-}
+export { SPACE_STYLE } from './spaceTiles';
 
 export interface Seat3D {
   id: string;
@@ -1491,34 +1383,9 @@ export class BoardStage implements Stage {
   }
 
   private buildSpaces(): void {
-    const side = new Map<SpaceType, THREE.Material>();
-    const tops = new Map<SpaceType, THREE.Material>();
     for (const s of this.board.spaces) {
-      const style = SPACE_STYLE[s.type];
-      if (!side.has(s.type)) side.set(s.type, toon(style.color));
-      if (!tops.has(s.type))
-        tops.set(
-          s.type,
-          new THREE.MeshToonMaterial({
-            map: canvasTexture(256, (ctx, size) => {
-              ctx.fillStyle = style.color;
-              ctx.fillRect(0, 0, size, size);
-              ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-              ctx.lineWidth = size * 0.0625;
-              ctx.beginPath();
-              ctx.arc(size / 2, size / 2, size / 2 - size * 0.078, 0, Math.PI * 2);
-              ctx.stroke();
-              drawSpaceGlyph(ctx, s.type, size);
-            }),
-          }),
-        );
-      const tile = mesh(new THREE.CylinderGeometry(TILE_R, TILE_R * 1.05, 0.3, 28), [side.get(s.type)!, tops.get(s.type)!, side.get(s.type)!], {
-        cast: false,
-        receive: true,
-      });
-      tile.position.set(s.x, 0.17 + (s.y ?? 0), s.z);
-      // As UV do tampo do cilindro ficam deitadas: roda para o símbolo ficar direito para a câmara (de +z).
-      tile.rotation.y = Math.PI / 2;
+      const tile = spaceTile(s.type);
+      tile.position.set(s.x, s.y ?? 0, s.z);
       this.scene.add(tile);
     }
   }
