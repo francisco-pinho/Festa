@@ -35,6 +35,8 @@ import { ClockHop } from './ClockHop';
 import { ChickenChase } from './ChickenChase';
 import { MortarMayhem } from './MortarMayhem';
 import { SpookySpikes } from './SpookySpikes';
+import { CrownCapture } from './CrownCapture';
+import { MemoryMenu } from './MemoryMenu';
 import type { MinigameDef } from './types';
 
 /** Para adicionar um minijogo: cria o ficheiro e acrescenta-o aqui. */
@@ -49,7 +51,7 @@ export const MINIGAMES: MinigameDef[] = [
   // Duelos novos (lote 5)
   TimberChop, ClockHop, ChickenChase,
   // Lote 6
-  MortarMayhem, SpookySpikes,
+  MortarMayhem, SpookySpikes, CrownCapture, MemoryMenu,
 ];
 
 /**
