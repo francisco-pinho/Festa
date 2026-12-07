@@ -116,12 +116,7 @@ export function addGrassField(board: Board, group: THREE.Group, bounds: { minX: 
     box.setFromObject(m);
     if (box.min.y < 2.5 && box.max.y > -0.3) blockers.push(m);
   });
-  const segs: [number, number, number, number][] = [];
-  for (const s of board.spaces)
-    for (const n of s.next) {
-      const t = getSpace(board, n);
-      segs.push([s.x, s.z, t.x, t.z]);
-    }
+  const segs = pathSegments(board);
   const r = rand(29);
   const ray = new THREE.Raycaster();
   const down = new THREE.Vector3(0, -1, 0);
@@ -130,32 +125,90 @@ export function addGrassField(board: Board, group: THREE.Group, bounds: { minX: 
   const d = bounds.maxZ - bounds.minZ + pad * 2;
   const mats: THREE.Matrix4[] = [];
   const colors: THREE.Color[] = [];
-  const q = new THREE.Quaternion();
-  const up = new THREE.Vector3(0, 1, 0);
   const tries = max * 2;
   for (let i = 0; i < tries && mats.length < max; i++) {
     // Pontos em grupos (manchas mais densas e zonas mais ralas, como relva a sério).
     const x = bounds.minX - pad + r() * w;
     const z = bounds.minZ - pad + r() * d;
-    if (Math.sin(x * 0.21) * Math.cos(z * 0.17) + Math.sin((x + z) * 0.07) * 0.6 < -0.55 && r() < 0.8) continue;
-    let near = false;
-    for (const sp of board.spaces) if (Math.hypot(sp.x - x, sp.z - z) < 1.5) { near = true; break; }
-    if (near) continue;
-    for (const [ax, az, bx, bz] of segs) if (distToSegment(x, z, ax, az, bx, bz) < 1.05) { near = true; break; }
-    if (near) continue;
+    if (sparse(x, z, r) || nearPath(board, segs, x, z)) continue;
     ray.set(new THREE.Vector3(x, 30, z), down);
     const hit = ray.intersectObjects([...grounds, ...blockers], false)[0];
     if (!hit || !grounds.includes(hit.object as THREE.Mesh)) continue;
     if (hit.face && hit.face.normal.y < 0.7) continue; // só em cima (não nas paredes do relvado)
-    const s = 0.7 + r() * 0.8;
-    q.setFromAxisAngle(up, r() * Math.PI * 2);
-    mats.push(new THREE.Matrix4().compose(hit.point.clone().setY(hit.point.y - 0.01), q, new THREE.Vector3(s, s * (0.8 + r() * 0.5), s)));
-    // Cor do relvado de baixo, com variação (mais seca ou mais viçosa).
-    const base = ((hit.object as THREE.Mesh).material as THREE.MeshStandardMaterial).color.clone();
-    const hsl = { h: 0, s: 0, l: 0 };
-    base.getHSL(hsl);
-    colors.push(new THREE.Color().setHSL(hsl.h + (r() - 0.5) * 0.04, Math.min(1, hsl.s * (0.85 + r() * 0.3)), hsl.l * (0.78 + r() * 0.3)));
+    addTuft(mats, colors, hit.point, ((hit.object as THREE.Mesh).material as THREE.MeshStandardMaterial).color, r);
   }
+  return grassMesh(group, mats, colors);
+}
+
+/**
+ * Relva 3D num terreno com cor por vértice (mapas do Blender): tufos nos vértices verdes e pouco
+ * inclinados, longe dos caminhos e das casas, com a cor do chão de baixo. Lê os vértices em vez de
+ * lançar raios (o terreno tem dezenas de milhares de triângulos).
+ */
+export function addTerrainGrass(board: Board, group: THREE.Group, terrain: THREE.Mesh, max = 13000): THREE.InstancedMesh | null {
+  const { position: pos, normal: nrm, color: col } = terrain.geometry.attributes;
+  if (!pos || !nrm || !col) return null;
+  terrain.updateWorldMatrix(true, false);
+  const normalMatrix = new THREE.Matrix3().getNormalMatrix(terrain.matrixWorld);
+  const segs = pathSegments(board);
+  const r = rand(29);
+  const mats: THREE.Matrix4[] = [];
+  const colors: THREE.Color[] = [];
+  const p = new THREE.Vector3();
+  const n = new THREE.Vector3();
+  const c = new THREE.Color();
+  for (let i = 0; i < max * 4 && mats.length < max; i++) {
+    const v = Math.floor(r() * pos.count);
+    c.setRGB(col.getX(v), col.getY(v), col.getZ(v));
+    if (c.g < c.r * 1.8 || c.g < c.b * 2.5) continue; // só relva (verde), não areia, rocha nem terra
+    if (n.fromBufferAttribute(nrm, v).applyMatrix3(normalMatrix).normalize().y < 0.8) continue;
+    p.fromBufferAttribute(pos, v).applyMatrix4(terrain.matrixWorld);
+    // Os vértices estão numa grelha: espalha à volta de cada um.
+    p.x += (r() - 0.5) * 0.6;
+    p.z += (r() - 0.5) * 0.6;
+    if (sparse(p.x, p.z, r) || nearPath(board, segs, p.x, p.z)) continue;
+    addTuft(mats, colors, p, c, r);
+  }
+  return grassMesh(group, mats, colors);
+}
+
+/** Segmentos do caminho (de casa a casa), no plano. */
+function pathSegments(board: Board): [number, number, number, number][] {
+  const segs: [number, number, number, number][] = [];
+  for (const s of board.spaces)
+    for (const n of s.next) {
+      const t = getSpace(board, n);
+      segs.push([s.x, s.z, t.x, t.z]);
+    }
+  return segs;
+}
+
+/** Em cima de uma casa ou do caminho? */
+function nearPath(board: Board, segs: [number, number, number, number][], x: number, z: number): boolean {
+  for (const sp of board.spaces) if (Math.hypot(sp.x - x, sp.z - z) < 1.5) return true;
+  for (const [ax, az, bx, bz] of segs) if (distToSegment(x, z, ax, az, bx, bz) < 1.05) return true;
+  return false;
+}
+
+/** Pontos em grupos (manchas mais densas e zonas mais ralas, como relva a sério): aqui fica ralo? */
+function sparse(x: number, z: number, r: () => number): boolean {
+  return Math.sin(x * 0.21) * Math.cos(z * 0.17) + Math.sin((x + z) * 0.07) * 0.6 < -0.55 && r() < 0.8;
+}
+
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** Um tufo no ponto `at`, com a cor do chão de baixo e variação (mais seco ou mais viçoso). */
+function addTuft(mats: THREE.Matrix4[], colors: THREE.Color[], at: THREE.Vector3, ground: THREE.Color, r: () => number): void {
+  const s = 0.7 + r() * 0.8;
+  const q = new THREE.Quaternion().setFromAxisAngle(UP, r() * Math.PI * 2);
+  mats.push(new THREE.Matrix4().compose(at.clone().setY(at.y - 0.01), q, new THREE.Vector3(s, s * (0.8 + r() * 0.5), s)));
+  const hsl = { h: 0, s: 0, l: 0 };
+  ground.getHSL(hsl);
+  colors.push(new THREE.Color().setHSL(hsl.h + (r() - 0.5) * 0.04, Math.min(1, hsl.s * (0.85 + r() * 0.3)), hsl.l * (0.78 + r() * 0.3)));
+}
+
+/** Junta os tufos numa só malha instanciada, a abanar ao vento. */
+function grassMesh(group: THREE.Group, mats: THREE.Matrix4[], colors: THREE.Color[]): THREE.InstancedMesh | null {
   if (!mats.length) return null;
   const inst = new THREE.InstancedMesh(tuftGeometry(), windMaterial(), mats.length);
   mats.forEach((m, i) => {

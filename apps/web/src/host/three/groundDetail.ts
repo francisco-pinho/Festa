@@ -19,7 +19,7 @@ function canvas(size: number, draw: (g: CanvasRenderingContext2D, s: number) => 
 }
 
 /** Pseudoaleatório com semente (a textura é sempre igual). */
-function rand(seed: number): () => number {
+export function rand(seed: number): () => number {
   let s = seed;
   return () => ((s = (s * 16807) % 2147483647) / 2147483647);
 }

@@ -2,13 +2,16 @@
  * Cenário de um mapa feito no Blender (docs/BLENDER-MAPAS.md): carrega o .glb exportado e põe-no
  * por baixo das casas. Do cenário em código ficam só o céu, a luz, o mar e as nuvens; tudo o resto
  * (terreno, montanhas, árvores, edifícios) vem do Blender. Os pontos das casas (`casa_…`) e o
- * ponto das regras (`mapa`) não se desenham.
+ * ponto das regras (`mapa`) não se desenham. As plantas e o terreno ganham pormenor (three/nature)
+ * e a relva do terreno ganha tufos 3D, como nos outros mapas.
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createRng, type Board } from '@festa/game';
 import type { BoardTheme } from './boardThemes';
 import { Clouds, Water, setupSky } from './environment';
+import { addTerrainGrass } from './realism';
+import { FOLIAGE_NAME, foliage, terrain } from '../three/nature';
 
 export class BlenderTheme implements BoardTheme {
   readonly group = new THREE.Group();
@@ -34,10 +37,17 @@ export class BlenderTheme implements BoardTheme {
           if (m.isMesh) {
             m.castShadow = true;
             m.receiveShadow = true;
+            // Plantas dos packs: o objeto (ou o grupo dele) tem o nome do modelo.
+            if (FOLIAGE_NAME.test(m.name) || FOLIAGE_NAME.test(m.parent?.name ?? '')) foliage(m);
           }
         });
         for (const o of hide) o.removeFromParent();
         this.group.add(gltf.scene);
+        const ground = gltf.scene.getObjectByName('terreno') as THREE.Mesh | undefined;
+        if (ground?.isMesh) {
+          terrain(ground);
+          addTerrainGrass(board, this.group, ground);
+        }
       })
       .catch((err) => console.error(`Cenário do Blender em falta: ${board.scenery}`, err));
   }
