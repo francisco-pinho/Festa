@@ -39,6 +39,8 @@ import { CrownCapture } from './CrownCapture';
 import { MemoryMenu } from './MemoryMenu';
 import { CatchyTunes } from './CatchyTunes';
 import { BigDripper } from './BigDripper';
+import { GhostHall } from './GhostHall';
+import { FruitFocus, FruitFocusDuel } from './FruitFocus';
 import type { MinigameDef } from './types';
 
 /** Para adicionar um minijogo: cria o ficheiro e acrescenta-o aqui. */
@@ -53,7 +55,7 @@ export const MINIGAMES: MinigameDef[] = [
   // Duelos novos (lote 5)
   TimberChop, ClockHop, ChickenChase,
   // Lote 6
-  MortarMayhem, SpookySpikes, CrownCapture, MemoryMenu, CatchyTunes, BigDripper,
+  MortarMayhem, SpookySpikes, CrownCapture, MemoryMenu, CatchyTunes, BigDripper, GhostHall, FruitFocus, FruitFocusDuel,
 ];
 
 /**
