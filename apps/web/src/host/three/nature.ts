@@ -153,7 +153,8 @@ vec3 natRgb(vec3 hsl) {
 }`;
 
 // Paleta: verdes (menta, azul-petróleo, lima) → verde-folha; laranjas e salmão → castanho. Depois o
-// padrão de folhas/casca, um tom que muda de sítio para sítio e a base da planta mais escura.
+// padrão de folhas/casca (esbatido ao longe: senão vira grão), um tom que muda de sítio para sítio
+// e a base da planta mais escura.
 // (Só ASCII dentro do GLSL: há drivers que recusam acentos mesmo nos comentários.)
 const FOLIAGE_MAIN = /* glsl */ `
 {
@@ -164,8 +165,9 @@ const FOLIAGE_MAIN = /* glsl */ `
   else if (bark > 0.5) hsl = vec3(0.07, hsl.y * 0.6, 0.08 + hsl.z * 0.62);
   diffuseColor.rgb = pow(max(natRgb(hsl), 0.0), vec3(2.2));
   vec3 w = natWeights();
-  float dl = natTri(natLeaf, vNatPos * 0.5, w) * natGain.x;
-  float db = natTri(natBark, vNatPos * vec3(1.5, 0.4, 1.5), w) * natGain.y;
+  float near = 1.0 - smoothstep(25.0, 55.0, length(vViewPosition));
+  float dl = mix(1.0, natTri(natLeaf, vNatPos * 0.5, w) * natGain.x, near);
+  float db = mix(1.0, natTri(natBark, vNatPos * vec3(1.5, 0.4, 1.5), w) * natGain.y, near);
   float tone = 1.0 + 0.08 * sin(vNatPos.x * 0.31 + 1.7 * sin(vNatPos.z * 0.23));
   diffuseColor.rgb *= mix(1.0, mix(1.0, dl, 0.85) * tone * mix(0.8, 1.06, vNatH), leaf);
   diffuseColor.rgb *= mix(1.0, mix(1.0, db, 0.8) * mix(0.8, 1.0, vNatH), bark);
@@ -174,22 +176,22 @@ const FOLIAGE_MAIN = /* glsl */ `
 const TERRAIN_COMMON = /* glsl */ `
 uniform sampler2D natGrass;
 uniform sampler2D natSand;
-uniform sampler2D natLeaf;
 uniform sampler2D natBark;
-uniform vec4 natGain;`;
+uniform vec3 natGain;`;
 
-// Relva onde a cor é verde, areia no resto, estrias de rocha nas falésias; e manchas grandes na
-// relva (mais viçosa ou mais seca).
+// Relva onde a cor é verde, areia no resto, estrias de rocha nas falésias (esbatidas ao longe:
+// senão viram grão); e manchas grandes e suaves na relva (mais viçosa ou mais seca).
 const TERRAIN_MAIN = /* glsl */ `
 {
   vec3 c = diffuseColor.rgb / max(max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), 1e-4);
   float grass = smoothstep(0.15, 0.45, c.g - max(c.r, c.b));
   vec3 w = natWeights();
   float steep = smoothstep(0.35, 0.7, 1.0 - abs(normalize(vNatNrm).y)) * (1.0 - grass);
-  float dg = natTri(natGrass, vNatPos * 0.2, w) * natGain.x;
-  float ds = natTri(natSand, vNatPos * 0.25, w) * natGain.y;
-  float db = natTri(natBark, vNatPos * vec3(0.5, 0.15, 0.5), w) * natGain.w;
-  float big = mix(1.0, natTri(natLeaf, vNatPos * 0.03, w) * natGain.z, 0.5);
+  float near = 1.0 - smoothstep(25.0, 55.0, length(vViewPosition));
+  float dg = mix(1.0, natTri(natGrass, vNatPos * 0.2, w) * natGain.x, near);
+  float ds = mix(1.0, natTri(natSand, vNatPos * 0.25, w) * natGain.y, near);
+  float db = mix(1.0, natTri(natBark, vNatPos * vec3(0.5, 0.15, 0.5), w) * natGain.z, near);
+  float big = 1.0 + 0.07 * sin(vNatPos.x * 0.09 + 1.8 * sin(vNatPos.z * 0.07)) * sin(vNatPos.z * 0.11 + 0.6);
   diffuseColor.rgb *= mix(mix(ds, dg * big, grass), db, steep);
 }`;
 
@@ -259,13 +261,12 @@ export function terrain(mesh: THREE.Mesh): void {
   mat.metalness = 0;
   const grass = grassTexture();
   const sand = sandTexture();
-  const l = leaves();
   const b = bark();
-  const gain = new THREE.Vector4(gainOf(grass.image as HTMLCanvasElement, true), gainOf(sand.image as HTMLCanvasElement, true), l.gain, b.gain);
+  const gain = new THREE.Vector3(gainOf(grass.image as HTMLCanvasElement, true), gainOf(sand.image as HTMLCanvasElement, true), b.gain);
   patch(
     mat,
     'festa-terrain',
-    { natGrass: { value: grass }, natSand: { value: sand }, natLeaf: { value: l.tex }, natBark: { value: b.tex }, natGain: { value: gain } },
+    { natGrass: { value: grass }, natSand: { value: sand }, natBark: { value: b.tex }, natGain: { value: gain } },
     [VERTEX_COMMON, VERTEX_MAIN],
     [`${FRAGMENT_COMMON}\n${TERRAIN_COMMON}`, TERRAIN_MAIN],
   );

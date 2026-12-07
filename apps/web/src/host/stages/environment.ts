@@ -135,7 +135,9 @@ export class Water {
             vec2 uvB = vWUv / 5.3 * mat2(0.8, 0.6, -0.6, 0.8) - vec2(uTime * 0.013, -uTime * 0.02);
             vec3 nA = texture2D(normalMap, uvA).xyz * 2.0 - 1.0;
             vec3 nB = texture2D(normalMap, uvB).xyz * 2.0 - 1.0;
-            vec3 mapN = normalize(vec3((nA.xy + nB.xy) * normalScale, 1.0));
+            // Ao longe as ondinhas viram pontinhos a brilhar: ficam mais suaves.
+            float rip = mix(1.0, 0.2, smoothstep(25.0, 70.0, length(vViewPosition)));
+            vec3 mapN = normalize(vec3((nA.xy + nB.xy) * normalScale * rip, 1.0));
             normal = normalize(tbn * mapN);
           }
           // Fresnel: cor funda vista de cima, clara e mais opaca ao longe.

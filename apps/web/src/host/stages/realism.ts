@@ -64,6 +64,8 @@ function windMaterial(): THREE.MeshLambertMaterial {
         #else
           vec3 wp = vec3(0.0);
         #endif
+        // Ao longe os tufos viram pontinhos escuros: encolhem até desaparecer.
+        transformed *= 1.0 - smoothstep(35.0, 60.0, distance(cameraPosition, (modelMatrix * vec4(wp, 1.0)).xyz));
         float gust = sin(uWind * 1.7 + wp.x * 0.35 + wp.z * 0.2) * 0.6 + sin(uWind * 3.1 + wp.z * 0.7) * 0.25;
         transformed.x += bend * gust * 0.09;
         transformed.z += bend * cos(uWind * 2.3 + wp.x * 0.5) * 0.05;`,
