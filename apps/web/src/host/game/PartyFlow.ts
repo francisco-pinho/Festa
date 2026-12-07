@@ -267,7 +267,7 @@ export class PartyFlow {
         connected: p.isBot || !!hp?.connected,
         // Ao decidir a ordem de jogo, mostra quanto cada um tirou nos dados.
         tag: this.orderRolls
-          ? this.orderRolls.has(p.id) ? `🎲 ${this.orderRolls.get(p.id)}` : undefined
+          ? this.orderRolls.has(p.id) ? String(this.orderRolls.get(p.id)) : undefined
           : p.items.map((i) => ITEMS[i].emoji).join('') || undefined,
       };
     });
@@ -473,41 +473,42 @@ export class PartyFlow {
     const state = this.state;
     this.orderRolls = new Map();
     this.scoreboard();
-    await this.hud.banner('Quem começa?', { sub: 'Lancem os dois dados! A maior soma joga primeiro', hold: 1.6 });
+    await this.hud.banner('Quem começa?', { sub: 'Lancem todos os dados ao mesmo tempo! A maior soma joga primeiro', hold: 1.6 });
     const rolls = rollTurnOrder(state, this.rng);
-    // Um de cada vez, com o bloco de dados por cima da cabeça e a câmara bem perto
-    // (estão todos na partida, uns em cima dos outros). Os outros ficam afastados.
-    this.waitAll('À espera da tua vez de lançar…');
-    for (const p of state.players) {
-      const seat = this.seat(p.id);
-      await this.stage.spotlight(p.id, true);
-      this.stage.faceCamera(p.id);
-      this.stage.spawnDice(p.id, 2);
-      this.hud.hint(`${p.name}: lança os dados!`, true);
-      const pair = splitDice(rolls.get(p.id)!, this.rng);
-      for (let i = 0; i < 2; i++) {
+    const pairs = new Map(state.players.map((p) => [p.id, splitDice(rolls.get(p.id)!, this.rng)]));
+    // Todos ao mesmo tempo, num palco à parte: em fila, cada um com os seus dois dados por cima da cabeça.
+    const show = new ShowcaseStage();
+    this.engine.setStage(show, false);
+    show.view({ distance: 6.5 + state.players.length * 0.55, height: 2.6, orbitSpeed: 0, target: new THREE.Vector3(0, 2.1, -1.5) });
+    show.setLineup(state.players.map((p) => ({ key: p.id, characterId: p.characterId, name: p.name })));
+    for (const p of state.players) show.spawnDice(p.id, 2);
+    this.hud.hint('Todos: lancem os dados!', true);
+    await Promise.all(
+      state.players.map(async (p) => {
+        const seat = this.seat(p.id);
+        const total = rolls.get(p.id)!;
+        // Um só toque pára os dois dados.
         await this.ctl.decide(seat, {
-          layout: { kind: 'dice', prompt: i === 0 ? 'Lança o primeiro dado para decidir a ordem!' : 'Agora o segundo dado!', label: 'Lançar!' },
+          layout: { kind: 'dice', prompt: 'Lança os dados para decidir a ordem!', label: 'Lançar!' },
           valid: ['roll'],
           bot: () => 'roll',
           keyboardA: 'roll',
-          botDelay: 0.6 + this.rng.next() * 0.5,
+          botDelay: 0.6 + this.rng.next() * 1.2,
         });
         this.buzz(p.id, [30, 30, 60]);
-        await this.stage.hitDice(p.id, [pair[i]!]);
-        await this.wait(0.3);
-      }
-      this.ctl.setLayout(seat, { kind: 'wait', message: `Tiraste ${rolls.get(p.id)}!` });
-      this.orderRolls.set(p.id, rolls.get(p.id)!);
-      this.scoreboard(p.id);
-      this.stage.token(p.id).setAnim('cheer');
-      await this.wait(1.1);
-      this.stage.clearDice();
-      this.stage.floatText(p.id, `🎲 ${rolls.get(p.id)}`, '#ffd23f');
-      this.stage.token(p.id).setAnim('idle');
-    }
+        show.hitDice(p.id, pairs.get(p.id)!);
+        // Mostra os dois dados um bocadinho; depois juntam-se no número grande da soma.
+        await this.wait(0.9);
+        show.revealTotal(p.id, total);
+        await this.wait(0.35);
+        this.ctl.setLayout(seat, { kind: 'wait', message: `Tiraste ${total}! À espera dos outros…` });
+        this.orderRolls!.set(p.id, total);
+        this.scoreboard();
+        show.setAnim(p.id, 'cheer');
+      }),
+    );
     this.hud.hint(null);
-    await this.stage.spotlight(null, true);
+    await this.wait(1);
     applyTurnOrder(state, rolls);
     this.orderRolls = null;
     this.scoreboard();
@@ -517,11 +518,12 @@ export class PartyFlow {
         .map(
           (p, i) => `<div class="row" style="animation-delay:${i * 0.08}s">
             <span>${i + 1}.</span><span class="dot" style="background:${getCharacter(p.characterId).color}"></span>
-            <span>${esc(p.name)}</span><span>🎲 ${rolls.get(p.id)}</span><span></span></div>`,
+            <span>${esc(p.name)}</span><span>${rolls.get(p.id)}</span><span></span></div>`,
         )
         .join('')}</div>`);
     await this.wait(Math.min(5, 2 + state.players.length * 0.3));
     this.hud.panel(null);
+    this.engine.setStage(this.stage);
   }
 
   // ── Vez de um jogador ───────────────────────────────────

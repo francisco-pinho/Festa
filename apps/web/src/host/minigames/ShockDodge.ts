@@ -6,7 +6,7 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { disposeObject, mesh, toon, toonUnique } from '../three/materials';
+import { disposeObject, mesh, textSprite, toon, toonUnique } from '../three/materials';
 import { ArenaMinigame, type Actor } from './ArenaMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { themeGround, themeScenery } from './scenery';
@@ -41,7 +41,9 @@ function sparkModel(): THREE.Group {
 }
 
 class ShockDodgeRun extends ArenaMinigame {
-  protected readonly duration = 60;
+  protected duration = 60;
+  /** Empate no fim do tempo: morte súbita (um coração cada, faíscas mais seguidas). */
+  private overtime = false;
   private readonly sparks: Spark[] = [];
   private readonly lives = new Map<string, number>();
   private readonly safe = new Map<string, number>();
@@ -127,8 +129,12 @@ class ShockDodgeRun extends ArenaMinigame {
     if (a.dashTime > 0 || b.dashTime > 0) sound.play('bounce', { vol: 0.5 });
   }
 
+  private pace(): number {
+    return this.overtime ? 1.4 : Math.min(1, this.elapsed / this.duration);
+  }
+
   private fire(): void {
-    const pace = Math.min(1, this.elapsed / this.duration);
+    const pace = this.pace();
     // Metade das vezes aponta (mais ou menos) a um dos dois.
     let ang = this.ctx.rng.next() * Math.PI * 2;
     if (this.ctx.rng.next() < 0.5) {
@@ -169,12 +175,20 @@ class ShockDodgeRun extends ArenaMinigame {
   }
 
   protected step(dt: number): void {
-    const pace = Math.min(1, this.elapsed / this.duration);
+    if (!this.overtime && this.elapsed >= this.duration && !this.winners().length) {
+      this.overtime = true;
+      this.duration += 30;
+      for (const a of this.actors) this.lives.set(a.seat.id, 1);
+      const sign = textSprite('Morte súbita!', { height: 1.2, color: '#ffd23f', stroke: '#1d1433' });
+      sign.position.set(0, 4, 0);
+      this.scene.add(sign);
+    }
+    const pace = this.pace();
     this.next -= dt;
     // O poste carrega durante 0,7 s antes de disparar (é o aviso).
     this.charge = this.next < 0.7 ? 1 - this.next / 0.7 : 0;
     if (this.next <= 0) {
-      if (this.sparks.length < MAX_SPARKS) this.fire();
+      if (this.sparks.length < MAX_SPARKS + (this.overtime ? 3 : 0)) this.fire();
       this.next = (2.3 - pace * 1.1) * (0.8 + this.ctx.rng.next() * 0.4);
     }
     for (const [id, t] of this.safe) this.safe.set(id, Math.max(0, t - dt));
@@ -271,7 +285,7 @@ export const ShockDodge: MinigameDef = {
   name: 'Foge do Choque',
   modes: ['ffa'],
   duel: true,
-  description: () => 'O poste elétrico dispara faíscas que ressaltam na cerca! Foge delas: cada choque tira um coração. Ⓐ dá um arranque — também serve para empurrar o outro.',
+  description: () => 'O poste elétrico dispara faíscas que ressaltam na cerca! Foge delas: cada choque tira um coração. Ⓐ dá um arranque — também serve para empurrar o outro. Empate no fim: morte súbita!',
   controls: '🕹️ Correr · Ⓐ Arranque',
   stick: true,
   buttons: [{ id: 'a', label: 'Arranque' }],

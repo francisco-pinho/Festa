@@ -277,8 +277,10 @@ class PhotoRun extends RowMinigame {
         const plan = this.botPlan.get(r.seat.id);
         const tgt = this.subjects.find((s) => s.kind === this.target);
         if (plan && tgt && !this.shot.has(r.seat.id)) {
+          const k = 2 + this.ctx.botSkill * 3;
           const want = this.centerOf(tgt).add(plan.off);
-          aim.lerp(want, Math.min(1, dt * (2 + this.ctx.botSkill * 3)));
+          // Aponta à frente do animal: o lerp fica sempre v/k atrás de quem se mexe (e nunca disparava).
+          aim.lerp(new THREE.Vector2(want.x + tgt.vx / k, want.y), Math.min(1, dt * k));
           if (this.t > plan.at && aim.distanceTo(want) < 0.4) this.snap(r);
         }
       } else if (!this.shot.has(r.seat.id)) {

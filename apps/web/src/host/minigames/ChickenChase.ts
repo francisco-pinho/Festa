@@ -48,7 +48,7 @@ function chicken(): THREE.Group {
 class ChickenChaseRun extends ArenaMinigame {
   protected readonly duration = 30;
   private readonly hen = chicken();
-  private readonly hpos = new THREE.Vector3(0, 0, -1.5);
+  private readonly hpos = new THREE.Vector3();
   private readonly hvel = new THREE.Vector3();
   private dart = 0;
   private wander = 0;
@@ -75,9 +75,13 @@ class ChickenChaseRun extends ArenaMinigame {
       this.scene.add(rail);
     }
     themeScenery(this.scene, ctx.rng, ctx.theme, R + 1);
+    // A galinha começa do lado de lá; os dois lado a lado do lado de cá, à mesma distância dela
+    // (frente a frente apanhavam-na logo no meio, um de cada lado).
+    this.hpos.set(0, 0, -4);
     this.hen.position.copy(this.hpos);
     this.scene.add(this.hen);
     this.spawnActors(5, () => ({ speed: 6.4 }));
+    this.actors.forEach((a, i) => a.pos.set(this.actors.length > 1 ? (i / (this.actors.length - 1) - 0.5) * 4 : 0, 0, 4.5));
     this.dashBoost = 1.9;
     this.dashCooldownTime = 1.4;
     this.camera.position.set(0, 15, 13);
@@ -99,10 +103,18 @@ class ChickenChaseRun extends ArenaMinigame {
 
   protected step(dt: number): void {
     if (this.catcher) return;
-    // A galinha foge de quem estiver mais perto, com voltas ao calhas e esticões de vez em quando.
-    const near = this.actors.reduce((best, a) => (Math.hypot(a.pos.x - this.hpos.x, a.pos.z - this.hpos.z) < Math.hypot(best.pos.x - this.hpos.x, best.pos.z - this.hpos.z) ? a : best));
-    const away = new THREE.Vector3(this.hpos.x - near.pos.x, 0, this.hpos.z - near.pos.z);
-    const dist = away.length();
+    // A galinha foge de todos (mais de quem está mais perto, para não ir parar às mãos do outro),
+    // com voltas ao calhas e esticões de vez em quando.
+    const away = new THREE.Vector3();
+    let dist = Infinity;
+    for (const a of this.actors) {
+      const dx = this.hpos.x - a.pos.x;
+      const dz = this.hpos.z - a.pos.z;
+      const d = Math.max(0.1, Math.hypot(dx, dz));
+      dist = Math.min(dist, d);
+      away.x += dx / (d * d);
+      away.z += dz / (d * d);
+    }
     away.normalize();
     this.wander += dt * (1.5 + Math.random());
     const side = new THREE.Vector3(-away.z, 0, away.x).multiplyScalar(Math.sin(this.wander * 2.3) * 0.8);
@@ -115,7 +127,8 @@ class ChickenChaseRun extends ArenaMinigame {
       this.dart = 1.6 + Math.random();
       sound.play('whoosh', { vol: 0.3, pitch: 1.8 });
     }
-    const speed = dist < 4.5 ? (this.dart > 1.2 ? 9 : 5.6) : 2.2;
+    // Um pouco mais rápida do que quem a persegue (6,4): só se apanha a encurralá-la ou com um arranque.
+    const speed = dist < 4.5 ? (this.dart > 1.2 ? 9.5 : 6.8) : 2.2;
     const want = away.add(side).normalize().multiplyScalar(speed);
     this.hvel.lerp(want, Math.min(1, dt * 5));
     this.hpos.addScaledVector(this.hvel, dt);

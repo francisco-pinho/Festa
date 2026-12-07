@@ -1,6 +1,6 @@
 /**
  * Explosão a sério (para bombas, meteoros, minas…): bola de fogo que cresce e escurece, fumo a
- * subir, estilhaços a voar, um clarão de luz e uma onda de choque no chão. Corre sozinha e
+ * subir, estilhaços a voar e uma onda de choque no chão. Corre sozinha e
  * desaparece; basta chamar `explode(scene, posição, tamanho)` uma vez.
  */
 import * as THREE from 'three';
@@ -74,10 +74,8 @@ export function explode(scene: THREE.Scene, at: THREE.Vector3, size = 1, opts: {
   const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: '#fff1c2', transparent: true, depthWrite: false }));
   ring.position.y = -at.y + 0.08;
   root.add(ring);
-  // Clarão
-  const light = new THREE.PointLight('#ffb050', 60 * size, 14 * size);
-  light.position.y = 0.6;
-  root.add(light);
+  // Sem PointLight: mudar o número de luzes obriga a recompilar os shaders de todos os materiais
+  // (o jogo congelava a cada bomba). O brilho vem da bola de fogo (aditiva + bloom).
 
   active.push({
     root,
@@ -91,7 +89,6 @@ export function explode(scene: THREE.Scene, at: THREE.Vector3, size = 1, opts: {
       (fire.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - fireK);
       (fire.material as THREE.MeshBasicMaterial).color.lerpColors(new THREE.Color('#ffb347'), new THREE.Color('#c0391b'), fireK);
       (core.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - fireK * 1.4);
-      light.intensity = 60 * size * Math.max(0, 1 - k * 3);
       for (const s of smoke) {
         s.m.position.addScaledVector(s.v, dt * (1 - k * 0.7));
         s.m.scale.setScalar(size * (0.3 + k * 1.3));

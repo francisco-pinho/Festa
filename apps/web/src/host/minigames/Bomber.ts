@@ -204,6 +204,7 @@ class BomberRun extends ArenaMinigame {
       if (k >= 1) {
         this.scene.remove(f.m);
         f.m.geometry.dispose();
+        (f.m.material as THREE.Material).dispose();
         this.flashes.splice(this.flashes.indexOf(f), 1);
       }
     }

@@ -298,7 +298,6 @@ export class CharacterModel {
       if (ANIMS[this.anim].thenIdle) this.setAnim(this.restAnim);
     });
     this.play('idle', 0);
-    this.mixer.update(Math.random() * 2); // cada um começa num ponto diferente
     // Cada personagem tem a sua cor: um contorno de luz suave dessa cor em todo o lado.
     this.setHighlight(def.color, 0.4);
   }
@@ -315,6 +314,8 @@ export class CharacterModel {
     const action = this.actions.get(spec.clip);
     if (!action) return;
     action.reset();
+    // Ciclos começam num ponto aleatório: quem muda de animação ao mesmo tempo não fica a mexer-se igual.
+    if (spec.loop) action.time = Math.random() * action.getClip().duration;
     action.setLoop(spec.loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
     action.clampWhenFinished = !spec.loop;
     action.timeScale = spec.speed ?? 1;

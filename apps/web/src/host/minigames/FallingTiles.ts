@@ -71,7 +71,8 @@ class FallingTilesRun extends ArenaMinigame {
 
   private tileAt(x: number, z: number): Tile | undefined {
     let best: Tile | undefined;
-    let bd = HEX * 0.95;
+    // Até HEX: nos cantos onde três azulejos se juntam o centro mais perto fica a HEX (com menos, caía-se por um buraco que não existe).
+    let bd = HEX * 1.01;
     for (const t of this.tiles) {
       if (t.fallen) continue;
       const d = Math.hypot(t.x - x, t.z - z);

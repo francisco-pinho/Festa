@@ -4,10 +4,12 @@
  */
 import * as THREE from 'three';
 import { createRng, getCharacter } from '@festa/game';
+import { sound } from '../audio/Sound';
 import type { Stage } from '../three/Engine';
 import { CharacterModel, type CharacterAnim } from '../three/CharacterModel';
+import { Dice } from '../three/Dice';
 import { disposeObject, mesh, textSprite, toon } from '../three/materials';
-import { damp } from '../three/tweens';
+import { damp, ease } from '../three/tweens';
 import { Clouds, Water, palmTree, setupSky } from './environment';
 import { ROOM_SEATS, buildLivingRoom, type LivingRoom } from './livingRoom';
 
@@ -15,6 +17,8 @@ interface Slot {
   model: CharacterModel;
   label: THREE.Sprite | null;
   labelLift?: number;
+  /** Nome por baixo dos pés (ecrã da ordem de jogo). */
+  name?: THREE.Sprite;
   /** Na sala: o que faz quando está parado (sentado, aos dardos, à lareira…); «idle» passa a isto. */
   rest?: CharacterAnim;
   /** Última animação pedida (para não a recomeçar a cada atualização) e quando volta ao descanso. */
@@ -23,6 +27,21 @@ interface Slot {
   /** Na sala: próximo olhar para o lado (quando começa, para onde e quanto dura). */
   glance?: { at: number; yaw: number; len: number };
 }
+
+/** Ordem de jogo: os dados de cada um e o salto para lhes bater (segundos desde o salto; null parado). */
+interface Roll {
+  dice: Dice[];
+  jump: number | null;
+  baseY: number;
+  /** Os dados a juntarem-se ao centro (segundos desde o início, de onde partiram e para onde vão). */
+  merge: { t: number; total: number; from: THREE.Vector3[]; to: THREE.Vector3 } | null;
+  /** Número grande da soma que fica no lugar dos dados, a crescer com ressalto. */
+  number: { sprite: THREE.Sprite; base: THREE.Vector3; t: number } | null;
+}
+
+const JUMP_TIME = 0.45;
+const MERGE_TIME = 0.3;
+const POP_TIME = 0.4;
 
 interface Confetti {
   mesh: THREE.InstancedMesh;
@@ -38,6 +57,7 @@ export class ShowcaseStage implements Stage {
   private readonly water = new Water(300);
   private readonly clouds = new Clouds(createRng(3), 10, 70);
   private readonly slots = new Map<string, Slot>();
+  private readonly rolls = new Map<string, Roll>();
   private readonly podium = new THREE.Group();
   private confetti: Confetti | null = null;
   private orbit = 0;
@@ -99,7 +119,7 @@ export class ShowcaseStage implements Stage {
   }
 
   /** Mostra personagens em arco, viradas para a câmara. */
-  setLineup(entries: { key: string; characterId: string; label?: string; labelColor?: string; seat?: number }[]): void {
+  setLineup(entries: { key: string; characterId: string; label?: string; labelColor?: string; name?: string; seat?: number }[]): void {
     for (const key of [...this.slots.keys()]) if (!entries.some((e) => e.key === key)) this.remove(key);
     const n = entries.length;
     const spread = Math.min(1.25, 0.15 + n * 0.11);
@@ -135,7 +155,29 @@ export class ShowcaseStage implements Stage {
       // Na sala cada um tem o seu lugar: o nome fica logo acima da cabeça (mais baixo se sentado).
       slot.labelLift = seat ? (seat.anim === 'sit' ? -0.75 : -0.45) : n > 5 && i % 2 === 1 ? 0.6 : 0;
       this.setLabel(e.key, e.label ?? null, e.labelColor);
+      this.setName(e.key, e.name ?? null);
     });
+  }
+
+  /** Nome por baixo dos pés; vizinhos em alturas alternadas (como os rótulos) para não se sobreporem. */
+  private setName(key: string, text: string | null): void {
+    const slot = this.slots.get(key);
+    if (!slot) return;
+    if (slot.name) {
+      slot.model.root.remove(slot.name);
+      disposeObject(slot.name);
+      slot.name = undefined;
+    }
+    if (!text) return;
+    slot.name = textSprite(text, { height: 0.42 });
+    slot.name.position.y = slot.name.userData.baseY = -0.3 - (slot.labelLift ? 0.5 : 0);
+    slot.model.root.add(slot.name);
+  }
+
+  /** Levanta a personagem (salto para bater nos dados); o nome fica no chão. */
+  private liftSlot(slot: Slot, baseY: number, h: number): void {
+    slot.model.root.position.y = baseY + h;
+    if (slot.name) slot.name.position.y = (slot.name.userData.baseY as number) - h;
   }
 
   setLabel(key: string, text: string | null, color = '#ffffff'): void {
@@ -179,6 +221,72 @@ export class ShowcaseStage implements Stage {
 
   setFaded(key: string, faded: boolean): void {
     this.slots.get(key)?.model.setFaded(faded);
+  }
+
+  /** Ordem de jogo (todos ao mesmo tempo): `count` dados a girar por cima da cabeça. */
+  spawnDice(key: string, count: number): void {
+    const slot = this.slots.get(key);
+    if (!slot) return;
+    this.clearDice(key);
+    const p = slot.model.root.position;
+    // Vizinhos em alturas alternadas (como os nomes), para os dados não se sobreporem.
+    const y = p.y + 3.25 + (slot.labelLift ?? 0) * 1.5;
+    const dice = Array.from({ length: count }, (_, i) => {
+      const d = new Dice(0.62);
+      d.root.position.set(p.x + (i - (count - 1) / 2) * 0.72, y, p.z);
+      this.scene.add(d.root);
+      return d;
+    });
+    this.rolls.set(key, { dice, jump: null, baseY: p.y, merge: null, number: null });
+  }
+
+  /** Salta e bate nos dados: os primeiros que ainda giram param nos valores dados, virados para a câmara. */
+  hitDice(key: string, values: number[]): void {
+    const slot = this.slots.get(key);
+    const roll = this.rolls.get(key);
+    if (!slot || !roll) return;
+    sound.play('dice');
+    slot.model.setAnim('hit');
+    roll.jump = 0;
+    const cam = this.camera.position;
+    roll.dice
+      .filter((d) => d.value === null)
+      .slice(0, values.length)
+      .forEach((d, i) => {
+        const p = d.root.position;
+        const flat = Math.hypot(cam.x - p.x, cam.z - p.z);
+        d.settle(values[i] ?? 1, Math.atan2(cam.x - p.x, cam.z - p.z), Math.max(0, Math.atan2(cam.y - p.y, flat)));
+      });
+  }
+
+  /** Os dados juntam-se ao centro, encolhem e dão lugar ao número grande da soma. */
+  revealTotal(key: string, total: number): void {
+    const roll = this.rolls.get(key);
+    if (!roll || roll.merge || !roll.dice.length) return;
+    const from = roll.dice.map((d) => d.root.position.clone());
+    const to = from.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(from.length);
+    roll.merge = { t: 0, total, from, to };
+  }
+
+  private dropDice(roll: Roll): void {
+    for (const d of roll.dice) {
+      this.scene.remove(d.root);
+      d.dispose();
+    }
+    roll.dice = [];
+  }
+
+  clearDice(key: string): void {
+    const roll = this.rolls.get(key);
+    if (!roll) return;
+    this.dropDice(roll);
+    if (roll.number) {
+      this.scene.remove(roll.number.sprite);
+      disposeObject(roll.number.sprite);
+    }
+    const slot = this.slots.get(key);
+    if (slot && roll.jump !== null) this.liftSlot(slot, roll.baseY, 0);
+    this.rolls.delete(key);
   }
 
   view(opts: { distance?: number; height?: number; orbitSpeed?: number; target?: THREE.Vector3 }): void {
@@ -262,6 +370,7 @@ export class ShowcaseStage implements Stage {
     this.scene.remove(slot.model.root);
     slot.model.dispose();
     if (slot.label) disposeObject(slot.label);
+    if (slot.name) disposeObject(slot.name);
     this.slots.delete(key);
   }
 
@@ -298,6 +407,41 @@ export class ShowcaseStage implements Stage {
       slot.model.update(dt);
       const s = slot.model.root.scale.x;
       if (s < 1) slot.model.root.scale.setScalar(Math.min(1, s + (1 - s) * damp(8, dt) + 0.01));
+    }
+    for (const [key, roll] of this.rolls) {
+      for (const d of roll.dice) d.update(dt);
+      const m = roll.merge;
+      if (m && roll.dice.length) {
+        m.t += dt;
+        const e = ease.in(Math.min(1, m.t / MERGE_TIME));
+        roll.dice.forEach((d, i) => {
+          d.root.position.lerpVectors(m.from[i]!, m.to, e);
+          d.root.scale.setScalar(1 - e * 0.99);
+        });
+        if (m.t >= MERGE_TIME) {
+          this.dropDice(roll);
+          const sprite = textSprite(String(m.total), { height: 1.15, color: '#ffd23f' });
+          sprite.position.copy(m.to);
+          roll.number = { sprite, base: sprite.scale.clone(), t: 0 };
+          sprite.scale.multiplyScalar(0.01);
+          this.scene.add(sprite);
+          sound.play('beep', { vol: 0.4 });
+        }
+      }
+      const num = roll.number;
+      if (num && num.t < POP_TIME) {
+        num.t += dt;
+        num.sprite.scale.copy(num.base).multiplyScalar(Math.max(0.01, ease.backOut(Math.min(1, num.t / POP_TIME))));
+      }
+      if (roll.jump === null) continue;
+      roll.jump += dt;
+      const k = Math.min(1, roll.jump / JUMP_TIME);
+      const slot = this.slots.get(key);
+      if (slot) this.liftSlot(slot, roll.baseY, Math.sin(k * Math.PI) * 1.1);
+      if (k >= 1) {
+        roll.jump = null;
+        slot?.model.setAnim('idle');
+      }
     }
     if (this.confetti) {
       const m = new THREE.Matrix4();
@@ -341,6 +485,8 @@ export class ShowcaseStage implements Stage {
   }
 
   dispose(): void {
+    // Os materiais dos dados são partilhados: tirar os dados antes de libertar a cena.
+    for (const key of [...this.rolls.keys()]) this.clearDice(key);
     for (const key of [...this.slots.keys()]) this.remove(key);
     disposeObject(this.scene);
   }
