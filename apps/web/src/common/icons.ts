@@ -10,13 +10,13 @@
 type Layer = { d: string; fill?: string; stroke?: string; w?: number };
 
 // ── Ajudas para desenhar caminhos ─────────────────────────
-const C = (cx: number, cy: number, r: number) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+export const C = (cx: number, cy: number, r: number) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
 const E = (cx: number, cy: number, rx: number, ry: number) => `M${cx - rx} ${cy}a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0 ${-2 * rx} 0Z`;
-const R = (x: number, y: number, w: number, h: number, r = 0) => {
+export const R = (x: number, y: number, w: number, h: number, r = 0) => {
   r = Math.min(r, w / 2, h / 2);
   return `M${x + r} ${y}h${w - 2 * r}${r ? `a${r} ${r} 0 0 1 ${r} ${r}` : ''}v${h - 2 * r}${r ? `a${r} ${r} 0 0 1 ${-r} ${r}` : ''}h${-(w - 2 * r)}${r ? `a${r} ${r} 0 0 1 ${-r} ${-r}` : ''}v${-(h - 2 * r)}${r ? `a${r} ${r} 0 0 1 ${r} ${-r}` : ''}Z`;
 };
-const P = (pts: number[][]) => `M${pts.map((p) => `${p[0]} ${p[1]}`).join('L')}Z`;
+export const P = (pts: number[][]) => `M${pts.map((p) => `${p[0]} ${p[1]}`).join('L')}Z`;
 const STAR = (cx: number, cy: number, ro: number, ri: number, n = 5) => {
   const pts: number[][] = [];
   for (let i = 0; i < n * 2; i++) {
