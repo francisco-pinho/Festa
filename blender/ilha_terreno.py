@@ -114,7 +114,7 @@ def height_and_kind(x, y):
             if k > 0.02 and h < ph * k:
                 h = ph * k
                 if 0.05 < k < 0.95:
-                    kind = 'rock'
+                    kind = 'bank'  # margem da ilhota: relva, terra só onde é mais íngreme
     # Montanhas: cone com cristas (ruído), mais íngreme em cima.
     for cx, cy, r, mh in mountains:
         d = math.hypot(x - cx, y - cy)
@@ -148,6 +148,7 @@ def height_and_kind(x, y):
 
 COLORS = {
     'grass': (0.36, 0.70, 0.25),
+    'earth': (0.55, 0.42, 0.27),
     'sand': (0.93, 0.82, 0.55),
     'rock': (0.50, 0.50, 0.53),
     'volcano': (0.33, 0.24, 0.21),
@@ -188,6 +189,8 @@ for v in range(NX * NY):
     slope = math.hypot(hx, hy) / (2 * STEP)
     if h < WATER - 0.3:
         kind = 'seabed'
+    elif kind == 'bank':
+        kind = 'earth' if slope > 1.25 else 'grass'
     elif kind in ('grass', 'sand') and slope > 1.1:
         kind = 'rock'
     c = COLORS[kind]
