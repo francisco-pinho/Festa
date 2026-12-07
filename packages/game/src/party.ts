@@ -774,7 +774,7 @@ export interface MinigameTeams {
 /**
  * Decide o tipo de minijogo pelas cores onde todos pararam:
  * todos iguais → todos contra todos; um diferente → 1 contra todos;
- * resto → duas equipas do mesmo tamanho (reequilibradas ao acaso).
+ * resto → duas equipas do mesmo tamanho (reequilibradas ao acaso; com número ímpar, uma tem mais um).
  */
 export function decideMinigameTeams(state: PartyState, rng: Rng): MinigameTeams {
   const blue: string[] = [];
@@ -787,7 +787,8 @@ export function decideMinigameTeams(state: PartyState, rng: Rng): MinigameTeams 
   if (blue.length === n || red.length === n) return { mode: 'ffa', blue: [...blue, ...red], red: [] };
   if (blue.length === 1) return { mode: 'oneVsAll', blue, red };
   if (red.length === 1) return { mode: 'oneVsAll', blue: red, red: blue };
-  while (blue.length !== red.length) {
+  // Com número ímpar de jogadores nunca ficam iguais: basta diferirem em um.
+  while (Math.abs(blue.length - red.length) > 1) {
     const [big, small] = blue.length > red.length ? [blue, red] : [red, blue];
     const moved = big.splice(rng.int(0, big.length - 1), 1)[0]!;
     small.push(moved);

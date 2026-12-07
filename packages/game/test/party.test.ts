@@ -147,6 +147,15 @@ describe('festa', () => {
     expect(teams.red).toHaveLength(3);
   });
 
+  it('equipas com número ímpar de jogadores: uma tem mais um (não fica presa)', () => {
+    const s = party(5);
+    s.players.forEach((p, i) => (p.color = i < 3 ? 'blue' : 'red'));
+    const teams = decideMinigameTeams(s, createRng(1));
+    expect(teams.mode).toBe('teams');
+    expect(teams.blue.length + teams.red.length).toBe(5);
+    expect(Math.abs(teams.blue.length - teams.red.length)).toBe(1);
+  });
+
   it('prémio por lugar (10/3/2/0, empates partilham o lugar)', () => {
     const s = party();
     const ids = s.players.map((p) => p.id);
