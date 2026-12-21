@@ -19,6 +19,9 @@ const HALF = 7;
 const PERFECT = 0.3;
 const OK = 0.7;
 const BELT_Y = 0.9;
+/** Os bolos nascem dentro do forno e somem dentro da embaladora (escondidos pelas caixas). */
+const START_X = -HALF - 1.6;
+const END_X = HALF + 1.6;
 
 interface Station {
   r: Rower;
@@ -45,6 +48,37 @@ interface Belt {
   cakes: Cake[];
   rollers: THREE.Mesh[];
   next: number;
+}
+
+/** Caixa no topo da passadeira, com a boca virada para ela: forno (entrada) ou embaladora (saída). */
+function beltMachine(x: number, z: number, side: 1 | -1, oven: boolean): THREE.Group {
+  const g = new THREE.Group();
+  const body = mesh(new THREE.BoxGeometry(2.2, 2.4, 1.9), oven ? surface('brick', '#b5523b') : surface('paint', '#d9a35f'), { receive: true });
+  body.position.y = 1.2;
+  // Boca: buraco escuro (com brasa no forno) à altura da passadeira, virado para ela.
+  const mouth = mesh(new THREE.PlaneGeometry(1.4, 0.95), new THREE.MeshBasicMaterial({ color: oven ? '#ff8a2a' : '#2a1e14' }), { cast: false });
+  mouth.position.set(side * 1.101, BELT_Y + 0.45, 0);
+  mouth.rotation.y = side * Math.PI / 2;
+  const frame = mesh(new THREE.BoxGeometry(0.12, 1.15, 1.65), surface('metal', '#9aa3ad'), { cast: false });
+  frame.position.set(side * 1.08, BELT_Y + 0.45, 0);
+  const inner = mesh(new THREE.PlaneGeometry(1.25, 0.8), new THREE.MeshBasicMaterial({ color: oven ? '#5a1a08' : '#120c08' }), { cast: false });
+  inner.position.set(side * 1.13, BELT_Y + 0.45, 0);
+  inner.rotation.y = side * Math.PI / 2;
+  g.add(body, frame, mouth, inner);
+  if (oven) {
+    const chimney = mesh(new THREE.CylinderGeometry(0.22, 0.26, 1.1, 10), surface('metal', '#5b5f66'));
+    chimney.position.set(-0.5, 2.95, -0.3);
+    g.add(chimney);
+  } else {
+    // Fita por cima, como uma caixa de bolos.
+    const ribbon = mesh(new THREE.BoxGeometry(2.24, 0.06, 0.25), toon('#e8333c'), { cast: false });
+    ribbon.position.y = 2.42;
+    const ribbon2 = mesh(new THREE.BoxGeometry(0.25, 0.06, 1.94), toon('#e8333c'), { cast: false });
+    ribbon2.position.y = 2.42;
+    g.add(ribbon, ribbon2);
+  }
+  g.position.set(x, 0, z);
+  return g;
 }
 
 function toppingModel(t: Topping, messy: boolean, rng: () => number): THREE.Group {
@@ -92,7 +126,7 @@ class CakeFactoryRun extends RowMinigame {
   constructor(ctx: MinigameContext) {
     super(ctx, { spacing: 2 });
     (['blue', 'red'] as const).forEach((team, ti) => {
-      const z = ti === 0 ? -2.6 : 1.6;
+      const z = ti === 0 ? -3.2 : 1.6;
       const members = this.row.filter((r) => r.seat.team === team);
       // Passadeira: base escura, rolos e uma faixa da cor da equipa.
       const base = mesh(new THREE.BoxGeometry(HALF * 2 + 1, BELT_Y, 1.3), surface('rubber', '#3a3a4a'), { receive: true });
@@ -111,11 +145,11 @@ class CakeFactoryRun extends RowMinigame {
       const stations = members.map((r, i) => {
         const x = -HALF + ((i + 1) * HALF * 2) / (members.length + 1);
         // Cada um atrás do seu posto (do lado de lá da passadeira), virado para a câmara.
-        r.model.root.position.set(x, 0, z - 1.3);
+        r.model.root.position.set(x, 0, z - 1.6); // longe da passadeira: perto, os braços entravam nos bolos
         r.model.faceYaw(0, true);
         const topping = TOPPINGS[i % TOPPINGS.length]!;
         const arm = mesh(new THREE.BoxGeometry(0.15, 0.15, 1.2), surface('metal', '#c0c8d0', { along: 'z' }), { cast: false });
-        arm.position.set(x, BELT_Y + 1.6, z - 0.5);
+        arm.position.set(x, BELT_Y + 1.6, z - 0.6);
         const nozzle = mesh(new THREE.ConeGeometry(0.22, 0.4, 10), surface('metal', '#c0c8d0'));
         nozzle.rotation.x = Math.PI;
         nozzle.position.set(x, BELT_Y + 1.35, z);
@@ -128,10 +162,11 @@ class CakeFactoryRun extends RowMinigame {
         this.scene.add(arm, nozzle, sample, mark);
         return { r, x, topping, nozzle, points: 0, cooldown: 0, botFor: null, botAt: 0 } as Station;
       });
+      this.scene.add(beltMachine(-HALF - 1.6, z, 1, true), beltMachine(HALF + 1.6, z, -1, false));
       this.belts.push({ team, z, stations, cakes: [], rollers, next: 0.3 + ti * 0.1 });
     });
     this.camera.position.set(0, 10, 13);
-    this.camera.lookAt(0, 0.8, -0.6);
+    this.camera.lookAt(0, 0.8, -0.9);
   }
 
   private teamPoints(team: 'blue' | 'red'): number {
@@ -163,9 +198,9 @@ class CakeFactoryRun extends RowMinigame {
     const plate = mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.04, 18), toon('#f4f1ea'), { cast: false });
     plate.position.y = -0.4;
     g.add(sponge, plate);
-    g.position.set(-HALF - 0.5, BELT_Y + 0.44, b.z);
+    g.position.set(START_X, BELT_Y + 0.44, b.z);
     this.scene.add(g);
-    b.cakes.push({ g, x: -HALF - 0.5, done: new Set() });
+    b.cakes.push({ g, x: START_X, done: new Set() });
   }
 
   private squirt(b: Belt, s: Station): void {
@@ -203,7 +238,7 @@ class CakeFactoryRun extends RowMinigame {
         const c = b.cakes[i]!;
         c.x += this.speed * dt;
         c.g.position.x = c.x;
-        if (c.x > HALF + 1) {
+        if (c.x > END_X) {
           if (c.done.size === b.stations.length && b.stations.length) this.float('🎉', HALF, BELT_Y + 1.8, '#ffd23f', 0.6, b.z);
           this.scene.remove(c.g);
           disposeObject(c.g);

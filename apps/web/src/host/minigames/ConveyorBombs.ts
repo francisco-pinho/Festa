@@ -1,7 +1,7 @@
 /**
  * «Bombas Sobe-Desce» (todos contra todos): cada um tem uma passadeira rolante que traz bombas
  * na sua direção. Ⓐ inverte a passadeira: as bombas sobem e, lá em cima, caem na passadeira de
- * outro jogador. Uma bomba que chegue até ti rebenta: perdes uma vida (❤️ 3). Ganha quem sobrar.
+ * outro jogador (e a passadeira volta a descer: é preciso inverter de novo). Uma bomba que chegue até ti rebenta: perdes uma vida (❤️ 3). Ganha quem sobrar.
  * Cada vez aparecem mais bombas e mais depressa.
  */
 import { sound } from '../audio/Sound';
@@ -205,6 +205,13 @@ class ConveyorRun extends RowMinigame {
         }
         b.hop = { from: b.lane, to: others[Math.floor(this.ctx.rng.next() * others.length)]!, t: 0 };
         sound.play('whoosh', { vol: 0.3, pitch: 1.2 });
+        // A passadeira volta a descer: cada bomba mandada obriga a inverter outra vez
+        // (senão bastava deixá-la sempre a subir).
+        if (l.dir === -1) {
+          l.dir = 1;
+          l.cool = 0.25;
+          this.ctx.vibrate(l.r.seat.id, 30);
+        }
         continue;
       }
       b.obj.position.set(l.r.x, 1, this.laneZ(b.s));
@@ -240,7 +247,7 @@ export const ConveyorBombs: MinigameDef = {
   name: 'Bombas Sobe-Desce',
   modes: ['ffa'],
   description: () =>
-    'As passadeiras trazem bombas na tua direção! Ⓐ inverte a tua: as bombas sobem e caem na passadeira de outro. Se uma chegar até ti, perdes uma vida (3). Ganha quem sobrar.',
+    'As passadeiras trazem bombas na tua direção! Ⓐ inverte a tua: as bombas sobem e caem na passadeira de outro, e a tua volta a descer. Se uma chegar até ti, perdes uma vida (3). Ganha quem sobrar.',
   controls: 'Ⓐ Inverter a passadeira',
   stick: false,
   buttons: [{ id: 'a', label: 'Inverter' }],

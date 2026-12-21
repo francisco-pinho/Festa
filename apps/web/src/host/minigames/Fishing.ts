@@ -37,6 +37,9 @@ interface Angler {
   botReact: number;
 }
 
+/** Onde caem as boias (à frente do pontão, do lado da câmara). */
+const CAST_Z = -3.6;
+
 class FishingRun extends RowMinigame {
   protected readonly duration = 32;
   private readonly water = new Water(200);
@@ -89,6 +92,8 @@ class FishingRun extends RowMinigame {
     // Câmara do lado da água, de frente para os pescadores (vê-se a cara, as boias e o «❗»).
     this.camera.position.set(0, 3.4, -10.5);
     this.fitRow(new THREE.Vector3(0, 0.6, -1.5), 1.2);
+    // As boias caem mais perto da câmara do que a fila: também têm de caber (a das pontas saía do ecrã).
+    this.fitRow(new THREE.Vector3(0, 0.6, -1.5), -0.5, CAST_Z - 0.5);
   }
 
   scores(): MinigameScore[] {
@@ -170,7 +175,7 @@ class FishingRun extends RowMinigame {
         case 'casting': {
           // A boia voa até à água.
           const k = Math.min(1, a.t / 0.5);
-          const to = new THREE.Vector3(a.home.x, -0.5, -5 - (a.r.x % 2) * 0.5);
+          const to = new THREE.Vector3(a.home.x, -0.5, CAST_Z - (a.r.x % 2) * 0.5);
           a.bobber.position.lerpVectors(a.home, to, k);
           a.bobber.position.y += Math.sin(k * Math.PI) * 1.5;
           if (k >= 1) {
