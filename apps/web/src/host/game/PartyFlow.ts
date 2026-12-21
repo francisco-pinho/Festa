@@ -493,16 +493,15 @@ export class PartyFlow {
     const state = this.state;
     this.orderRolls = new Map();
     this.scoreboard();
-    await this.hud.banner('Quem começa?', { sub: 'Lancem todos os dados ao mesmo tempo! A maior soma joga primeiro', hold: 3 });
+    await this.hud.banner('Quem começa?', { sub: 'Lancem todos os dados ao mesmo tempo! A maior soma joga primeiro', hold: 1.6 });
     const rolls = rollTurnOrder(state, this.rng);
     const pairs = new Map(state.players.map((p) => [p.id, splitDice(rolls.get(p.id)!, this.rng)]));
-    // Todos ao mesmo tempo, na plataforma da partida: lado a lado, cada um com os seus dois dados por cima da cabeça.
-    const start = getSpace(state.board, state.board.startId);
-    // Mais jogadores, fila mais larga: a câmara recua para os dados de cima não ficarem cortados.
-    this.stage.focusPoint(start.x, start.z, 0.6 + Math.max(0, state.players.length - 4) * 0.06);
-    for (const p of state.players) this.stage.token(p.id).faceYaw(0);
-    this.stage.spawnOrderDice(state.players.map((p) => p.id), 2);
-    await this.wait(0.8);
+    // Todos ao mesmo tempo, num palco à parte: em fila, cada um com os seus dois dados por cima da cabeça.
+    const show = new ShowcaseStage();
+    this.engine.setStage(show, false);
+    show.view({ distance: 6.5 + state.players.length * 0.55, height: 2.6, orbitSpeed: 0, target: new THREE.Vector3(0, 2.1, -1.5) });
+    show.setLineup(state.players.map((p) => ({ key: p.id, characterId: p.characterId, name: p.name })));
+    for (const p of state.players) show.spawnDice(p.id, 2);
     this.hud.hint('Todos: lancem os dados!', true);
     await Promise.all(
       state.players.map(async (p) => {
@@ -517,19 +516,19 @@ export class PartyFlow {
           botDelay: 0.6 + this.rng.next() * 1.2,
         });
         this.buzz(p.id, [30, 30, 60]);
-        void this.stage.hitOrderDice(p.id, pairs.get(p.id)!);
+        show.hitDice(p.id, pairs.get(p.id)!);
         // Mostra os dois dados um bocadinho; depois juntam-se no número grande da soma.
-        await this.wait(1.3);
-        void this.stage.revealOrderTotal(p.id, total);
-        await this.wait(0.7);
+        await this.wait(0.9);
+        show.revealTotal(p.id, total);
+        await this.wait(0.35);
         this.ctl.setLayout(seat, { kind: 'wait', message: `Tiraste ${total}! À espera dos outros…` });
         this.orderRolls!.set(p.id, total);
         this.scoreboard();
-        this.stage.token(p.id).setAnim('cheer');
+        show.setAnim(p.id, 'cheer');
       }),
     );
     this.hud.hint(null);
-    await this.wait(2);
+    await this.wait(1);
     applyTurnOrder(state, rolls);
     this.orderRolls = null;
     this.scoreboard();
@@ -542,10 +541,9 @@ export class PartyFlow {
             <span>${esc(p.name)}</span><span>${rolls.get(p.id)}</span><span></span></div>`,
         )
         .join('')}</div>`);
-    await this.wait(Math.min(7, 3.5 + state.players.length * 0.5));
+    await this.wait(Math.min(5, 2 + state.players.length * 0.3));
     this.hud.panel(null);
-    this.stage.clearOrderDice();
-    for (const p of state.players) this.stage.token(p.id).setAnim('idle');
+    this.engine.setStage(this.stage);
   }
 
   // ── Vez de um jogador ───────────────────────────────────
