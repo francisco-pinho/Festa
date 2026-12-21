@@ -14,6 +14,10 @@ import { C as circle, P as poly, R as rect } from '../../common/icons';
 import { canvasTexture, FONT, mesh } from '../three/materials';
 
 export const TILE_R = 1.15;
+/** A partida é uma plataforma maior, onde cabem os 4 lado a lado (os vizinhos estão a ~3,4). */
+export const START_SCALE = 1.7;
+/** Raio da casa `type` (a partida é maior). */
+export const tileRadius = (type: SpaceType): number => TILE_R * (type === 'start' ? START_SCALE : 1);
 /** Altura do tampo (onde as personagens pousam). */
 export const TILE_TOP = 0.32;
 /** Borda arredondada do corpo; o tampo vai até onde ela começa. */

@@ -193,7 +193,7 @@ export class Director {
     const ui = document.createElement('div');
     ui.className = 'lobby-ui';
     ui.innerHTML = `
-      <div class="lobby-logo">FESTA</div>
+      <img class="lobby-logo" src="${import.meta.env.BASE_URL}img/logo.webp" alt="Festa">
       <div class="lobby-join">
         <div class="lobby-join-text">
           <div class="label" id="join-label">Entra com o telemóvel</div>

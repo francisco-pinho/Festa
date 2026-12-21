@@ -94,7 +94,7 @@ class PizzaRun extends RowMinigame {
       r.model.faceYaw(0, true);
     }
     this.camera.position.set(0, 4.6, 6);
-    this.camera.lookAt(0, 1, -1.6);
+    this.fitRow(new THREE.Vector3(0, 1, -1.6), 1.2);
   }
 
   private pizzaOf(r: Rower): Pizza {

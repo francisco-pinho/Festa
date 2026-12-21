@@ -209,11 +209,11 @@ class MarksmanRun extends DuelMinigame {
       obj.rotation.y = rotY;
       this.scene.add(obj);
     };
-    place(pickProp(['kaykit-medieval/tent'], rng.next(), { height: 2.6 }), -11, -5, 0.6, true); // afastada para não tapar a câmara (atrás dos arqueiros)
+    place(pickProp(['kaykit-medieval/tent'], rng.next(), { height: 2.6 }), -4, -7.6, 0.6, true); // atrás da vedação: perto da câmara tapava o canto do ecrã
     place(pickProp(['kaykit-medieval/barrel', 'kenney-pirate/barrel'], 0, { height: 1 }) ?? barrel(), -8.2, 2.6, 0, true);
     place(pickProp(['kaykit-medieval/barrel', 'kenney-pirate/barrel'], 0.5, { height: 1 }) ?? barrel(), -8.9, 3.3, 0, true);
     place(pickProp(['kaykit-medieval/crate_A_big', 'kenney-pirate/crate'], 0, { height: 0.9 }), 9.5, 3, 0.4, true);
-    place(pickProp(['kaykit-medieval/flag_red'], 0, { height: 3 }), -8, -3.5, 0, true);
+    place(pickProp(['kaykit-medieval/flag_red'], 0, { height: 3 }), -2.5, -4.8, 0, true); // mais à frente: ao pé da câmara tapava o canto
     // Cenário do mapa à volta (árvores na ilha e no parque, rochas e árvores secas no vulcão,
     // prédios e carros na cidade…): atrás dos alvos e dos dois lados, cerrado, para não se ver o infinito.
     const theme = themeProps(this.ctx.theme);
@@ -225,10 +225,10 @@ class MarksmanRun extends DuelMinigame {
         for (let row = 0; row < 3; row++) tree(x, sz * (8.5 + row * 2.6 + (sz > 0 ? 0 : 1.5)), 5.5 + rng.next() * 4 + row);
       }
     }
-    // Arbustos e pedras à frente das árvores.
+    // Arbustos e pedras à frente das árvores (só à frente da câmara: ao pé dela ficavam enormes no canto).
     for (let i = 0; i < 26; i++) {
       const sz = i % 2 ? 1 : -1;
-      place(pickProp(theme.small, rng.next(), { height: 0.6 + rng.next() * 0.8 }), -18 + rng.next() * 30, sz * (6.4 + rng.next() * 1.4), rng.next() * 6);
+      place(pickProp(theme.small, rng.next(), { height: 0.6 + rng.next() * 0.8 }), -8 + rng.next() * 20, sz * (6.4 + rng.next() * 1.4), rng.next() * 6);
     }
   }
 

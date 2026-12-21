@@ -88,7 +88,7 @@ class FishingRun extends RowMinigame {
     }
     // Câmara do lado da água, de frente para os pescadores (vê-se a cara, as boias e o «❗»).
     this.camera.position.set(0, 3.4, -10.5);
-    this.camera.lookAt(0, 0.6, -1.5);
+    this.fitRow(new THREE.Vector3(0, 0.6, -1.5), 1.2);
   }
 
   scores(): MinigameScore[] {

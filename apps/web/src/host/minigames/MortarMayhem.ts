@@ -83,8 +83,8 @@ class MortarMayhemRun extends RowMinigame {
     const width = this.row.length * SPACING;
     this.arrowH = 2.2 * Math.max(1, width / 16);
     this.arrowY = 3.6 + this.arrowH;
-    this.camera.position.set(0, Math.max(8, width * 0.55), Math.max(10.5, width * 0.85));
-    this.camera.lookAt(0, 1.2, 0);
+    this.camera.position.set(0, 8, 10.5);
+    this.fitRow(new THREE.Vector3(0, 1.2, 0), 0.5);
   }
 
   scores(): MinigameScore[] {

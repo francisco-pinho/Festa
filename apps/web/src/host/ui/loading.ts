@@ -10,7 +10,7 @@ function ensure(): HTMLElement {
   el = document.createElement('div');
   el.className = 'boot';
   el.innerHTML = `
-    <div class="boot-logo">FESTA</div>
+    <img class="boot-bg" src="${import.meta.env.BASE_URL}img/inicio.webp" alt="Festa">
     <div class="boot-bar"><i></i></div>
     <div class="boot-text"></div>`;
   document.body.appendChild(el);

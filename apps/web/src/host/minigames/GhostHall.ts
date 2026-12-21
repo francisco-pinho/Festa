@@ -307,6 +307,8 @@ class GhostHallRun extends RowMinigame {
         tx = DOOR_X[p.pick!]! + (k - (group.length - 1) / 2) * 0.55;
         tz = WALL_Z + 1.3 + (k % 2) * 0.5;
       }
+      // Vários à mesma porta: os nomes sobem em escada (senão ficavam todos colados num só).
+      if (p.r.label) p.r.label.position.y = 2.6 + (group ? (group.indexOf(p) % 3) * 0.5 : 0);
       const dx = tx - root.position.x;
       const dz = tz - root.position.z;
       const d = Math.hypot(dx, dz);

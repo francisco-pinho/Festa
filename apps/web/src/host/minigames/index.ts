@@ -80,8 +80,13 @@ export const MINIGAMES: MinigameDef[] = [
 function pickFresh(options: MinigameDef[], rng: Rng, lastId: string | null, played: ReadonlySet<string>): MinigameDef {
   const unplayed = options.filter((m) => !played.has(m.id));
   if (unplayed.length) return rng.pick(unplayed);
-  const notLast = options.filter((m) => m.id !== lastId);
-  return rng.pick(notLast.length ? notLast : options);
+  // Todos já saíram: escolhe entre a metade jogada há mais tempo (`played` vem por ordem de jogo).
+  const order = [...played];
+  const oldest = options
+    .filter((m) => m.id !== lastId)
+    .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
+    .slice(0, Math.max(1, Math.ceil(options.length / 2)));
+  return rng.pick(oldest.length ? oldest : options);
 }
 
 /** Escolhe um minijogo para o modo, sem repetir enquanto houver outros por jogar. */

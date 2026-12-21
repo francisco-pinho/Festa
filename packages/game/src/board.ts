@@ -254,6 +254,23 @@ const line =
   (p0: Point, p1: Point) =>
   (t: number): Point => ({ x: p0.x + (p1.x - p0.x) * t, z: p0.z + (p1.z - p0.z) * t });
 
+/** Distância habitual entre casas seguidas. */
+const STEP = 3.6;
+
+/** Curva suave (Catmull-Rom) que passa por todos os pontos. */
+const spline =
+  (pts: Point[]) =>
+  (t: number): Point => {
+    const k = Math.min(pts.length - 2, Math.floor(t * (pts.length - 1)));
+    const u = t * (pts.length - 1) - k;
+    const p1 = pts[k]!;
+    const p2 = pts[k + 1]!;
+    const p0 = pts[k - 1] ?? p1;
+    const p3 = pts[k + 2] ?? p2;
+    const at = (a: number, b: number, c: number, d: number) => 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u);
+    return { x: at(p0.x, p1.x, p2.x, p3.x), z: at(p0.z, p1.z, p2.z, p3.z) };
+  };
+
 class BoardBuilder {
   readonly spaces: Space[] = [];
 
@@ -274,6 +291,37 @@ class BoardBuilder {
     const b = this.spaces[to]!;
     const curve = control ? bezier(a, control, b) : line(a, b);
     const ids = this.addChain(resample(curve, count, false), zone);
+    this.link(from, ids[0]!);
+    this.link(ids[ids.length - 1]!, to);
+    return ids;
+  }
+
+  /** Uma casa sozinha (um nó onde os caminhos se encontram). */
+  node(x: number, z: number, zone?: string, y?: number): number {
+    const id = this.addChain([{ x, z }], zone)[0]!;
+    if (y) this.spaces[id]!.y = y;
+    return id;
+  }
+
+  /**
+   * Caminho de `from` a `to` a passar por `via` (curva suave, ou a direito com `straight`). Põe as
+   * casas que couberem, a ~`STEP` m umas das outras, e sobe ou desce por igual entre as duas pontas.
+   */
+  trail(from: number, via: [x: number, z: number][], to: number, zone?: string, opts: { straight?: boolean; count?: number } = {}): number[] {
+    const a = this.spaces[from]!;
+    const b = this.spaces[to]!;
+    const curve = opts.straight ? line(a, b) : spline([a, ...via.map(([x, z]) => ({ x, z })), b]);
+    let len = 0;
+    for (let i = 1, prev = curve(0); i <= 400; i++) {
+      const p = curve(i / 400);
+      len += Math.hypot(p.x - prev.x, p.z - prev.z);
+      prev = p;
+    }
+    const count = opts.count ?? Math.max(1, Math.round(len / STEP) - 1);
+    const ids = this.addChain(resample(curve, count, false), zone);
+    const y0 = a.y ?? 0;
+    const y1 = b.y ?? 0;
+    if (y0 || y1) ids.forEach((id, i) => (this.spaces[id]!.y = y0 + ((y1 - y0) * (i + 1)) / (count + 1)));
     this.link(from, ids[0]!);
     this.link(ids[ids.length - 1]!, to);
     return ids;
@@ -503,103 +551,107 @@ export function createIslandBoard(): Board {
 // ── Mapa 2: Cidade Néon ───────────────────────────────────
 
 /**
- * Cidade em quadrícula: anel de ruas, duas avenidas que se cruzam na praça
- * central (com semáforos que alternam a cada ronda), metro entre 3 estações
- * (3 moedas) e quatro lojas diferentes, incluindo a loja do último lugar.
+ * Cidade em quarteirões: a volta por fora faz degraus (avança e recua a cada quarteirão) e, ao meio,
+ * há uma rotunda onde se encontram as quatro avenidas. Entra-se na rotunda por norte ou por oeste
+ * (semáforos que alternam a cada ronda) e sai-se por sul ou por este (com portagem). Dois becos em
+ * obras cortam caminho, o metro liga 3 estações (3 moedas) e há quatro lojas.
  */
 export function createCityBoard(): Board {
   const b = new BoardBuilder();
-  const W = 30;
-  const H = 20;
-  // Anel: 4 lados com subdivisões fixas (para haver casas exatamente a meio de cada lado).
-  const side = (p0: Point, p1: Point, segs: number) => resample(line(p0, p1), segs + 1, true).slice(0, segs);
-  const pts = [
-    ...side({ x: -W, z: -H }, { x: W, z: -H }, 16),
-    ...side({ x: W, z: -H }, { x: W, z: H }, 10),
-    ...side({ x: W, z: H }, { x: -W, z: H }, 16),
-    ...side({ x: -W, z: H }, { x: -W, z: -H }, 10),
-  ];
-  const loop = b.addChain(pts);
-  b.link(loop[loop.length - 1]!, loop[0]!);
-  const topMid = 8; // (0, -H)
-  const rightMid = 16 + 5; // (W, 0)
-  const bottomMid = 26 + 8; // (0, H)
-  const leftMid = 42 + 5; // (-W, 0)
+  // Cantos da volta por fora, no sentido em que se anda. Entre cantos, ruas a direito.
+  const corner = (x: number, z: number) => b.node(x, z);
+  const street = (from: number, to: number, zone?: string) => b.trail(from, [], to, zone, { straight: true });
+  const start = corner(-38, -12);
+  const c1 = corner(-20, -12);
+  const c2 = corner(-20, -27);
+  const topMid = corner(0, -27);
+  const c3 = corner(17, -27);
+  const alleyNEFrom = corner(17, -15);
+  const c4 = corner(38, -15);
+  const rightMid = corner(38, 0);
+  const c5 = corner(38, 12);
+  const c6 = corner(24, 12);
+  const c7 = corner(24, 26);
+  const bottomMid = corner(0, 26);
+  const c8 = corner(-17, 26);
+  const alleySWFrom = corner(-17, 14);
+  const c9 = corner(-38, 14);
+  const leftMid = corner(-38, 0);
+  const north = [...street(start, c1), ...street(c1, c2), ...street(c2, topMid)];
+  const northEast = [...street(topMid, c3), ...street(c3, alleyNEFrom), ...street(alleyNEFrom, c4)];
+  const east = [...street(c4, rightMid), ...street(rightMid, c5), ...street(c5, c6)];
+  const south = [...street(c6, c7), ...street(c7, bottomMid), ...street(bottomMid, c8)];
+  const west = [...street(c8, alleySWFrom), ...street(alleySWFrom, c9), ...street(c9, leftMid), ...street(leftMid, start)];
 
-  // Avenida Norte-Sul (de cima para baixo) e Este-Oeste (da esquerda para a direita), com praça ao centro.
-  const nsTop = b.addChain(resample(line({ x: 0, z: -H }, { x: 0, z: 0 }), 4, false), 'avenue');
-  const plaza = b.addChain([{ x: 0, z: 0 }], 'plaza')[0]!;
-  const nsBottom = b.addChain(resample(line({ x: 0, z: 0 }, { x: 0, z: H }), 4, false), 'avenue');
-  const ewLeft = b.addChain(resample(line({ x: -W, z: 0 }, { x: 0, z: 0 }), 7, false), 'avenue');
-  const ewRight = b.addChain(resample(line({ x: 0, z: 0 }, { x: W, z: 0 }), 7, false), 'avenue');
-  b.link(topMid, nsTop[0]!);
-  b.link(nsTop[nsTop.length - 1]!, plaza);
-  b.link(plaza, nsBottom[0]!);
-  b.link(nsBottom[nsBottom.length - 1]!, bottomMid);
-  b.link(leftMid, ewLeft[0]!);
-  b.link(ewLeft[ewLeft.length - 1]!, plaza);
-  b.link(plaza, ewRight[0]!);
-  b.link(ewRight[ewRight.length - 1]!, rightMid);
+  // Rotunda (12 casas, sempre no mesmo sentido: norte → este → sul → oeste).
+  const round = b.addChain(around(0, 0, 7.4, 12, -Math.PI / 2), 'plaza');
+  b.link(round[11]!, round[0]!);
+  const [rN, rE, rS, rW] = [round[0]!, round[3]!, round[6]!, round[9]!];
+  const nsTop = street(topMid, rN, 'avenue');
+  const nsBottom = street(rS, bottomMid, 'avenue');
+  const ewLeft = street(leftMid, rW, 'avenue');
+  const ewRight = street(rE, rightMid, 'avenue');
 
-  // Becos com obras: uma alavanca abre um e fecha o outro
-  const alleySW = b.addBranch(38, ewLeft[3]!, 4, null, 'alley');
-  const alleyNE = b.addBranch(10, ewRight[1]!, 4, null, 'alley');
-  const levers = [36, 7];
+  // Becos com obras: uma alavanca abre um e fecha o outro. Vão dar às avenidas, a meio.
+  const near = (ids: number[], x: number, z: number) => closestTo(b, ids, x, z);
+  const alleySW = street(alleySWFrom, near(ewLeft, -17, 0), 'alley');
+  const alleyNE = street(alleyNEFrom, near(ewRight, 17, 0), 'alley');
+  const levers = [near(south, 14, 26), near(north, -20, -20)];
   for (const id of levers) b.set(id, 'lever');
-  b.set(31, 'bank');
+  b.set(near(south, -8, 26), 'bank');
 
-  // Metro: 3 estações em cantos opostos
-  const stations = [3, 29, 18];
+  // Metro: 3 estações longe umas das outras
+  const stations = [near(north, -13, -27), near(south, 24, 19), near(west, -31, 14)];
   for (let i = 0; i < stations.length; i++) b.link(stations[i]!, stations[(i + 1) % stations.length]!);
 
   // Lojas
   const shops: ShopDef[] = [
-    { id: 'mercado', name: 'Mercado Central', kind: 'geral', spaceId: 12 },
-    { id: 'tudo1', name: 'Loja dos 300', kind: 'barata', spaceId: 38 },
-    { id: 'luxo', name: 'Boutique Néon', kind: 'luxo', spaceId: 24 },
-    { id: 'ultimo', name: 'Cantinho do Último', kind: 'ultimo', spaceId: 50 },
+    { id: 'mercado', name: 'Mercado Central', kind: 'geral', spaceId: near(northEast, 9, -27) },
+    { id: 'tudo1', name: 'Loja dos 300', kind: 'barata', spaceId: near(west, -24, 14) },
+    { id: 'luxo', name: 'Boutique Néon', kind: 'luxo', spaceId: near(east, 38, -8) },
+    { id: 'ultimo', name: 'Cantinho do Último', kind: 'ultimo', spaceId: near(west, -38, -6) },
   ];
   for (const s of shops) {
     b.set(s.spaceId, 'shop');
     b.spaces[s.spaceId]!.shopId = s.id;
   }
-  b.set(plaza, 'vs');
-  for (const id of [nsBottom[2]!, 44]) b.set(id, 'villain');
-  for (const id of [6, 33, ewLeft[3]!, ewRight[4]!]) b.set(id, 'item');
+  for (const id of [rS, near(northEast, 24, -15)]) b.set(id, 'vs');
+  for (const id of [nsBottom[2]!, near(west, -38, 8), near(east, 31, 12)]) b.set(id, 'villain');
+  for (const id of [c2, c5, ewLeft[1]!, ewRight[5]!, round[1]!]) b.set(id, 'item');
 
-  fillTypes(b.spaces, 0, 1010101, [
+  fillTypes(b.spaces, start, 1010101, [
     ['blue', 56],
     ['red', 17],
     ['lucky', 10],
     ['unlucky', 7],
     ['event', 10],
   ]);
-  markStarCandidates(b.spaces);
+  markStarCandidates(b.spaces, 2);
   for (const id of stations) b.spaces[id]!.zone = 'metro';
 
   return {
     id: 'cidade',
     name: 'Cidade Néon',
-    description: 'Semáforos mudam a cada ronda, metro entre 3 estações (3 moedas), alavancas que trocam os becos em obras e uma portagem na praça.',
+    description: 'Quarteirões à volta de uma rotunda. Os semáforos mudam a cada ronda, o metro liga 3 estações (3 moedas), as alavancas trocam os becos em obras e a avenida este tem portagem.',
     theme: 'city',
     spaces: b.spaces,
-    startId: 0,
+    startId: start,
     shops,
     tunnels: stations.map((from, i) => ({
       from,
       to: stations[(i + 1) % stations.length]!,
       kind: 'metro' as const,
       cost: 3,
-      name: `Metro → Estação ${['Norte', 'Sul', 'Este'][(i + 1) % 3]}`,
+      name: `Metro → Estação ${['Norte', 'Este', 'Oeste'][(i + 1) % 3]}`,
     })),
     gates: [
       { from: topMid, to: nsTop[0]!, flag: 'greenNS', openWhen: true, name: 'Semáforo da Avenida Norte' },
       { from: leftMid, to: ewLeft[0]!, flag: 'greenNS', openWhen: false, name: 'Semáforo da Avenida Oeste' },
-      { from: 38, to: alleySW[0]!, flag: 'alleySW', openWhen: true, name: 'Obras do Beco Sul', lever: true },
-      { from: 10, to: alleyNE[0]!, flag: 'alleySW', openWhen: false, name: 'Obras do Beco Norte', lever: true },
+      { from: alleySWFrom, to: alleySW[0]!, flag: 'alleySW', openWhen: true, name: 'Obras do Beco Sul', lever: true },
+      { from: alleyNEFrom, to: alleyNE[0]!, flag: 'alleySW', openWhen: false, name: 'Obras do Beco Norte', lever: true },
     ],
     levers: levers.map((spaceId) => ({ spaceId, flag: 'alleySW', name: 'Alavanca das Obras', onText: 'Abriu o Beco Sul · fechou o Norte', offText: 'Abriu o Beco Norte · fechou o Sul' })),
-    tolls: [{ from: plaza, to: ewRight[0]!, cost: 3, name: 'Portagem da Avenida Este' }],
+    tolls: [{ from: rE, to: ewRight[0]!, cost: 3, name: 'Portagem da Avenida Este' }],
     cannons: [],
     bankName: 'Banco Néon',
     zoneEvents: {},
@@ -609,105 +661,104 @@ export function createCityBoard(): Board {
   };
 }
 
+// ── Utilidades de geometria ───────────────────────────────
 
-// ── Utilidades de geometria para os mapas novos ─────────
-
-const circle = (cx: number, cz: number, r: number, a0: number, a1: number) => (t: number): Point => {
-  const a = a0 + (a1 - a0) * t;
-  return { x: cx + Math.cos(a) * r, z: cz + Math.sin(a) * r };
-};
-
-/** Anel fechado de `n` casas num retângulo de cantos arredondados (superelipse). */
-function ringPoints(cx: number, cz: number, a: number, b: number, n: number, p = 3.2, phase = 0): Point[] {
-  const curve = (t: number): Point => {
-    const th = (t + phase) * Math.PI * 2;
-    const c = Math.cos(th);
-    const s = Math.sin(th);
-    return { x: cx + a * Math.sign(c) * Math.abs(c) ** (2 / p), z: cz + b * Math.sign(s) * Math.abs(s) ** (2 / p) };
-  };
-  return resample(curve, n + 1, true).slice(0, n);
+/** `n` pontos à volta de um círculo, a começar no ângulo `a0` (0 = este, π/2 = sul). */
+function around(cx: number, cz: number, r: number, n: number, a0: number): Point[] {
+  return Array.from({ length: n }, (_, i) => {
+    const a = a0 + (i / n) * Math.PI * 2;
+    return { x: cx + Math.cos(a) * r, z: cz + Math.sin(a) * r };
+  });
 }
 
-function addRing(b: BoardBuilder, pts: Point[], zone?: string, y?: number): number[] {
-  const ids = b.addChain(pts, zone);
-  b.link(ids[ids.length - 1]!, ids[0]!);
-  if (y !== undefined) for (const id of ids) b.spaces[id]!.y = y;
-  return ids;
+/** A casa de `ids` mais perto do ponto (x, z). */
+function closestTo(b: BoardBuilder, ids: number[], x: number, z: number): number {
+  const d = (id: number) => Math.hypot(b.spaces[id]!.x - x, b.spaces[id]!.z - z);
+  return ids.reduce((best, id) => (d(id) < d(best) ? id : best));
 }
 
 // ── Mapa 3: Mina do Vulcão ────────────────────────────────
 
 /**
- * Anel à volta de um vulcão, com um caminho rente à cratera (fecha durante as
- * erupções, que acontecem a cada 3 rondas e queimam moedas a quem lá estiver),
- * uma galeria de mina e duas linhas de vagonetas (2 moedas).
+ * Ferradura à volta do vulcão: a oeste o carreiro do acampamento, a norte três caminhos paralelos
+ * (a ponte de lava rente ao vulcão, o desfiladeiro e, por fora, a galeria da mina com portagem) e a
+ * este o campo dos géiseres, com dois caminhos à volta. À frente, o atalho da cratera corta tudo pelo
+ * sopé do vulcão (fecha durante as erupções, a cada 3 rondas). Duas linhas de vagonetas (2 moedas).
  */
 export function createVolcanoBoard(): Board {
   const b = new BoardBuilder();
-  const N = 52;
-  const ring = addRing(b, resample(circle(0, 0, 31, 0, Math.PI * 2), N + 1, true).slice(0, N));
-  // Caminho da cratera (perto do vulcão)
-  const a0 = (9 / N) * Math.PI * 2;
-  const a1 = (22 / N) * Math.PI * 2;
-  const mid = (a0 + a1) / 2;
-  const crater = b.addBranch(ring[9]!, ring[22]!, 11, { x: Math.cos(mid) * 6, z: Math.sin(mid) * 6 }, 'crater');
-  // Galeria da mina (por fora do anel)
-  const b0 = (34 / N) * Math.PI * 2;
-  const b1 = (48 / N) * Math.PI * 2;
-  const bm = (b0 + b1) / 2;
-  const mine = b.addBranch(ring[34]!, ring[48]!, 13, { x: Math.cos(bm) * 80, z: Math.sin(bm) * 80 }, 'mine');
-  // Ponte de lava (por dentro do anel, do outro lado da cratera): abre com a alavanca
-  const lm = (41 / N) * Math.PI * 2;
-  const lava = b.addBranch(ring[35]!, ring[47]!, 8, { x: Math.cos(lm) * 10, z: Math.sin(lm) * 10 }, 'lavaBridge');
-  const lavaLever = ring[32]!;
+  const start = b.node(8, 32);
+  const craterFrom = b.node(-27, 26);
+  const northFrom = b.node(-31, -18);
+  const northTo = b.node(25, -25);
+  const fieldFrom = b.node(36, -14);
+  const fieldTo = b.node(36, 14);
+
+  const front = b.trail(start, [[-6, 29], [-17, 32]], craterFrom);
+  const camp = b.trail(craterFrom, [[-39, 20], [-34, 9], [-43, -1], [-41, -13]], northFrom);
+  // Três caminhos para norte
+  const gorge = b.trail(northFrom, [[-25, -29], [-10, -26], [3, -33], [15, -31]], northTo);
+  const mine = b.trail(northFrom, [[-44, -25], [-34, -41], [-16, -38], [-2, -46], [17, -44], [30, -36]], northTo, 'mine');
+  const lava = b.trail(northFrom, [[-20, -16], [0, -20], [14, -20]], northTo, 'lavaBridge');
+  b.trail(northTo, [[32, -21]], fieldFrom);
+  // Campo dos géiseres: por dentro é curto, por fora é comprido
+  const inner = b.trail(fieldFrom, [[29, -6], [27, 2], [31, 10]], fieldTo);
+  const outer = b.trail(fieldFrom, [[46, -11], [49, 2], [45, 14]], fieldTo);
+  const back = b.trail(fieldTo, [[35, 24], [24, 27]], start);
+  const near = (ids: number[], x: number, z: number) => closestTo(b, ids, x, z);
+  // Sopé do vulcão
+  const crater = b.trail(craterFrom, [[-20, 16], [-10, 17], [0, 20], [11, 18], [20, 14]], near(inner, 30, 9), 'crater');
+
+  const lavaLever = near(camp, -43, -8);
   b.set(lavaLever, 'lever');
   // Géiser: atira quem lá cai para o outro lado do vulcão
-  const geyser = ring[24]!;
+  const geyser = near(outer, 49, 2);
   b.set(geyser, 'cannon');
   // Vagonetas
   const carts: [number, number][] = [
-    [ring[27]!, ring[41]!],
-    [ring[49]!, ring[5]!],
+    [near(camp, -37, 8), near(gorge, -9, -26)],
+    [near(mine, 20, -43), near(outer, 49, -3)],
   ];
   for (const [f, t] of carts) b.link(f, t);
   for (const [f] of carts) b.spaces[f]!.zone = 'cartStop';
 
   const shops: ShopDef[] = [
-    { id: 'ferreiro', name: 'Ferreiro da Mina', kind: 'geral', spaceId: ring[14]! },
-    { id: 'joias', name: 'Joalharia das Gemas', kind: 'luxo', spaceId: mine[6]! },
+    { id: 'ferreiro', name: 'Ferreiro da Mina', kind: 'geral', spaceId: near(camp, -38, 18) },
+    { id: 'joias', name: 'Joalharia das Gemas', kind: 'luxo', spaceId: near(mine, -2, -46) },
+    { id: 'geiseres', name: 'Banca dos Géiseres', kind: 'barata', spaceId: near(inner, 28, -3) },
   ];
   for (const s of shops) {
     b.set(s.spaceId, 'shop');
     b.spaces[s.spaceId]!.shopId = s.id;
   }
-  b.set(crater[5]!, 'vs');
-  for (const id of [ring[31]!, mine[2]!]) b.set(id, 'villain');
-  for (const id of [ring[8]!, ring[19]!, crater[2]!, mine[9]!, ring[44]!]) b.set(id, 'item');
-  fillTypes(b.spaces, 0, 3030303, [
+  for (const id of [near(crater, 0, 20), northTo]) b.set(id, 'vs');
+  for (const id of [near(gorge, -22, -30), near(mine, -33, -41), near(outer, 45, 14)]) b.set(id, 'villain');
+  for (const id of [near(front, -3, 30), near(outer, 44, -12), near(crater, 11, 18), near(mine, 17, -44), near(gorge, 10, -33), near(lava, 0, -20)]) b.set(id, 'item');
+  fillTypes(b.spaces, start, 3030303, [
     ['blue', 55],
     ['red', 18],
     ['lucky', 10],
     ['unlucky', 7],
     ['event', 10],
   ], { crater: [['red', 35], ['lucky', 30], ['blue', 35]], mine: [['lucky', 30], ['blue', 40], ['event', 15], ['red', 15]] });
-  markStarCandidates(b.spaces);
+  markStarCandidates(b.spaces, 2);
 
   return {
     id: 'vulcao',
     name: 'Mina do Vulcão',
-    description: 'A cada 3 rondas o vulcão entra em erupção: fecha a cratera e queima moedas. Vagonetas por 2 moedas, ponte de lava com alavanca, portagem na mina e um géiser que te atira longe.',
+    description: 'A cada 3 rondas o vulcão entra em erupção: fecha o atalho da cratera e queima moedas. A norte há três caminhos: desfiladeiro, ponte de lava com alavanca e mina com portagem. Vagonetas por 2 moedas e um géiser que te atira longe.',
     theme: 'volcano',
     spaces: b.spaces,
-    startId: 0,
+    startId: start,
     shops,
     tunnels: carts.map(([from, to], i) => ({ from, to, kind: 'cart' as const, cost: 2, name: `Vagoneta ${i + 1}` })),
     gates: [
-      { from: ring[9]!, to: crater[0]!, flag: 'erupting', openWhen: false, name: 'Cratera' },
-      { from: ring[35]!, to: lava[0]!, flag: 'lavaBridge', openWhen: true, name: 'Ponte de Lava', lever: true },
+      { from: craterFrom, to: crater[0]!, flag: 'erupting', openWhen: false, name: 'Cratera' },
+      { from: northFrom, to: lava[0]!, flag: 'lavaBridge', openWhen: true, name: 'Ponte de Lava', lever: true },
     ],
     levers: [{ spaceId: lavaLever, flag: 'lavaBridge', name: 'Alavanca da Ponte', onText: 'A ponte de lava baixou!', offText: 'A ponte de lava subiu!' }],
-    tolls: [{ from: ring[34]!, to: mine[0]!, cost: 2, name: 'Entrada da Mina' }],
-    cannons: [{ spaceId: geyser, targets: [ring[44]!, ring[50]!, ring[1]!, mine[10]!], name: 'Géiser' }],
+    tolls: [{ from: northFrom, to: mine[0]!, cost: 2, name: 'Entrada da Mina' }],
+    cannons: [{ spaceId: geyser, targets: [near(camp, -42, -2), near(gorge, 3, -33), front[1]!, near(mine, -16, -38)], name: 'Géiser' }],
     zoneEvents: { crater: 'rockfall', mine: 'chest' },
     mechanic: 'eruption',
     initialFlags: { erupting: false, lavaBridge: false },
@@ -718,95 +769,103 @@ export function createVolcanoBoard(): Board {
 // ── Mapa 4: Castelo Assombrado ────────────────────────────
 
 /**
- * Três andares (pátio, salão e torre) a alturas diferentes. Elevadores ligam
- * os andares sempre; as escadas têm portas que alternam a cada ronda.
- * O fantasma troca 30 moedas por uma estrela (ou rouba moedas).
+ * Três andares a alturas diferentes, com as escadarias alinhadas ao meio. O pátio tem um caminho à
+ * volta e um claustro que o corta; o salão é um «8» (biblioteca de um lado, banquete do outro); na
+ * torre sobe-se à volta do trono, por um lado curto ou por outro comprido, e só se sai de elevador.
+ * Elevadores ligam os andares sempre; as portas das escadarias alternam a cada ronda. O fantasma
+ * troca 30 moedas por uma estrela (ou rouba moedas).
  */
 export function createCastleBoard(): Board {
   const b = new BoardBuilder();
   const Y1 = 3.5;
   const Y2 = 7;
-  const f0 = addRing(b, ringPoints(0, 22, 26, 10, 28), 'floor0', 0);
-  const f1 = addRing(b, ringPoints(0, -6, 20, 8, 22), 'floor1', Y1);
-  const f2 = addRing(b, ringPoints(0, -31, 14, 7, 16), 'floor2', Y2);
+  // Pátio
+  const start = b.node(0, 37, 'floor0');
+  const courtWest = b.node(-25, 30, 'floor0');
+  const courtEast = b.node(25, 30, 'floor0');
+  const courtTop = b.node(0, 14, 'floor0');
+  const frontW = b.trail(start, [[-13, 37]], courtWest, 'floor0');
+  const westUp = b.trail(courtWest, [[-31, 22], [-18, 16], [-9, 19]], courtTop, 'floor0');
+  const eastDown = b.trail(courtTop, [[9, 19], [18, 16], [29, 21]], courtEast, 'floor0');
+  const cloister = b.trail(courtWest, [[-12, 27], [0, 28.5], [12, 27]], courtEast, 'floor0');
+  const frontE = b.trail(courtEast, [[13, 37]], start, 'floor0');
+  // Salão em «8»
+  const hallFront = b.node(0, 3, 'floor1', Y1);
+  const hallBack = b.node(0, -14, 'floor1', Y1);
+  const library = b.trail(hallFront, [[-11, 4], [-21, 0], [-21, -11], [-11, -15]], hallBack, 'floor1');
+  const banquet = b.trail(hallFront, [[11, 4], [21, 0], [21, -11], [11, -15]], hallBack, 'floor1');
+  const aisle = b.trail(hallBack, [], hallFront, 'floor1');
+  // Torre: dois caminhos à volta do trono, até ao elevador
+  const towerIn = b.node(0, -25, 'floor2', Y2);
+  const towerOut = b.node(14, -38, 'floor2', Y2);
+  const towerShort = b.trail(towerIn, [[8, -25], [14, -30]], towerOut, 'floor2');
+  const towerLong = b.trail(towerIn, [[-9, -25], [-16, -31], [-12, -40], [0, -42]], towerOut, 'floor2');
 
-  // Escadas (rampas) entre andares, com portas
-  const nearest = (ids: number[], p: Point) => ids.reduce((best, id) => {
-    const s = b.spaces[id]!;
-    const d = Math.hypot(s.x - p.x, s.z - p.z);
-    return d < best.d ? { id, d } : best;
-  }, { id: ids[0]!, d: Infinity }).id;
-  const s0from = nearest(f0, { x: -8, z: 12 });
-  const s0to = nearest(f1, { x: -8, z: 2 });
-  const stairs0 = b.addBranch(s0from, s0to, 2, null, 'stairs');
-  const s1from = nearest(f1, { x: 8, z: -14 });
-  const s1to = nearest(f2, { x: 8, z: -24 });
-  const stairs1 = b.addBranch(s1from, s1to, 2, null, 'stairs');
-  const ramp = (ids: number[], y0: number, y1: number) => ids.forEach((id, i) => (b.spaces[id]!.y = y0 + ((i + 1) / (ids.length + 1)) * (y1 - y0)));
-  ramp(stairs0, 0, Y1);
-  ramp(stairs1, Y1, Y2);
+  // Escadarias entre andares, com portas
+  const stairs0 = b.trail(courtTop, [], hallFront, 'stairs', { count: 2 });
+  const stairs1 = b.trail(hallBack, [], towerIn, 'stairs', { count: 2 });
 
+  const near = (ids: number[], x: number, z: number) => closestTo(b, ids, x, z);
   // Elevadores (sempre disponíveis)
   const elevators: [number, number][] = [
-    [nearest(f0, { x: 22, z: 14 }), nearest(f1, { x: 18, z: -2 })],
-    [nearest(f1, { x: -18, z: -10 }), nearest(f2, { x: -12, z: -28 })],
-    [nearest(f2, { x: 12, z: -36 }), nearest(f0, { x: 22, z: 30 })],
+    [near(eastDown, 28, 21), near(banquet, 22, -5)],
+    [near(library, -22, -5), near(towerLong, -15, -32)],
+    [towerOut, near(frontE, 14, 36)],
   ];
   for (const [f, t] of elevators) b.link(f, t);
   // Passagem secreta atrás da estante: do pátio direto à torre (abre com a alavanca do pátio)
-  const secret: [number, number] = [nearest(f0, { x: -24, z: 22 }), nearest(f2, { x: -6, z: -37 })];
+  const secret: [number, number] = [near(westUp, -28, 23), near(towerLong, -9, -41)];
   b.link(secret[0], secret[1]);
-  const secretLever = nearest(f0, { x: -10, z: 32 });
+  const secretLever = near(frontW, -13, 37);
   b.set(secretLever, 'lever');
   // Canhão nas ameias da torre: dispara para o pátio
-  const towerCannon = f2[14]!;
+  const towerCannon = near(towerShort, 12, -27);
   b.set(towerCannon, 'cannon');
-  b.set(f1[7]!, 'bank');
+  b.set(near(library, -11, 4), 'bank');
 
   const shops: ShopDef[] = [
-    { id: 'taberna', name: 'Taberna do Pátio', kind: 'geral', spaceId: f0[20]! },
-    { id: 'arca', name: 'Arca do Tesouro', kind: 'luxo', spaceId: f2[8]! },
+    { id: 'taberna', name: 'Taberna do Pátio', kind: 'geral', spaceId: near(eastDown, 18, 16) },
+    { id: 'arca', name: 'Arca do Tesouro', kind: 'luxo', spaceId: near(towerLong, 1, -42) },
+    { id: 'alquimista', name: 'Alquimista', kind: 'barata', spaceId: near(library, -11, -15) },
   ];
   for (const s of shops) {
     b.set(s.spaceId, 'shop');
     b.spaces[s.spaceId]!.shopId = s.id;
   }
-  b.set(f1[11]!, 'vs');
-  for (const id of [f0[10]!, f2[3]!]) b.set(id, 'villain');
-  for (const id of [f0[4]!, f1[4]!, f1[16]!, f2[12]!]) b.set(id, 'item');
-  fillTypes(b.spaces, 0, 4040404, [
+  b.set(aisle[1]!, 'vs');
+  for (const id of [near(cloister, 0, 28), near(towerLong, -8, -25), near(banquet, 11, -15)]) b.set(id, 'villain');
+  for (const id of [near(westUp, -18, 16), near(cloister, 12, 27), near(banquet, 14, 4), near(library, -20, 1), towerShort[0]!]) b.set(id, 'item');
+  fillTypes(b.spaces, start, 4040404, [
     ['blue', 52],
     ['red', 18],
     ['lucky', 9],
     ['unlucky', 8],
     ['event', 13],
   ]);
-  markStarCandidates(b.spaces);
-  for (const [f, t] of elevators) {
-    b.spaces[f]!.zone = b.spaces[f]!.zone ?? 'elevator';
-    void t;
-  }
+  markStarCandidates(b.spaces, 2);
+  // Com a porta da torre fechada só se lá chega de elevador, a meio do caminho comprido: nada de estrelas antes disso.
+  for (const id of [...towerShort, ...towerLong.slice(0, towerLong.indexOf(elevators[1]![1]))]) b.spaces[id]!.starCandidate = false;
 
   return {
     id: 'castelo',
     name: 'Castelo Assombrado',
-    description: 'Três andares ligados por elevadores; as portas das escadas mudam a cada ronda. Um castiçal abre uma passagem secreta até à torre, e o fantasma troca 30 moedas por uma estrela!',
+    description: 'Pátio, salão e torre: as portas das escadarias mudam a cada ronda e os elevadores estão sempre abertos. Um castiçal abre uma passagem secreta até à torre, e o fantasma troca 30 moedas por uma estrela!',
     theme: 'castle',
     spaces: b.spaces,
-    startId: 0,
+    startId: start,
     shops,
     tunnels: [
       ...elevators.map(([from, to], i) => ({ from, to, kind: 'elevator' as const, cost: 0, name: `Elevador ${i + 1}` })),
       { from: secret[0], to: secret[1], kind: 'cave' as const, cost: 0, name: 'Passagem Secreta' },
     ],
     gates: [
-      { from: s0from, to: stairs0[0]!, flag: 'doorsA', openWhen: true, name: 'Porta da escadaria do salão' },
-      { from: s1from, to: stairs1[0]!, flag: 'doorsA', openWhen: false, name: 'Porta da escadaria da torre' },
+      { from: courtTop, to: stairs0[0]!, flag: 'doorsA', openWhen: true, name: 'Porta da escadaria do salão' },
+      { from: hallBack, to: stairs1[0]!, flag: 'doorsA', openWhen: false, name: 'Porta da escadaria da torre' },
       { from: secret[0], to: secret[1], flag: 'secret', openWhen: true, name: 'Estante Secreta', lever: true },
     ],
     levers: [{ spaceId: secretLever, flag: 'secret', name: 'Castiçal Misterioso', onText: 'A estante abriu uma passagem secreta!', offText: 'A passagem secreta fechou-se…' }],
     tolls: [],
-    cannons: [{ spaceId: towerCannon, targets: [f0[2]!, f0[8]!, f0[16]!, f0[24]!], name: 'Canhão da Torre' }],
+    cannons: [{ spaceId: towerCannon, targets: [frontW[2]!, near(westUp, -9, 19), near(eastDown, 9, 19), cloister[2]!], name: 'Canhão da Torre' }],
     bankName: 'Cofre do Rei',
     zoneEvents: { floor0: 'chest' },
     mechanic: 'doors',
@@ -818,76 +877,71 @@ export function createCastleBoard(): Board {
 // ── Mapa 5: Parque de Diversões ───────────────────────────
 
 /**
- * Anel do parque, avenida dos doces pelo meio, roda gigante (8 casas que giram
- * no início de cada ronda e mudam quem lá está de sítio) e montanha-russa
- * (grande atalho por 5 moedas).
+ * Trevo de quatro folhas: uma praça pequena à volta do carrossel e, em cada canto, uma zona do parque
+ * onde se entra e de onde se volta à praça mais à frente. Circo e avenida dos doces estão sempre
+ * abertos; o labirinto abre com a alavanca; a roda gigante paga bilhete (e as suas 8 casas giram no
+ * início de cada ronda). A montanha-russa vai do circo à roda (5 moedas).
  */
 export function createParkBoard(): Board {
   const b = new BoardBuilder();
-  const N = 50;
-  const main = addRing(b, ringPoints(0, 0, 38, 25, N));
-  // Roda gigante: arco de 8 casas à volta de um centro, entre duas casas do anel
-  const e0 = b.spaces[main[9]!]!;
-  const e1 = b.spaces[main[15]!]!;
-  const wc = { x: ((e0.x + e1.x) / 2) * 0.8, z: ((e0.z + e1.z) / 2) * 0.8 };
-  const ang = (p: Point) => Math.atan2(p.z - wc.z, p.x - wc.x);
-  let aStart = ang(e0);
-  let aEnd = ang(e1);
-  // percorre o lado de dentro (longe do anel)
-  if (aEnd > aStart) aEnd -= Math.PI * 2;
-  const rWheel = Math.hypot(e0.x - wc.x, e0.z - wc.z);
-  const wheel = b.addChain(resample(circle(wc.x, wc.z, rWheel, aStart, aEnd), 8, false), 'wheel');
-  b.link(main[9]!, wheel[0]!);
-  b.link(wheel[wheel.length - 1]!, main[15]!);
-  void aStart;
-  // Avenida dos doces (pelo meio)
-  const midway = b.addBranch(main[28]!, main[3]!, 10, { x: 0, z: 0 }, 'midway');
-  // Labirinto dos espelhos (lado de cima): abre e fecha com a alavanca
-  const maze = b.addBranch(main[36]!, main[46]!, 9, { x: 10, z: -6 }, 'maze');
-  const mazeLever = main[33]!;
+  // Praça: 16 casas à volta do carrossel (da frente para oeste, norte, este e outra vez para a frente).
+  const hub = b.addChain(around(0, 0, 10.5, 16, Math.PI / 2));
+  b.link(hub[15]!, hub[0]!);
+  const start = hub[0]!;
+  // As quatro folhas: sai-se de uma casa da praça e volta-se umas casas à frente.
+  const maze = b.trail(hub[1]!, [[-9, 23], [-21, 28], [-36, 27], [-40, 17], [-31, 12], [-27, 19], [-18, 18], [-19, 7]], hub[4]!, 'maze');
+  const circus = b.trail(hub[5]!, [[-20, -4], [-34, -5], [-41, -14], [-35, -25], [-22, -27], [-11, -20]], hub[7]!);
+  // Roda gigante: 8 casas num arco aberto para a praça.
+  const wheel = b.addChain(resample((t) => around(25, -19, 8.4, 1, Math.PI * (1.02 + 1.4 * t))[0]!, 8, true), 'wheel');
+  const toWheel = b.trail(hub[9]!, [[8, -16]], wheel[0]!);
+  const fromWheel = b.trail(wheel[7]!, [[22, -6]], hub[11]!);
+  const midway = b.trail(hub[13]!, [[19, 9], [27, 3], [38, 5], [42, 15], [36, 25], [22, 27], [10, 20]], hub[15]!, 'midway');
+
+  const near = (ids: number[], x: number, z: number) => closestTo(b, ids, x, z);
+  const mazeLever = near(midway, 10, 20);
   b.set(mazeLever, 'lever');
   // Canhão humano do circo
-  const humanCannon = main[22]!;
+  const humanCannon = near(circus, -41, -14);
   b.set(humanCannon, 'cannon');
-  b.set(main[48]!, 'bank');
+  b.set(hub[8]!, 'bank');
   // Montanha-russa
-  const coaster: [number, number] = [main[20]!, main[40]!];
+  const coaster: [number, number] = [near(circus, -24, -27), fromWheel[0]!];
   b.link(coaster[0], coaster[1]);
 
   const shops: ShopDef[] = [
-    { id: 'doces', name: 'Banca de Doces', kind: 'geral', spaceId: main[6]! },
-    { id: 'feira', name: 'Feira dos Achados', kind: 'barata', spaceId: midway[5]! },
-    { id: 'premios', name: 'Loja de Prémios', kind: 'luxo', spaceId: main[34]! },
+    { id: 'doces', name: 'Banca de Doces', kind: 'geral', spaceId: near(midway, 28, 3) },
+    { id: 'feira', name: 'Feira dos Achados', kind: 'barata', spaceId: near(circus, -27, -4) },
+    { id: 'premios', name: 'Loja de Prémios', kind: 'luxo', spaceId: near(midway, 29, 27) },
   ];
   for (const s of shops) {
     b.set(s.spaceId, 'shop');
     b.spaces[s.spaceId]!.shopId = s.id;
   }
-  b.set(main[25]!, 'vs');
-  for (const id of [main[44]!, midway[2]!]) b.set(id, 'villain');
-  for (const id of [main[12]!, wheel[3]!, main[30]!, midway[8]!]) b.set(id, 'item');
-  fillTypes(b.spaces, 0, 5050505, [
+  for (const id of [hub[12]!, near(circus, -34, -25)]) b.set(id, 'vs');
+  for (const id of [near(midway, 42, 13), near(circus, -13, -22), maze[6]!]) b.set(id, 'villain');
+  for (const id of [hub[3]!, wheel[3]!, maze[3]!, near(maze, -19, 10), near(midway, 17, 25), near(circus, -38, -20)]) b.set(id, 'item');
+  fillTypes(b.spaces, start, 5050505, [
     ['blue', 56],
     ['red', 16],
     ['lucky', 11],
     ['unlucky', 7],
     ['event', 10],
   ], { wheel: [['lucky', 40], ['blue', 40], ['red', 20]] });
-  markStarCandidates(b.spaces);
+  markStarCandidates(b.spaces, 2);
 
   return {
     id: 'parque',
     name: 'Parque de Diversões',
-    description: 'A roda gigante gira a cada ronda e muda de sítio quem lá está; a montanha-russa é um atalho por 5 moedas. Há um labirinto com alavanca e um canhão humano!',
+    description: 'Da praça do carrossel parte-se para quatro zonas: circo, doces, labirinto (abre com a alavanca) e roda gigante, que gira a cada ronda e muda de sítio quem lá está. A montanha-russa é um atalho por 5 moedas e há um canhão humano!',
     theme: 'park',
     spaces: b.spaces,
-    startId: 0,
+    startId: start,
     shops,
     tunnels: [{ from: coaster[0], to: coaster[1], kind: 'coaster', cost: 5, name: 'Montanha-russa' }],
-    gates: [{ from: main[36]!, to: maze[0]!, flag: 'maze', openWhen: true, name: 'Labirinto dos Espelhos', lever: true }],
+    gates: [{ from: hub[1]!, to: maze[0]!, flag: 'maze', openWhen: true, name: 'Labirinto dos Espelhos', lever: true }],
     levers: [{ spaceId: mazeLever, flag: 'maze', name: 'Alavanca do Labirinto', onText: 'O labirinto dos espelhos abriu!', offText: 'O labirinto dos espelhos fechou!' }],
-    tolls: [{ from: main[9]!, to: wheel[0]!, cost: 2, name: 'Bilhete da Roda' }],
-    cannons: [{ spaceId: humanCannon, targets: [main[45]!, main[2]!, midway[6]!, maze[5]!], name: 'Canhão Humano' }],
+    tolls: [{ from: hub[9]!, to: toWheel[0]!, cost: 2, name: 'Bilhete da Roda' }],
+    cannons: [{ spaceId: humanCannon, targets: [near(midway, 36, 25), hub[2]!, hub[10]!, maze[4]!], name: 'Canhão Humano' }],
     bankName: 'Bilheteira',
     zoneEvents: { midway: 'chest' },
     mechanic: 'wheel',

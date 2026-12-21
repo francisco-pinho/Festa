@@ -314,7 +314,9 @@ export class ShowcaseStage implements Stage {
       this.podium.add(block, num);
     }
     let back = 0;
-    const others = ranked.filter((r) => r.rank > 3).length;
+    const backTotal = ranked.filter((r) => r.rank > 3).length;
+    // Os de trás ficam nos intervalos entre degraus (ao meio ficavam com o nome por cima do vencedor).
+    const BACK_X = [-1.3, 1.3, -3.9, 3.9, -5.4, 5.4, -6.7, 6.7, -8, 8];
     for (const r of ranked) {
       const model = new CharacterModel(getCharacter(r.characterId));
       this.scene.add(model.root);
@@ -325,12 +327,12 @@ export class ShowcaseStage implements Stage {
         // Empates no mesmo degrau ficam lado a lado.
         const same = ranked.filter((o) => o.rank === r.rank);
         const idx = same.indexOf(r);
-        const off = same.length > 1 ? (idx - (same.length - 1) / 2) * 0.9 : 0;
+        const off = same.length > 1 ? (idx - (same.length - 1) / 2) * Math.min(1.1, 2.2 / (same.length - 1)) : 0;
         model.root.position.set(p.x + off, p.h, 3);
         model.setAnim(r.rank === 1 ? 'cheer' : 'idle');
       } else {
-        const x = (back - (others - 1) / 2) * 1.6;
-        model.root.position.set(x, 0.1, -0.5);
+        const x = BACK_X[back] ?? back * 1.3;
+        model.root.position.set(x, 0.1, -0.8);
         model.setAnim('sad');
         back++;
       }
@@ -339,9 +341,9 @@ export class ShowcaseStage implements Stage {
       const label = this.slots.get(r.key)?.label;
       const sameRank = ranked.filter((o) => o.rank === r.rank);
       if (label && sameRank.indexOf(r) % 2 === 1) label.position.y += 0.6;
-      if (label && r.rank > 3 && back % 2 === 0) label.position.y += 0.6;
+      if (label && r.rank > 3 && backTotal > 4) label.position.y += 0.6 + (back % 2 ? 0 : 0.45);
     }
-    this.view({ distance: 13, height: 4.5, orbitSpeed: 0, target: new THREE.Vector3(0, 2.2, 1.5) });
+    this.view({ distance: backTotal > 4 ? 16 : 13, height: backTotal > 4 ? 5.5 : 4.5, orbitSpeed: 0, target: new THREE.Vector3(0, 2.2, 1.5) });
     this.orbit = 0;
     this.spawnConfetti();
   }

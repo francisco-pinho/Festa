@@ -20,8 +20,9 @@ import { createRng, getSpace, type Board, type Rng, type Space } from '@festa/ga
 import { canvasTexture, FONT, mesh, toon, toonUnique } from '../three/materials';
 import { PROPS, hasProp, pickProp, prop } from '../three/props';
 import { palmTree, waterNormalMap } from './environment';
-import { CASTLE_TOWER, boundsOf, castleHallBounds, interactiveSpaces, distToSegment, segmentsOf, tunnelCurve } from './boardThemes';
+import { CASTLE_TOWER, boundsOf, castleFloors, castleHallBounds, volcanoPit, interactiveSpaces, distToSegment, segmentsOf, tunnelCurve } from './boardThemes';
 import { bunting, swayBunting } from '../minigames/scenery';
+import { START_SCALE } from './spaceTiles';
 
 export interface BoardExtras {
   update(dt: number, time: number): void;
@@ -29,6 +30,8 @@ export interface BoardExtras {
 }
 
 const TILE_R = 1.15;
+/** A partida é maior (ver spaceTiles). */
+const tileR = (s: Space) => (s.type === 'start' ? TILE_R * START_SCALE : TILE_R);
 
 interface Seg3 {
   a: Space;
@@ -46,6 +49,8 @@ interface Kit {
   spots(o: { n: number; area: { minX: number; maxX: number; minZ: number; maxZ: number }; min: number; sep: number; inside?: (x: number, z: number) => boolean; step?: number; max?: number }): { x: number; z: number; c: number }[];
   /** Ocupa uma zona (para os próximos `spots` não porem lá nada). */
   claim(x: number, z: number, r: number): void;
+  /** Não há nenhum modelo do cenário a menos de `r` deste ponto. */
+  free(x: number, z: number, r: number): boolean;
   /** Tira a decoração antiga (árvores, pedras…) que caia dentro de uma zona nova. */
   clearDeco(x: number, z: number, r: number): void;
   updaters: ((dt: number, time: number) => void)[];
@@ -61,7 +66,7 @@ export function addBoardExtras(board: Board, group: THREE.Group): BoardExtras {
       segs3.push({ a: s, b: getSpace(board, n) });
     }
   const obstacles: { x: number; z: number; r: number }[] = [];
-  for (const s of board.spaces) obstacles.push({ x: s.x, z: s.z, r: TILE_R + 0.4 });
+  for (const s of board.spaces) obstacles.push({ x: s.x, z: s.z, r: tileR(s) + 0.4 });
   for (const sh of board.shops) {
     const s = getSpace(board, sh.spaceId);
     obstacles.push({ x: s.x, z: s.z, r: 5 });
@@ -80,6 +85,14 @@ export function addBoardExtras(board: Board, group: THREE.Group): BoardExtras {
     for (const o of obstacles) c = Math.min(c, Math.hypot(o.x - x, o.z - z) - o.r);
     return c;
   };
+  // Modelos do cenário cuja base (retângulo em planta) fica a menos de `r` do ponto.
+  const box = new THREE.Box3();
+  const near = (x: number, z: number, r: number) =>
+    group.children.filter((o) => {
+      if (!o.userData.deco && !o.userData.prop && !o.userData.solid) return false;
+      box.setFromObject(o);
+      return Math.hypot(Math.max(box.min.x - x, 0, x - box.max.x), Math.max(box.min.z - z, 0, z - box.max.z)) < r;
+    });
   const kit: Kit = {
     board,
     group,
@@ -96,6 +109,8 @@ export function addBoardExtras(board: Board, group: THREE.Group): BoardExtras {
           const c = Math.min(clearance(x, z), o.max ?? Infinity);
           if (c >= o.min) cand.push({ x, z, c });
         }
+      // Baralha antes de ordenar: com `max` há muitos empates e ficava tudo num canto do mapa.
+      kit.rng.shuffle(cand).forEach((p, i) => (cand[i] = p));
       cand.sort((p, q) => q.c - p.c);
       const out: { x: number; z: number; c: number }[] = [];
       for (const p of cand) {
@@ -109,11 +124,9 @@ export function addBoardExtras(board: Board, group: THREE.Group): BoardExtras {
       obstacles.push({ x, z, r });
     },
     clearDeco(x, z, r) {
-      for (const o of [...group.children]) {
-        if (!o.userData.deco && !o.userData.prop) continue;
-        if (Math.hypot(o.position.x - x, o.position.z - z) < r) group.remove(o);
-      }
+      for (const o of near(x, z, r)) if (!o.userData.solid) group.remove(o);
     },
+    free: (x, z, r) => !near(x, z, r).length,
     updaters: [],
     flagers: [],
   };
@@ -157,8 +170,9 @@ function tileBases(k: Kit, color: string, rim: string): void {
   const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
   k.board.spaces.forEach((s, i) => {
     const y = s.y ?? 0;
-    base.setMatrixAt(i, m.makeTranslation(s.x, y + 0.08, s.z));
-    ring.setMatrixAt(i, m.compose(new THREE.Vector3(s.x, y + 0.19, s.z), q, new THREE.Vector3(1, 1, 1)));
+    const sc = tileR(s) / TILE_R;
+    base.setMatrixAt(i, m.compose(new THREE.Vector3(s.x, y + 0.08, s.z), new THREE.Quaternion(), new THREE.Vector3(sc, 1, sc)));
+    ring.setMatrixAt(i, m.compose(new THREE.Vector3(s.x, y + 0.19, s.z), q, new THREE.Vector3(sc, sc, 1)));
   });
   base.receiveShadow = ring.receiveShadow = true;
   base.userData.noDeclutter = ring.userData.noDeclutter = true;
@@ -203,7 +217,7 @@ function edging(
         const y = lerp(a.y ?? 0, b.y ?? 0, d / len);
         let bad = false;
         for (const [ax, az, bx, bz] of k.segs) if (distToSegment(x, z, ax, az, bx, bz) < o.offset * 0.8) { bad = true; break; }
-        if (!bad) for (const s of k.board.spaces) if (Math.abs((s.y ?? 0) - y) < 1.5 && Math.hypot(s.x - x, s.z - z) < TILE_R + 0.25) { bad = true; break; }
+        if (!bad) for (const s of k.board.spaces) if (Math.abs((s.y ?? 0) - y) < 1.5 && Math.hypot(s.x - x, s.z - z) < tileR(s) + 0.25) { bad = true; break; }
         if (bad) continue;
         const sc = lerp(o.scale[0], o.scale[1], k.rng.next());
         const sy = o.scaleY ? lerp(o.scaleY[0], o.scaleY[1], k.rng.next()) : sc;
@@ -382,8 +396,8 @@ function stoneMat(color: string, rx: number, ry: number): THREE.MeshToonMaterial
   return toonUnique('#ffffff', { map: t });
 }
 
-/** Material de lava: textura de manchas a correr e a brilhar. */
-function lavaMaterial(k: Kit, repeat = 1, speed = 0.04): THREE.MeshToonMaterial {
+/** Textura de lava: manchas quentes e crosta escura, a repetir sem costuras. */
+export function lavaTexture(): THREE.CanvasTexture {
   const tex = canvasTexture(256, (ctx, s) => {
     ctx.fillStyle = '#c4300c';
     ctx.fillRect(0, 0, s, s);
@@ -397,17 +411,40 @@ function lavaMaterial(k: Kit, repeat = 1, speed = 0.04): THREE.MeshToonMaterial 
       g.addColorStop(0, hot ? 'rgba(255,230,120,0.95)' : 'rgba(255,120,30,0.8)');
       g.addColorStop(1, 'rgba(255,80,0,0)');
       ctx.fillStyle = g;
-      for (const ox of [-s, 0, s]) for (const oy of [-s, 0, s]) ctx.fillRect(x - r + ox, y - r + oy, r * 2, r * 2);
+      // O gradiente fica preso ao sítio onde foi criado: desloca-se o desenho todo (translate) para repetir nas bordas.
+      for (const ox of [-s, 0, s])
+        for (const oy of [-s, 0, s]) {
+          ctx.setTransform(1, 0, 0, 1, ox, oy);
+          ctx.fillRect(x - r, y - r, r * 2, r * 2);
+        }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
     }
-    // Crosta escura a boiar.
+    // Crosta escura a boiar (também repetida nas bordas).
+    ctx.fillStyle = 'rgba(40,12,6,0.55)';
     for (let i = 0; i < 26; i++) {
-      ctx.fillStyle = 'rgba(40,12,6,0.55)';
-      ctx.beginPath();
-      ctx.ellipse(rng.next() * s, rng.next() * s, 4 + rng.next() * 12, 3 + rng.next() * 7, rng.next() * 3, 0, Math.PI * 2);
-      ctx.fill();
+      const [x, y, rx, ry, rot] = [rng.next() * s, rng.next() * s, 4 + rng.next() * 12, 3 + rng.next() * 7, rng.next() * 3];
+      for (const ox of [-s, 0, s])
+        for (const oy of [-s, 0, s]) {
+          ctx.beginPath();
+          ctx.ellipse(x + ox, y + oy, rx, ry, rot, 0, Math.PI * 2);
+          ctx.fill();
+        }
     }
   });
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+/** Multiplica as UV (a lava repete-se a cada ~4 m, seja qual for o tamanho da peça). */
+function uvScale<T extends THREE.BufferGeometry>(geo: T, u: number, v = u): T {
+  const uv = geo.attributes.uv!;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * u, uv.getY(i) * v);
+  return geo;
+}
+
+/** Material de lava a correr e a brilhar. */
+function lavaMaterial(k: Kit, repeat = 1, speed = 0.04): THREE.MeshToonMaterial {
+  const tex = lavaTexture();
   tex.repeat.set(repeat, repeat);
   const mat = toonUnique('#ffffff', { map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.9 });
   const ph = k.rng.next() * 5;
@@ -606,7 +643,7 @@ function island(k: Kit): void {
     const R = Math.min(7, h.c - 1.5);
     k.clearDeco(h.x, h.z, R);
     k.claim(h.x, h.z, R);
-    const mound = mesh(bumpy(new THREE.SphereGeometry(R, 28, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0.25, 0.6, h.x), toon('#76c956'), { cast: false, receive: true });
+    const mound = mesh(bumpy(new THREE.SphereGeometry(R, 28, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0.25, 0.6, h.x), toon('#44903a'), { cast: false, receive: true });
     mound.scale.y = 0.26;
     mound.position.set(h.x, -0.05, h.z);
     group.add(mound);
@@ -991,7 +1028,7 @@ function volcano(k: Kit): void {
   }
   const cone = mesh(coneGeo, toonUnique('#ffffff', { vertexColors: true }), { receive: true });
   group.add(cone);
-  const crater = mesh(new THREE.CircleGeometry(r0 * 0.62, 28), lava, { cast: false });
+  const crater = mesh(uvScale(new THREE.CircleGeometry(r0 * 0.62, 28), (r0 * 1.24) / 4), lava, { cast: false });
   crater.rotation.x = -Math.PI / 2;
   crater.position.y = H - 1.7;
   group.add(crater);
@@ -1010,11 +1047,13 @@ function volcano(k: Kit): void {
       const rr = radiusAt(y) + 0.05;
       pts.push(new THREE.Vector3(Math.cos(ang) * rr, y, Math.sin(ang) * rr));
     }
-    const tube = mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.32 + rng.next() * 0.15, 6), lava, { cast: false });
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const tube = mesh(uvScale(new THREE.TubeGeometry(curve, 60, 0.32 + rng.next() * 0.15, 6), Math.round(curve.getLength() / 4), 1), lava, { cast: false });
     tube.scale.set(1, 1, 1);
     group.add(tube);
     const end = pts[pts.length - 1]!;
     const pool = flatShape(blobShape(1.3, i, 0.25), lava, 0.06);
+    uvScale(pool.geometry, 0.25);
     pool.position.x = end.x * 1.08;
     pool.position.z = end.z * 1.08;
     group.add(pool);
@@ -1041,17 +1080,22 @@ function volcano(k: Kit): void {
   });
 
   // Poças de lava com crosta à volta, longe dos caminhos.
-  const area = { minX: -70, maxX: 70, minZ: -70, maxZ: 70 };
+  const pit = volcanoPit(board);
+  const area = { minX: pit.cx - pit.rx, maxX: pit.cx + pit.rx, minZ: pit.cz - pit.rz, maxZ: pit.cz + pit.rz };
+  k.claim(0, 0, R + 1);
+  const inPit = (x: number, z: number, m: number) => Math.hypot(x, z) > R + m && Math.hypot((x - pit.cx) / pit.rx, (z - pit.cz) / pit.rz) < 0.88;
   const steam = new Puffs(group, '#f2ece6');
   const vents: THREE.Vector3[] = [];
-  for (const sp of k.spots({ n: 6, area, min: 4, sep: 14, max: 7, inside: (x, z) => Math.hypot(x, z) > R + 4 })) {
+  for (const sp of k.spots({ n: 6, area, min: 4, sep: 14, max: 7, inside: (x, z) => inPit(x, z, 4) && inPit(x * 1.1, z * 1.1, 4) })) {
     const rr = Math.min(5, sp.c - 1.2);
-    k.clearDeco(sp.x, sp.z, rr + 1);
+    k.clearDeco(sp.x, sp.z, rr * 1.2 + 1);
     k.claim(sp.x, sp.z, rr + 1);
     const g = new THREE.Group();
     g.position.set(sp.x, 0, sp.z);
     g.add(flatShape(blobShape(rr + 0.7, sp.x, 0.2), toon('#241816'), 0.03));
-    g.add(flatShape(blobShape(rr, sp.x, 0.2), lava, 0.07));
+    const pool = flatShape(blobShape(rr, sp.x, 0.2), lava, 0.07);
+    uvScale(pool.geometry, 0.25);
+    g.add(pool);
     for (let i = 0; i < 10; i++) {
       const ang = (i / 10) * Math.PI * 2 + rng.next() * 0.3;
       const st = mesh(bumpy(new THREE.DodecahedronGeometry(0.35 + rng.next() * 0.5, 0), 0.05, 3, i, false), toon(i % 2 ? '#2b2220' : '#3a2e2a'));
@@ -1066,22 +1110,23 @@ function volcano(k: Kit): void {
     vents.push(new THREE.Vector3(sp.x, 0.3, sp.z));
   }
   // Colunas de basalto (prismas hexagonais) em grupos.
-  for (const sp of k.spots({ n: 6, area, min: 2.6, sep: 12, max: 3.5, inside: (x, z) => Math.hypot(x, z) > R + 3 })) {
+  for (const sp of k.spots({ n: 6, area, min: 2.6, sep: 12, max: 3.5, inside: (x, z) => inPit(x, z, 3) })) {
     k.clearDeco(sp.x, sp.z, 2.5);
     k.claim(sp.x, sp.z, 2.5);
-    const n = 7 + Math.floor(rng.next() * 6);
-    for (let i = 0; i < n; i++) {
-      const h = 0.8 + rng.next() * 3.5;
-      const col = mesh(new THREE.CylinderGeometry(0.42, 0.46, h, 6), [toon('#2e2a2d'), toon('#4a4448'), toon('#2e2a2d')]);
-      const ang = rng.next() * 6.3;
-      const d = rng.next() * 1.6;
-      col.position.set(sp.x + Math.cos(ang) * d, h / 2, sp.z + Math.sin(ang) * d);
-      col.rotation.y = rng.next();
-      group.add(col);
-    }
+    // Em favo, encostadas umas às outras e mais altas ao meio.
+    for (let q = -2; q <= 2; q++)
+      for (let r = Math.max(-2, -q - 2); r <= Math.min(2, 2 - q); r++) {
+        const ring = Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
+        if (ring === 2 && rng.next() < 0.45) continue;
+        const h = 3.4 - ring * 1.1 + rng.next() * 1.2;
+        const col = mesh(new THREE.CylinderGeometry(0.46, 0.46, h, 6), [toon('#2e2a2d'), toon('#4a4448'), toon('#2e2a2d')]);
+        col.position.set(sp.x + (q + r / 2) * 0.81, h / 2, sp.z + r * 0.7);
+        group.add(col);
+      }
   }
   // Fumarolas: anel de pedras com vapor a sair.
-  for (const sp of k.spots({ n: 5, area, min: 1.8, sep: 10, max: 2.5, inside: (x, z) => Math.hypot(x, z) > R + 2 })) {
+  for (const sp of k.spots({ n: 5, area, min: 1.8, sep: 10, max: 2.5, inside: (x, z) => inPit(x, z, 2) })) {
+    k.clearDeco(sp.x, sp.z, 1.2);
     k.claim(sp.x, sp.z, 1.5);
     for (let i = 0; i < 6; i++) {
       const ang = (i / 6) * Math.PI * 2;
@@ -1115,7 +1160,7 @@ function volcano(k: Kit): void {
     const yaw = Math.atan2(dx, dz);
     const mx = (a.x + b.x) / 2;
     const mz = (a.z + b.z) / 2;
-    const channel = mesh(new THREE.BoxGeometry(5, 0.06, len + 1.2), lava, { cast: false });
+    const channel = mesh(uvScale(new THREE.BoxGeometry(5, 0.06, len + 1.2), 1.25, (len + 1.2) / 4), lava, { cast: false });
     channel.position.set(mx, 0.02, mz);
     channel.rotation.y = yaw;
     group.add(channel);
@@ -1126,17 +1171,21 @@ function volcano(k: Kit): void {
       plank.rotation.z = (rng.next() - 0.5) * 0.04;
       group.add(plank);
     }
+    // Cordas dos lados: postes a meio do troço e ao lado das casas (afastados, para não as pisar).
     for (const side of [-1, 1]) {
       const pts: THREE.Vector3[] = [];
       for (const f of [0, 0.5, 1]) {
-        const x = a.x + dx * f - (dz / len) * 1.05 * side;
-        const z = a.z + dz * f + (dx / len) * 1.05 * side;
+        if ((f === 0 && a.zone !== 'lavaBridge') || (f === 1 && b.zone !== 'lavaBridge')) continue;
+        const off = (f === 0.5 ? 1.15 : 1.75) * side;
+        const x = a.x + dx * f - (dz / len) * off;
+        const z = a.z + dz * f + (dx / len) * off;
+        pts.push(new THREE.Vector3(x, 1.05, z));
+        if (f === 1) continue; // o poste desta casa é posto pelo troço seguinte
         const post = mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.1, 6), toon('#5a3a1e'));
         post.position.set(x, 0.55, z);
         group.add(post);
-        pts.push(new THREE.Vector3(x, f === 0.5 ? 0.85 : 1.05, z));
       }
-      group.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, 0.035, 4), toon('#c9a26b'), { cast: false }));
+      if (pts.length > 1) group.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, 0.035, 4), toon('#c9a26b'), { cast: false }));
     }
   }
 
@@ -1148,7 +1197,7 @@ function volcano(k: Kit): void {
     const len = Math.hypot(dx, dz) || 1;
     const x = (a.x + b.x) / 2 - (dz / len) * 1.8;
     const z = (a.z + b.z) / 2 + (dx / len) * 1.8;
-    if (k.clearance(x, z) < 0.4) return;
+    if (k.clearance(x, z) < 0.4 || !k.free(x, z, 0.7)) return;
     // Poste com lanterna do pack (KayKit Halloween); sem ele, o feito à mão.
     const packLamp = prop('kaykit-halloween/post_lantern', { height: 2.4 });
     if (packLamp) {
@@ -1181,14 +1230,7 @@ function castle(k: Kit): void {
   tileBases(k, '#4a4652', '#b9a37a');
   edging(k, { offset: 0.9, spacing: 0.45, geo: new THREE.BoxGeometry(0.34, 0.12, 0.3), colors: ['#8a8578', '#77736a', '#9a9486', '#6c685f'], scale: [0.85, 1.15], align: true, jitter: 0.04 });
 
-  const floors = ['floor0', 'floor1', 'floor2']
-    .map((zone) => {
-      const sp = board.spaces.filter((s) => s.zone === zone);
-      if (!sp.length) return null;
-      const b = boundsOf(sp);
-      return { zone, y: sp[0]!.y ?? 0, minX: b.minX - 3.5, maxX: b.maxX + 3.5, minZ: b.minZ - 3.5, maxZ: b.maxZ + 3.5 };
-    })
-    .filter((f): f is NonNullable<typeof f> => !!f);
+  const floors = castleFloors(board);
   const wallMat = stoneMat('#8a8072', 2, 1);
   const merlonMat = stoneMat('#8a8072', 1, 1);
 
@@ -1212,6 +1254,8 @@ function castle(k: Kit): void {
         const t = (i + 0.5) / n;
         const x = lerp(ax, bx, t);
         const z = lerp(az, bz, t);
+        // Encostado à parede de um andar mais alto não faz falta muralha.
+        if (ei === 0 && floors.some((o) => o.y > f.y && Math.abs(o.maxZ - f.minZ) < 2 && x > o.minX && x < o.maxX)) continue;
         // Abertura: perto de um caminho (escadas) ou de uma casa (elevadores, entradas).
         let open = false;
         for (const { a, b } of k.segs3) {
@@ -1230,7 +1274,7 @@ function castle(k: Kit): void {
           m.rotation.y = yaw;
           group.add(m);
         }
-        if (!low && i % 5 === 2 && ei % 2 === 0) torches.push(new THREE.Vector3(x, f.y + wallH + 0.1, z));
+        if (!low && i % 5 === 2 && i < n - 1 && ei % 2 === 0) torches.push(new THREE.Vector3(x, f.y + wallH + 0.1, z));
       }
     });
 
@@ -1297,15 +1341,15 @@ function castle(k: Kit): void {
       const t = (i + 0.5) / n;
       // Cada degrau fica rente à rampa do caminho (o caminho assenta por cima; os degraus veem-se dos lados).
       const top = lerp(ya, yb, t) - 0.04;
-      const blk = mesh(new THREE.BoxGeometry(2.1, Math.max(0.2, top), len / n + 0.02), i % 2 ? stepMat : baseMat, { receive: true });
+      const blk = mesh(new THREE.BoxGeometry(3.1, Math.max(0.2, top), len / n + 0.02), i % 2 ? stepMat : baseMat, { receive: true });
       blk.position.set(a.x + dx * t, Math.max(0.2, top) / 2, a.z + dz * t);
       blk.rotation.y = yaw;
       group.add(blk);
     }
     // Parapeitos dos lados.
     for (const side of [-1, 1]) {
-      const pa = new THREE.Vector3(a.x - (dz / len) * 1.15 * side, ya + 0.5, a.z + (dx / len) * 1.15 * side);
-      const pb = new THREE.Vector3(b.x - (dz / len) * 1.15 * side, yb + 0.5, b.z + (dx / len) * 1.15 * side);
+      const pa = new THREE.Vector3(a.x - (dz / len) * 1.68 * side, ya + 0.5, a.z + (dx / len) * 1.68 * side);
+      const pb = new THREE.Vector3(b.x - (dz / len) * 1.68 * side, yb + 0.5, b.z + (dx / len) * 1.68 * side);
       const mid = pa.clone().lerp(pb, 0.5);
       const rail = mesh(new THREE.BoxGeometry(0.3, 0.6, pa.distanceTo(pb)), merlonMat);
       rail.position.copy(mid);
@@ -1317,7 +1361,8 @@ function castle(k: Kit): void {
   // Poço no pátio.
   const f0 = floors.find((f) => f.zone === 'floor0');
   if (f0) {
-    const [w] = k.spots({ n: 1, area: f0, min: 1.8, sep: 4, max: 3, step: 1 });
+    // Ao meio, entre o claustro e a escadaria; se lá passar um caminho, onde houver espaço.
+    const [w] = k.free(0, 21.5, 1.8) ? [{ x: 0, z: 21.5 }] : k.spots({ n: 1, area: f0, min: 1.8, sep: 4, max: 3, step: 1 });
     if (w) {
       k.claim(w.x, w.z, 1.8);
       // Poço do pack (KayKit Medieval); sem ele, o poço feito à mão.
@@ -1385,19 +1430,47 @@ function park(k: Kit): void {
   hedge.translate(0, 0.21, 0);
   edging(k, { offset: 1.15, spacing: 0.52, geo: hedge, colors: ['#3f9d4a', '#4cad55', '#368a40'], scale: [0.9, 1.1], scaleY: [0.85, 1.2], align: true, jitter: 0.03, y: 0 });
 
+  // Labirinto: sebes altas dos dois lados e, aqui e ali, espelhos virados para o caminho.
+  const tall = new THREE.BoxGeometry(0.7, 1.3, 1.02);
+  tall.translate(0, 0.65, 0);
+  edging(k, { offset: 2.5, spacing: 1, geo: tall, colors: ['#2f8040', '#37904a', '#2a7539'], scale: [1, 1], scaleY: [0.92, 1.08], align: true, jitter: 0.03, y: 0, skip: (a, b) => a.zone !== 'maze' || b.zone !== 'maze' });
+  k.segs3.forEach(({ a, b }, i) => {
+    if (a.zone !== 'maze' || b.zone !== 'maze') return;
+    k.clearDeco((a.x + b.x) / 2, (a.z + b.z) / 2, 3.2);
+    if (i % 3) return;
+    const len = Math.hypot(b.x - a.x, b.z - a.z);
+    const nx = -(b.z - a.z) / len;
+    const nz = (b.x - a.x) / len;
+    const side = nz < 0 ? 1 : -1; // do lado de lá do caminho, para não tapar as casas
+    const x = (a.x + b.x) / 2 + nx * 2.2 * side;
+    const z = (a.z + b.z) / 2 + nz * 2.2 * side;
+    const mirror = k.clearance(x, z) > 0.8 ? prop('kaykit-mixed2/ornate_mirror', { height: 2.2 }) : null;
+    if (!mirror) return;
+    mirror.position.set(x, 0, z);
+    mirror.rotation.y = Math.atan2(-nx * side, -nz * side);
+    group.add(mirror);
+  });
+
   const all = boundsOf(board.spaces);
   const area = { minX: all.minX - 14, maxX: all.maxX + 14, minZ: all.minZ - 14, maxZ: all.maxZ + 14 };
   // O carrossel e a roda gigante já lá estão.
   const car = group.userData.carousel as THREE.Vector3 | undefined;
   if (car) k.claim(car.x, car.z, 5);
   const wheelSp = board.wheel?.map((id) => getSpace(board, id)) ?? [];
-  if (wheelSp.length) k.claim(wheelSp.reduce((s, p) => s + p.x, 0) / wheelSp.length, wheelSp.reduce((s, p) => s + p.z, 0) / wheelSp.length, 6);
+  if (wheelSp.length) {
+    const w = boundsOf(wheelSp);
+    k.claim((w.minX + w.maxX) / 2, (w.minZ + w.maxZ) / 2, 6);
+  }
 
   // Fonte com três bacias e repuxos.
-  const [fs] = k.spots({ n: 1, area: { minX: -20, maxX: 20, minZ: -14, maxZ: 14 }, min: 3.2, sep: 8, max: 5 });
+  // À entrada da praça; se lá passar um caminho, onde houver espaço.
+  const front = getSpace(board, board.startId);
+  const c0 = k.clearance(front.x, front.z + 10.5);
+  const [fs] = c0 > 4 ? [{ x: front.x, z: front.z + 10.5, c: c0 }] : k.spots({ n: 1, area: { minX: -20, maxX: 20, minZ: -14, maxZ: 14 }, min: 3.2, sep: 8, max: 5 });
   if (fs) {
     k.clearDeco(fs.x, fs.z, 4);
     k.claim(fs.x, fs.z, 4);
+    if (c0 > 4) k.claim(front.x, front.z + 20, 5.5); // o arco da entrada
     const R = Math.min(3.4, fs.c - 0.6);
     const g = new THREE.Group();
     g.position.set(fs.x, 0, fs.z);
@@ -1497,7 +1570,8 @@ function park(k: Kit): void {
   }
 
   // Barco pirata a baloiçar.
-  const [sw] = k.spots({ n: 1, area, min: 3.6, sep: 10, max: 5 });
+  // No meio da avenida dos doces; se lá passar um caminho, onde houver espaço.
+  const [sw] = k.clearance(30, 14) > 5 ? [{ x: 30, z: 14 }] : k.spots({ n: 1, area, min: 3.6, sep: 10, max: 5 });
   if (sw) {
     k.clearDeco(sw.x, sw.z, 4.5);
     k.claim(sw.x, sw.z, 4.5);
@@ -1519,8 +1593,7 @@ function park(k: Kit): void {
     g.add(axle);
     const swing = new THREE.Group();
     swing.position.y = P;
-    const hull = mesh(new THREE.CylinderGeometry(1, 1, 4.6, 16, 1, false, Math.PI / 2, Math.PI), toon('#8b4a2b'));
-    hull.rotation.z = Math.PI / 2;
+    const hull = mesh(new THREE.CylinderGeometry(1, 1, 4.6, 16, 1, false, Math.PI / 2, Math.PI).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), toon('#8b4a2b'));
     hull.position.y = -3.6;
     const deck = mesh(new THREE.BoxGeometry(4.6, 0.1, 1.9), toon('#c08a52'));
     deck.position.y = -3.6;
@@ -1533,6 +1606,13 @@ function park(k: Kit): void {
       const arm = mesh(new THREE.BoxGeometry(0.14, 3.6, 0.14), toon('#9aa3ad'));
       arm.position.set(sx * 1.2, -1.8, 0);
       swing.add(arm);
+    }
+    // Proa e popa levantadas.
+    for (const sx of [-1, 1]) {
+      const end = mesh(new THREE.BoxGeometry(0.9, 0.9, 1.7), toon('#a35a35'));
+      end.position.set(sx * 2.2, -3.35, 0);
+      end.rotation.z = sx * 0.35;
+      swing.add(end);
     }
     swing.add(hull, deck, mast, sail);
     g.add(swing);
@@ -1595,6 +1675,7 @@ function park(k: Kit): void {
   const flowerGeo = new THREE.SphereGeometry(0.13, 6, 4);
   for (const fb of k.spots({ n: 8, area, min: 1.6, sep: 8, max: 2.4 })) {
     k.claim(fb.x, fb.z, 1.8);
+    k.clearDeco(fb.x, fb.z, Math.min(2, fb.c - 0.2) + 0.4);
     const r = Math.min(2, fb.c - 0.2);
     const soil = mesh(new THREE.CylinderGeometry(r, r + 0.1, 0.25, 20), toon('#6b4a2a'), { cast: false, receive: true });
     soil.position.set(fb.x, 0.12, fb.z);
@@ -1771,23 +1852,26 @@ function city(k: Kit): void {
     const dz = b.z - a.z;
     const len = Math.hypot(dx, dz) || 1;
     const side = i % 6 ? 1 : -1;
-    const x = (a.x + b.x) / 2 - (dz / len) * 1.75 * side;
-    const z = (a.z + b.z) / 2 + (dx / len) * 1.75 * side;
-    let ok = true;
-    for (const [ax, az, bx, bz] of k.segs) if (distToSegment(x, z, ax, az, bx, bz) < 1.6) { ok = false; break; }
-    if (!ok || board.spaces.some((s) => Math.hypot(s.x - x, s.z - z) < 2)) return;
-    const pot = mesh(new THREE.CylinderGeometry(0.42, 0.36, 0.5, 10), toon('#6e6a80'));
-    pot.position.set(x, 0.3, z);
+    // Do lado de lá do lancil: mais perto, a copa caía em cima das casas e a arrumação separava-a do vaso.
+    const x = (a.x + b.x) / 2 - (dz / len) * 3 * side;
+    const z = (a.z + b.z) / 2 + (dx / len) * 3 * side;
+    if (k.segs.some((q) => distToSegment(x, z, ...q) < 2.9) || !k.free(x, z, 1.3)) return;
+    const pot = new THREE.Group();
+    pot.position.set(x, 0, z);
+    pot.userData.deco = true;
+    const vase = mesh(new THREE.CylinderGeometry(0.42, 0.36, 0.5, 10), toon('#6e6a80'));
+    vase.position.y = 0.25;
     const soil = mesh(new THREE.CircleGeometry(0.36, 10), toon('#3a2a1a'), { cast: false });
     soil.rotation.x = -Math.PI / 2;
-    soil.position.set(x, 0.56, z);
-    group.add(pot, soil);
-    const tr = pickProp(PROPS.trees.slice(0, 5), rng.next(), { height: 3.4 });
+    soil.position.y = 0.51;
+    pot.add(vase, soil);
+    const tr = pickProp(PROPS.trees.slice(0, 5), rng.next(), { height: 2.5 });
     if (tr) {
-      tr.position.set(x, 0.55, z);
+      tr.position.y = 0.5;
       tr.rotation.y = rng.next() * 6;
-      group.add(tr);
+      pot.add(tr);
     }
+    group.add(pot);
   });
 
   // Monorail elevado à volta da cidade, com um comboio a dar voltas.
@@ -1819,14 +1903,17 @@ function city(k: Kit): void {
   group.add(beam);
   // Pilares (e tira prédios que lá estavam).
   const L = curve.getLength();
-  for (let d = 0; d < L; d += 9) {
+  for (let d = 0; d < L; d += 3) {
     const p = curve.getPointAt(d / L);
+    const pillar = d % 9 === 0;
     for (const o of [...group.children]) {
       if (o === beam) continue;
       const g = (o as THREE.Mesh).geometry as THREE.BoxGeometry | undefined;
       const isBld = (o.userData.deco && (g?.type === 'BoxGeometry' || o.userData.prop)) as boolean;
-      if (isBld && Math.hypot(o.position.x - p.x, o.position.z - p.z) < 3.3) group.remove(o);
+      // Entre pilares só estorvam os prédios que chegam à altura da linha.
+      if (isBld && Math.hypot(o.position.x - p.x, o.position.z - p.z) < 3.3 && (pillar || new THREE.Box3().setFromObject(o).max.y > Y - 1)) group.remove(o);
     }
+    if (!pillar) continue;
     const pil = mesh(new THREE.CylinderGeometry(0.35, 0.5, Y, 10), toon('#6e6a80'));
     pil.position.set(p.x, Y / 2 - 0.4, p.z);
     group.add(pil);
@@ -1865,31 +1952,4 @@ function city(k: Kit): void {
       c.rotation.y = Math.atan2(tng.x, tng.z);
     });
   });
-
-  // Prédios ao fundo (skyline) com janelas acesas, a fechar o horizonte.
-  const sky = canvasTexture(64, (ctx, s) => {
-    ctx.fillStyle = '#15121f';
-    ctx.fillRect(0, 0, s, s);
-    for (let y = 3; y < s; y += 8)
-      for (let x = 3; x < s; x += 8) {
-        ctx.fillStyle = Math.random() < 0.4 ? '#ffd98a' : '#221d33';
-        ctx.fillRect(x, y, 4, 4);
-      }
-  });
-  sky.wrapS = sky.wrapT = THREE.RepeatWrapping;
-  const cxm = (all.minX + all.maxX) / 2;
-  const czm = (all.minZ + all.maxZ) / 2;
-  for (let i = 0; i < 46; i++) {
-    const a = (i / 46) * Math.PI * 2 + rng.next() * 0.05;
-    const r = 85 + rng.next() * 25;
-    const h = 18 + rng.next() * 40;
-    const w = 7 + rng.next() * 7;
-    const t = sky.clone();
-    t.needsUpdate = true;
-    t.repeat.set(w / 6, h / 6);
-    const b = mesh(new THREE.BoxGeometry(w, h, w), toonUnique('#ffffff', { map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.5 }), { cast: false });
-    b.position.set(cxm + Math.cos(a) * r, h / 2, czm + Math.sin(a) * r);
-    b.rotation.y = -a;
-    group.add(b);
-  }
 }

@@ -66,7 +66,7 @@ const BAR_LEN = 7.5;
 
 const LAYOUTS: Layout[] = [
   {
-    floor: '#7ccf5b',
+    floor: '#44903a',
     floorKind: 'grass',
     pillars: [
       { x: -5, z: -4, r: 1.4 },

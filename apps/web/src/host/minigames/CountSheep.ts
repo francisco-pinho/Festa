@@ -117,7 +117,7 @@ class CountSheepRun extends RowMinigame {
       if (t > WATCH - 4) break;
     }
     this.camera.position.set(0, 9, 12.5);
-    this.camera.lookAt(0, 0.5, -2);
+    this.fitRow(new THREE.Vector3(0, 0.5, -2), 1.2, 4);
     this.showBanner('Conta as ovelhas BRANCAS!');
   }
 

@@ -118,8 +118,13 @@ class TugOfWarRun implements MinigameRun {
     this.scene.add(this.ribbon);
 
     const wide = Math.max(left.length, right.length) > 1;
-    this.camBase = wide ? new THREE.Vector3(0, 5.2, 15) : new THREE.Vector3(0, 4.4, 12.5);
-    this.camLookBase = new THREE.Vector3(0, wide ? 1.1 : 1.3, 0);
+    // Enquadra as duas filas (1 contra 9 fica desequilibrado: a câmara centra-se entre as pontas).
+    const ext = (n: number) => GAP + Math.max(0, n - 1) * SLOT;
+    const midX = (ext(right.length) - ext(left.length)) / 2;
+    const half = (ext(right.length) + ext(left.length)) / 2 + 2.5;
+    const z = Math.max(wide ? 15 : 12.5, half / 0.6);
+    this.camBase = new THREE.Vector3(midX, (wide ? 5.2 : 4.4) + (z - 15) * 0.15, z);
+    this.camLookBase = new THREE.Vector3(midX, wide ? 1.1 : 1.3, 0);
     this.camera.position.copy(this.camBase);
     this.camera.lookAt(this.camLookBase);
     this.layoutRope(0);

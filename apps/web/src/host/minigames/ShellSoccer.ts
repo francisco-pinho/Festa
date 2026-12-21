@@ -32,7 +32,7 @@ class ShellSoccerRun extends ArenaMinigame {
     this.dashCooldownTime = 0.9;
     // Relvado às riscas, linhas e balizas
     for (let i = 0; i < 8; i++) {
-      const stripe = mesh(new THREE.BoxGeometry((HX * 2) / 8, 1, HZ * 2), surface('grass', i % 2 ? '#5fbf4a' : '#6dcc56', { detail: 0.8 }), { cast: false, receive: true });
+      const stripe = mesh(new THREE.BoxGeometry((HX * 2) / 8, 1, HZ * 2), surface('grass', i % 2 ? '#3f8a36' : '#4a9a3c', { detail: 0.8 }), { cast: false, receive: true });
       stripe.position.set(-HX + (i + 0.5) * ((HX * 2) / 8), -0.5, 0);
       this.scene.add(stripe);
     }
@@ -226,12 +226,29 @@ class ShellSoccerRun extends ArenaMinigame {
     const toGoal = new THREE.Vector2(goalX - this.bpos.x, -this.bpos.z).normalize();
     // Um defende (o mais perto da sua baliza) quando a bola está no seu meio-campo.
     const mates = this.actors.filter((o) => o.seat.team === a.seat.team);
-    const keeper = mates.length > 1 && mates.reduce((k, o) => (Math.abs(o.pos.x + dir * HX) < Math.abs(k.pos.x + dir * HX) ? o : k)) === a;
-    if (keeper && Math.sign(this.bpos.x) === -dir) {
+    const keeperActor = mates.length > 1 && Math.sign(this.bpos.x) === -dir
+      ? mates.reduce((k, o) => (Math.abs(o.pos.x + dir * HX) < Math.abs(k.pos.x + dir * HX) ? o : k))
+      : null;
+    if (keeperActor === a) {
       this.steer(a, -dir * (HX - 1.5), Math.max(-GOAL, Math.min(GOAL, this.bpos.z)));
       return;
     }
-    const behind = { x: this.bpos.x - toGoal.x * 1.1, z: this.bpos.z - toGoal.y * 1.1 };
+    // Só o mais perto da bola (sem contar o guarda-redes) a persegue; os outros abrem pelo campo.
+    const field = mates.filter((o) => o !== keeperActor);
+    const dist = (o: Actor) => Math.hypot(this.bpos.x - o.pos.x, this.bpos.z - o.pos.z);
+    const chaser = field.reduce((c, o) => (dist(o) < dist(c) ? o : c), field[0] ?? a);
+    if (chaser !== a) {
+      const k = field.filter((o) => o !== chaser).indexOf(a);
+      const lanes = [-3.6, 3.6, 0, -5.2, 5.2];
+      const sx = Math.max(-HX + 1.5, Math.min(HX - 1.5, this.bpos.x - dir * (2.5 + (k % 2) * 2)));
+      this.steer(a, sx, lanes[k % lanes.length]!);
+      return;
+    }
+    // Ponto atrás da bola, sempre dentro do campo (senão encalha nos cantos).
+    const behind = {
+      x: Math.max(-HX + 0.4, Math.min(HX - 0.4, this.bpos.x - toGoal.x * 1.1)),
+      z: Math.max(-HZ + 0.4, Math.min(HZ - 0.4, this.bpos.z - toGoal.y * 1.1)),
+    };
     const d = Math.hypot(behind.x - a.pos.x, behind.z - a.pos.z);
     if (d > 0.8) this.steer(a, behind.x, behind.z);
     else this.steer(a, this.bpos.x + toGoal.x, this.bpos.z + toGoal.y);

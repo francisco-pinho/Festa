@@ -18,6 +18,7 @@ export class BlenderTheme implements BoardTheme {
   readonly bounds;
   private readonly water = new Water(600);
   private readonly clouds = new Clouds(createRng(7), 16, 160);
+  readonly ground: Promise<THREE.Mesh | null>;
 
   constructor(board: Board, scene: THREE.Scene) {
     setupSky(scene, { fog: [140, 360] });
@@ -27,7 +28,7 @@ export class BlenderTheme implements BoardTheme {
     this.water.mesh.position.y = -0.6;
     this.group.add(this.water.mesh, this.clouds.group);
     scene.add(this.group);
-    new GLTFLoader()
+    this.ground = new GLTFLoader()
       .loadAsync(board.scenery!)
       .then((gltf) => {
         const hide: THREE.Object3D[] = [];
@@ -44,12 +45,15 @@ export class BlenderTheme implements BoardTheme {
         for (const o of hide) o.removeFromParent();
         this.group.add(gltf.scene);
         const ground = gltf.scene.getObjectByName('terreno') as THREE.Mesh | undefined;
-        if (ground?.isMesh) {
-          terrain(ground);
-          addTerrainGrass(board, this.group, ground);
-        }
+        if (!ground?.isMesh) return null;
+        terrain(ground, { level: this.water.mesh.position.y, color: (this.water.mesh.material as THREE.MeshStandardMaterial).color });
+        addTerrainGrass(board, this.group, ground);
+        return ground;
       })
-      .catch((err) => console.error(`Cenário do Blender em falta: ${board.scenery}`, err));
+      .catch((err) => {
+        console.error(`Cenário do Blender em falta: ${board.scenery}`, err);
+        return null;
+      });
   }
 
   setFlags(): void {}

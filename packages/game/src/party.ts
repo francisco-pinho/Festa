@@ -759,7 +759,10 @@ export function botChooseBuy(state: PartyState, p: PartyPlayer, stock: { item: I
   if (!affordable.length || rng.next() < 0.25) return null;
   const steal = affordable.find((s) => s.item === 'ladraoEstrela' && someoneHasStar);
   if (steal) return steal.item;
-  return affordable.sort((a, b) => b.price - a.price)[0]!.item;
+  // Ao acaso, com mais peso no que é mais caro (antes era sempre o mais caro: quase só Dado Extra).
+  let r = rng.next() * affordable.reduce((t, s) => t + s.price, 0);
+  for (const s of affordable) if ((r -= s.price) < 0) return s.item;
+  return affordable[affordable.length - 1]!.item;
 }
 
 // ── Minijogos ─────────────────────────────────────────────

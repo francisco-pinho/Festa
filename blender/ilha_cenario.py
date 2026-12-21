@@ -123,8 +123,19 @@ def model(key, height):
     return me
 
 
-def place(key, x, y, height, rot=None, z=None, name=None):
+taken = []  # (x, y, raio) do que já está posto, para não pôr coisas umas dentro das outras
+
+
+def is_free(x, y, r):
+    return all(math.hypot(x - tx, y - ty) > r + tr for tx, ty, tr in taken)
+
+
+def place(key, x, y, height, rot=None, z=None, name=None, room=None):
+    """`room`: raio que fica ocupado no chão (por omissão, a pegada do modelo)."""
     me = model(key, height)
+    if room is None:
+        room = max(max(abs(v.co.x), abs(v.co.y)) for v in me.vertices)
+    taken.append((x, y, room))
     o = bpy.data.objects.new(name or key.split('/')[-1], me)
     gz = ground(x, y) if z is None else z
     o.location = (x, y, (gz if gz is not None else 0) - 0.05)
@@ -133,9 +144,14 @@ def place(key, x, y, height, rot=None, z=None, name=None):
     return o
 
 
-def facing_camera(x, y):
-    """Rotação para a frente do modelo (−Y do modelo) ficar virada para a câmara."""
-    return 0.0
+def beside(c, dist, room):
+    """Sítio livre ao lado da casa, de preferência do lado de lá (+Y, longe da câmara)."""
+    for a in (0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6):
+        x, y = c.x + dist * math.sin(a), c.y + dist * math.cos(a)
+        h = ground(x, y)
+        if h is not None and abs(h - c.z) < 1 and path_dist(x, y) > room + 0.9 and is_free(x, y, room):
+            return x, y
+    return c.x, c.y + dist
 
 
 PALMS = ['kenney-pirate/palm-bend', 'kenney-pirate/palm-straight', 'kenney-pirate/palm-detailed-bend', 'kenney-pirate/palm-detailed-straight']
@@ -169,14 +185,9 @@ place('kenney-pirate/chest', shell[0], shell[1] - 1.3, 0.8, rot=0)
 STALL = {'geral': 'blue', 'barata': 'green', 'luxo': 'red', 'ultimo': 'yellow'}
 for shop in rules.get('shops', []):
     c = casas[shop['spaceId']].location
-    place(f"kaykit-medieval/building_market_{STALL.get(shop['kind'], 'blue')}", c.x, c.y + 3.4, 3.2, rot=0)
-# Canhão e cofre do pirata, atrás das suas casas.
-for cannon in rules.get('cannons', []):
-    c = casas[cannon['spaceId']].location
-    place('kenney-pirate/cannon', c.x, c.y + 2.6, 1.1, rot=math.pi)
-bank = next((o for o in casas.values() if o.get('tipo') == 'bank'), None)
-if bank:
-    place('kenney-pirate/chest', bank.location.x, bank.location.y + 2.4, 1.0, rot=0)
+    # 1,8 m de altura dá 3,3 m de largura, como nas bancas dos outros mapas.
+    place(f"kaykit-medieval/building_market_{STALL.get(shop['kind'], 'blue')}", *beside(c, 3.4, 1.7), 1.8, rot=0)
+# O canhão, o cofre e as alavancas são desenhados pelo jogo (boardObjects.ts).
 
 # Navio pirata ancorado ao lado do cais (a este) e um barco a remos.
 ship = [o.location for o in casas.values() if o.get('zona') == 'ship']
@@ -201,12 +212,12 @@ for _ in range(26000):
     if h is None or h < -0.35:
         continue
     d = path_dist(x, y)
-    if d < 2.3:
+    if d < 2.3 or not is_free(x, y, 0.5):
         continue
     front = in_front(x, y)
     if y > max(ys) + 3:  # encosta do vulcão, atrás de tudo: só rochas
         if rng.random() < 0.02:
-            place(rng.choice(ROCKS), x, y, rng.uniform(1.0, 2.5))
+            place(rng.choice(ROCKS), x, y, rng.uniform(1.0, 2.5), room=1.0)
         continue
     # Inclinação (pela diferença de altura à volta).
     hs = [ground(x + dx, y + dy) or h for dx, dy in ((0.8, 0), (-0.8, 0), (0, 0.8), (0, -0.8))]
@@ -214,29 +225,29 @@ for _ in range(26000):
     r = rng.random()
     if slope > 0.9:
         if r < 0.05 and counts['rock'] < 90:
-            place(rng.choice(ROCKS), x, y, rng.uniform(0.8, 2.2))
+            place(rng.choice(ROCKS), x, y, rng.uniform(0.8, 2.2), room=0.9)
             counts['rock'] += 1
         continue
     if sandy(x, y):  # praia
         if r < 0.02 and not front and d > 3 and counts['palm'] < 110:
-            place(rng.choice(PALMS), x, y, rng.uniform(4.5, 7.0))
+            place(rng.choice(PALMS), x, y, rng.uniform(4.5, 7.0), room=1.5)
             counts['palm'] += 1
         elif r < 0.02:
-            place(rng.choice(SAND_ROCKS), x, y, rng.uniform(0.4, 1.0))
+            place(rng.choice(SAND_ROCKS), x, y, rng.uniform(0.4, 1.0), room=0.4)
             counts['rock'] += 1
         continue
     # Relva (ilha, ilhotas, encostas)
     if r < 0.012 and not front and d > 3.2 and counts['palm'] < 110:
-        place(rng.choice(PALMS), x, y, rng.uniform(5, 8))
+        place(rng.choice(PALMS), x, y, rng.uniform(5, 8), room=1.5)
         counts['palm'] += 1
     elif r < 0.03 and not front and d > 3.5 and h > 2.0 and counts['tree'] < 50:
-        place(rng.choice(TREES), x, y, rng.uniform(3.5, 5.5))
+        place(rng.choice(TREES), x, y, rng.uniform(3.5, 5.5), room=1.2)
         counts['tree'] += 1
     elif r < 0.07 and counts['bush'] < 300:
-        place(rng.choice(BUSHES), x, y, rng.uniform(0.5, 1.3) if front else rng.uniform(0.7, 1.8))
+        place(rng.choice(BUSHES), x, y, rng.uniform(0.5, 1.3) if front else rng.uniform(0.7, 1.8), room=0.7)
         counts['bush'] += 1
     elif r < 0.13 and counts['grass'] < 400:
-        place(rng.choice(GRASS), x, y, rng.uniform(0.3, 0.6))
+        place(rng.choice(GRASS), x, y, rng.uniform(0.3, 0.6), room=0.1)
         counts['grass'] += 1
 
 # Rochas grandes à volta do vulcão (ao fundo).

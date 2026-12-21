@@ -45,7 +45,7 @@ function look(theme: Theme): Look {
       };
     case 'castle':
       return {
-        ground: '#5f9a48',
+        ground: '#3f7330',
         floor: 'grass',
         rim: ['cobble', '#8a8478'],
         side: ['stone', '#8a8478'],
@@ -56,7 +56,7 @@ function look(theme: Theme): Look {
       };
     case 'park':
       return {
-        ground: '#7ccf5b',
+        ground: '#44903a',
         floor: 'grass',
         side: ['dirt', '#8a6a48'],
         small: PROPS.park.filter((k) => /flower|bench|trash/.test(k)).concat(PROPS.plants),
@@ -77,7 +77,7 @@ function look(theme: Theme): Look {
       };
     default:
       return {
-        ground: '#7ccf5b',
+        ground: '#44903a',
         floor: 'grass',
         rim: ['sand', '#f2d58b'],
         side: ['dirt', '#9a7650'],

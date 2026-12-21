@@ -86,13 +86,27 @@ export function sandTexture(): THREE.CanvasTexture {
   return sandTex;
 }
 
+/**
+ * O tone mapping ACES desbota o azul-claro para cinzento. O céu vai por isso com esta intensidade
+ * (`scene.backgroundIntensity`) e os bytes da textura são lidos como linear (assim passa pelo ACES
+ * com e sem composer). As cores foram calculadas para darem no ecrã zénite #3a7fe0, meio #5d9fee,
+ * baixo #8cc4f5 e horizonte #c6e6fb. Acima de ~2.2 o horizonte passa o limiar do bloom e brilha.
+ */
+export const SKY_INTENSITY = 2.2;
+/** Horizonte do céu, em linear (como os bytes da textura). */
+export const SKY_HORIZON = '#1d7bff';
+
 /** Céu: gradiente (azul forte em cima → claro no horizonte) com nuvens suaves pintadas. */
-export function skyTexture(top = '#3d8fe0', horizon = '#cfeeff'): THREE.CanvasTexture {
+export function skyTexture(): THREE.CanvasTexture {
   const t = canvas(1024, (g, s) => {
+    // Equirretangular: 0 = zénite, 0.5 = horizonte. A câmara quase só vê os primeiros 25°, por isso
+    // as cores mudam mais perto do horizonte.
     const grd = g.createLinearGradient(0, 0, 0, s);
-    grd.addColorStop(0, top);
-    grd.addColorStop(0.5, horizon);
-    grd.addColorStop(1, horizon);
+    grd.addColorStop(0, '#031367');
+    grd.addColorStop(0.25, '#031ea5');
+    grd.addColorStop(0.4, '#0535fc');
+    grd.addColorStop(0.49, SKY_HORIZON);
+    grd.addColorStop(1, SKY_HORIZON);
     g.fillStyle = grd;
     g.fillRect(0, 0, s, s);
     const r = rand(3);
@@ -104,13 +118,15 @@ export function skyTexture(top = '#3d8fe0', horizon = '#cfeeff'): THREE.CanvasTe
         const y = cy + (r() - 0.5) * 18;
         const rad = 18 + r() * 34;
         const c = g.createRadialGradient(x, y, 0, x, y, rad);
-        c.addColorStop(0, 'rgba(255,255,255,0.55)');
-        c.addColorStop(1, 'rgba(255,255,255,0)');
+        // Cinzento-azulado: com a intensidade fica quase branco, sem passar o limiar do bloom.
+        c.addColorStop(0, 'rgba(160,168,176,0.55)');
+        c.addColorStop(1, 'rgba(160,168,176,0)');
         g.fillStyle = c;
         g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
       }
     }
   });
+  t.colorSpace = THREE.LinearSRGBColorSpace;
   t.mapping = THREE.EquirectangularReflectionMapping;
   t.wrapT = THREE.ClampToEdgeWrapping;
   return t;

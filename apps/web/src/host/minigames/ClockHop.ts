@@ -37,7 +37,7 @@ class ClockHopRun extends DuelMinigame {
   private loser: Duelist | null = null;
 
   constructor(ctx: MinigameContext) {
-    super(ctx, { ground: '#8fd16a', spacing: 2.6, faceCamera: true, scenery: { radius: R + 2, count: 28 } });
+    super(ctx, { ground: '#44903a', spacing: 2.6, faceCamera: true, scenery: { radius: R + 2, count: 28 } });
     // Mostrador: disco com os números e os traços das horas.
     const face = mesh(
       new THREE.CylinderGeometry(R + 0.4, R + 0.6, 0.3, 48),

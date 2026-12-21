@@ -143,8 +143,10 @@ class PhotoRun extends RowMinigame {
     }
     this.flash = new THREE.Mesh(new THREE.PlaneGeometry(60, 40), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthTest: false }));
     this.flash.renderOrder = 30;
-    this.camera.position.set(0, 4, 9);
-    this.camera.lookAt(0, 2.2, PLANE_Z);
+    // Com muitos jogadores, a câmara recua e sobe para a fila não tapar os pássaros.
+    const crowd = this.row.length > 6;
+    this.camera.position.set(0, crowd ? 5.4 : 4, crowd ? 12.5 : 9);
+    this.fitRow(new THREE.Vector3(0, 2.2, PLANE_Z), 1.2, 2.5);
     this.flash.position.set(0, 3, 6);
     this.flash.lookAt(this.camera.position);
     this.scene.add(this.flash);

@@ -7,10 +7,12 @@
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
 import type { ButtonId } from '@festa/shared';
-import { disposeObject, mesh, textSprite, toon, toonUnique } from '../three/materials';
+import { disposeObject, mesh, textSprite, toon } from '../three/materials';
 import { DuelMinigame, type Duelist } from './DuelMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { surface } from '../three/surfaces';
+import { Water } from '../stages/environment';
+import { themeWater } from './scenery';
 
 const PLANKS = 12;
 const START_X = -6.9;
@@ -40,14 +42,17 @@ interface Builder {
 class BridgeWorkRun extends DuelMinigame {
   protected readonly duration = 40;
   private readonly builders: Builder[] = [];
+  private readonly river = new Water(PLANKS + 0.4);
   private winner: Duelist | null = null;
 
   constructor(ctx: MinigameContext) {
-    super(ctx, { ground: '#8fd16a', scenery: { radius: 10, count: 26 } });
+    super(ctx, { ground: '#44903a', scenery: { radius: 10, count: 26 } });
     // Rio de margem a margem e o sítio de cada tábua (as tábuas aparecem à medida que se constrói).
-    const river = mesh(new THREE.BoxGeometry(PLANKS + 0.4, 0.1, 9), toonUnique('#3fa7ff', { emissive: '#1d6b8a', emissiveIntensity: 0.2 }), { cast: false, receive: true });
-    river.position.set(0, 0.02, 0);
-    this.scene.add(river);
+    // Água a sério (ondinhas e reflexos), achatada para as ondas não passarem por cima das tábuas.
+    this.river.mesh.scale.set(1, 0.3, 9 / (PLANKS + 0.4));
+    this.river.mesh.position.set(0, 0.04, 0);
+    themeWater(this.river.mesh, ctx.theme);
+    this.scene.add(this.river.mesh);
     for (const sx of [-1, 1]) {
       const bank = mesh(new THREE.BoxGeometry(0.3, 0.25, 9), surface('dirt', '#c9a26b'), { cast: false });
       bank.position.set(sx * (PLANKS / 2 + 0.25), 0.1, 0);
@@ -187,6 +192,7 @@ class BridgeWorkRun extends DuelMinigame {
 
   override update(dt: number, time: number): void {
     super.update(dt, time);
+    this.river.update(time);
     for (const b of this.builders) {
       // Anda até à última tábua (ou até à bandeira, no fim).
       const n = this.built(b);

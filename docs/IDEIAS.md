@@ -182,7 +182,7 @@ minijogo · desporto · tabuleiro · mapa · personagem · comando (telemóvel) 
 
 ---
 
-### [~] Disposição das casas única em cada mapa
+### [x] Disposição das casas única em cada mapa
 
 - **Tipo:** mapa, tabuleiro
 - **Prioridade (alta / média / baixa):**
@@ -192,7 +192,7 @@ minijogo · desporto · tabuleiro · mapa · personagem · comando (telemóvel) 
 - **Como se ganha / o que acontece no fim:**
 - **Inspirado em (jogo, vídeo, link, imagem…):**
 - **Fotos (nomes dos ficheiros em `ideias-fotos/`):**
-- **Notas do Claude:** A fazer, mapa a mapa. Ilha refeita ao estilo dos mapas do Super Mario Party Jamboree (ver ideias-fotos/ilha-colar-de-ilhotas.svg): colar de 4 ilhotas em cima de rochas (aldeia, doca, gruta, praia das conchas), com dois caminhos à volta de cada uma; cais do navio (Taberna do Navio, 3.ª loja); encosta do vulcão a norte; e a Montanha do Coqueiro ao meio, com bandeira no cume: o trilho da selva sobe da aldeia (alavanca), outra subida sai do cais do navio, e do cume desce-se para a encosta do vulcão. As casas da montanha sobem com a encosta (até 9 m). Ponte sobre a baía (maré baixa) e túnel da gruta (maré alta). 125 casas, 8 cruzamentos. Falta veres no jogo antes de eu fazer os outros mapas.
+- **Notas do Claude:** Feito nos cinco mapas. Ilha refeita ao estilo dos mapas do Super Mario Party Jamboree (ver ideias-fotos/ilha-colar-de-ilhotas.svg): colar de 4 ilhotas em cima de rochas (aldeia, doca, gruta, praia das conchas), com dois caminhos à volta de cada uma; cais do navio (Taberna do Navio, 3.ª loja); encosta do vulcão a norte; e a Montanha do Coqueiro ao meio, com bandeira no cume: o trilho da selva sobe da aldeia (alavanca), outra subida sai do cais do navio, e do cume desce-se para a encosta do vulcão. As casas da montanha sobem com a encosta (até 9 m). Ponte sobre a baía (maré baixa) e túnel da gruta (maré alta). 125 casas, 8 cruzamentos. Os outros quatro também já têm desenho próprio: **cidade** em quarteirões com degraus e uma rotunda ao meio (114 casas); **vulcão** em ferradura, com três caminhos a norte (garganta, mina, ponte de lava) e um atalho pela cratera (147); **castelo** em três andares, com claustro no pátio, salão em «8» e volta ao trono na torre (115); **parque** em trevo de quatro folhas à volta do carrossel (110). Falta veres os cinco no jogo.
 
 ---
 

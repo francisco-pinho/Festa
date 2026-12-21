@@ -54,7 +54,7 @@ class MeteorsRun extends ArenaMinigame {
   constructor(ctx: MinigameContext) {
     super(ctx);
     const floorGeo = new THREE.CylinderGeometry(R + 1, R + 1.6, 1, 48);
-    const floor = mesh(floorGeo, slab(floorGeo, surface('grass', '#7ccf5b'), surface('dirt', '#8a6a48')), { cast: false, receive: true });
+    const floor = mesh(floorGeo, slab(floorGeo, surface('grass', '#44903a'), surface('dirt', '#8a6a48')), { cast: false, receive: true });
     floor.position.y = -0.5;
     this.scene.add(floor);
     ringDecor(this.scene, ctx.rng, R + 4, 22, { ground: '#000', theme: ctx.theme });

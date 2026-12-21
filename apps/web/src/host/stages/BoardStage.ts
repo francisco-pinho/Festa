@@ -4,7 +4,7 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { getCharacter, getSpace, type Board, type SpaceType } from '@festa/game';
+import { getCharacter, getSpace, type Board, type Space, type SpaceType } from '@festa/game';
 import type { Engine, Stage } from '../three/Engine';
 import { CharacterModel, type CharacterAnim } from '../three/CharacterModel';
 import { Dice } from '../three/Dice';
@@ -15,9 +15,12 @@ import { createBoardTheme, rideCurve, type BoardTheme } from './boardThemes';
 import { CABLE_ABOVE, ELEVATOR_RISE, rideVehicle, type RideKind } from './rideVehicles';
 import { BoardObjects } from './boardObjects';
 import { PROPS, pickProp, prop } from '../three/props';
-import { spaceTile, TILE_TOP } from './spaceTiles';
+import { spaceTile, START_SCALE, tileRadius, TILE_TOP } from './spaceTiles';
 
 const HEAD_Y = 2.3;
+/** Velocidade a correr no tabuleiro (unidades/s) e cadência do 'run' que lhe corresponde sem os pés deslizarem. */
+const BOARD_RUN_SPEED = 6.5;
+const BOARD_RUN_CADENCE = 1.3;
 
 /** Estrela do pack (KayKit Platformer), centrada como a feita à mão; sem ela, a estrela em código. */
 function boardStar(size: number): THREE.Object3D {
@@ -96,6 +99,9 @@ export class BoardStage implements Stage {
   private readonly star = new THREE.Group();
   private readonly mapLabels = new THREE.Group();
   private readonly trapSprites = new Map<number, THREE.Object3D>();
+  private readonly tiles = new Map<number, THREE.Group>();
+  /** Casas assentes no terreno do Blender: normal do tampo e quanto subiram. */
+  private readonly tilts = new Map<number, { n: THREE.Vector3; lift: number }>();
   private readonly coinGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.08, 16);
   private readonly coinMat = new THREE.MeshStandardMaterial({ color: '#ffd23f', emissive: '#c98a00', emissiveIntensity: 0.5, metalness: 0.1, roughness: 0.35 });
   private mapOpen = false;
@@ -104,6 +110,8 @@ export class BoardStage implements Stage {
   private starSpaceId = 0;
   private readonly starBeam: THREE.Mesh;
   private readonly dice: Dice[] = [];
+  /** Ordem de jogo: os dados de cada um (todos ao mesmo tempo) e o número da soma. */
+  private readonly orderRolls = new Map<string, { dice: Dice[]; label: THREE.Sprite | null }>();
   private readonly floaters: Floater[] = [];
   /** Setas e legendas do cruzamento. */
   private readonly arrows = new THREE.Group();
@@ -192,18 +200,17 @@ export class BoardStage implements Stage {
   private rollGroundY = 0;
 
   /**
-   * Câmara pessoal de lançar os dados: atrás da personagem, virada para o caminho (`towards`),
-   * baixa e perto. Quem estiver ali ao lado fica transparente.
+   * Câmara pessoal de lançar os dados: já virada para o caminho (`towards`), baixa e perto. A personagem
+   * fica de costas para o caminho, de frente para a câmara; antes de andar vira-se (`turnToWalk`)
+   * e a câmara não tem de dar a volta. Quem estiver ali ao lado fica transparente.
    */
   rollView(seatId: string, towards?: { x: number; z: number }): void {
     if (this.deferWhileMap(() => this.rollView(seatId, towards))) return;
     const t = this.token(seatId);
     this.closeUpOn = false;
     this.follow = t;
-    if (towards) {
-      t.faceTowards(towards.x, towards.z);
-      this.camYaw = Math.atan2(towards.x - t.root.position.x, towards.z - t.root.position.z);
-    } else this.camYaw = t.root.rotation.y;
+    this.camYaw = towards ? Math.atan2(towards.x - t.root.position.x, towards.z - t.root.position.z) : t.root.rotation.y;
+    t.faceYaw(this.camYaw + Math.PI);
     this.camMode = 'roll';
     this.rollGroundY = t.root.position.y;
     for (const [id, o] of this.tokens) {
@@ -213,6 +220,13 @@ export class BoardStage implements Stage {
         this.hiddenForRoll.add(id);
       }
     }
+  }
+
+  /** Depois de lançar: a personagem vira-se para o caminho (a câmara fica onde está). */
+  async turnToWalk(seatId: string): Promise<void> {
+    if (this.camMode !== 'roll') return;
+    this.token(seatId).faceYaw(this.camYaw);
+    await this.engine.wait(0.45);
   }
 
   /** Câmara pessoal a seguir de perto enquanto anda as casas. */
@@ -227,7 +241,10 @@ export class BoardStage implements Stage {
   }
 
   private unfadeOthers(): void {
-    for (const id of this.hiddenForRoll) this.tokens.get(id)?.setFaded(false);
+    for (const id of this.hiddenForRoll) {
+      this.tokens.get(id)?.setFaded(false);
+      this.fadedNear.delete(id);
+    }
     this.hiddenForRoll.clear();
   }
 
@@ -271,8 +288,8 @@ export class BoardStage implements Stage {
     for (const [spaceId, ids] of bySpace) {
       const s = getSpace(this.board, spaceId);
       ids.forEach((id, i) => {
-        const offset = ids.length === 1 ? { x: 0, z: 0 } : this.slotOffset(i, ids.length);
-        const target = new THREE.Vector3(s.x + offset.x, TILE_TOP + (s.y ?? 0), s.z + offset.z);
+        const offset = s.type === 'start' ? this.startSlot(id) : ids.length === 1 ? { x: 0, z: 0 } : this.slotOffset(i, ids.length);
+        const target = new THREE.Vector3(s.x + offset.x, this.topY(s, s.x + offset.x, s.z + offset.z), s.z + offset.z);
         const root = this.token(id).root;
         if (instant) {
           root.position.copy(target);
@@ -313,7 +330,7 @@ export class BoardStage implements Stage {
     moves.length = 0;
     const me = this.token(id).root.position;
     const center = this.board.spaces.reduce((best, sp) => (Math.hypot(sp.x - me.x, sp.z - me.z) < Math.hypot(best.x - me.x, best.z - me.z) ? sp : best));
-    const y = TILE_TOP + (center.y ?? 0);
+    const y = this.topY(center);
     const others = [...this.tokens.keys()].filter((tid) => tid !== id && Math.hypot(this.token(tid).root.position.x - center.x, this.token(tid).root.position.z - center.z) < 1.8);
     this.spotlit.set(id, me.clone());
     moveTo(id, new THREE.Vector3(center.x, y, center.z));
@@ -329,38 +346,66 @@ export class BoardStage implements Stage {
     await Promise.all(moves);
   }
 
+  /**
+   * Lugar fixo de cada um na plataforma da partida: lado a lado virados para a câmara, num arco
+   * leve (as pontas à frente). Fixo por jogador, para ninguém mudar de sítio quando outro sai.
+   */
+  private startSlot(id: string): { x: number; z: number } {
+    const ids = [...this.tokens.keys()];
+    const x = (ids.indexOf(id) - (ids.length - 1) / 2) * 0.95;
+    return { x, z: 0.15 * x * x - 0.15 };
+  }
+
   private slotOffset(i: number, n: number): { x: number; z: number } {
     const a = (i / n) * Math.PI * 2;
     const r = n <= 2 ? 0.6 : n <= 4 ? 0.85 : 1.05;
     return { x: Math.cos(a) * r, z: Math.sin(a) * r };
   }
 
-  /** Salta da posição atual para o centro de uma casa. */
-  async hop(id: string, spaceId: number, duration = 0.36): Promise<void> {
+  /**
+   * Salta da posição atual para o centro de uma casa.
+   * Com `walk`, corre em vez de saltar: velocidade constante entre casas seguidas,
+   * só acelera no primeiro passo e trava no último (`walk.last`). A duração vem da distância.
+   */
+  async hop(id: string, spaceId: number, duration = 0.36, walk?: { last: boolean }): Promise<void> {
     sound.play('step', { pitch: 0.9 + Math.random() * 0.3 });
     const t = this.token(id);
     const s = getSpace(this.board, spaceId);
     const from = t.root.position.clone();
-    const to = new THREE.Vector3(s.x, TILE_TOP + (s.y ?? 0), s.z);
+    const to = new THREE.Vector3(s.x, this.topY(s), s.z);
     t.faceTowards(s.x, s.z);
     // A correr (sem voltar a parar entre casas): só para se não houver outro passo logo a seguir.
+    const first = t.anim !== 'run';
     const hopId = ((t.root.userData.hopId as number | undefined) ?? 0) + 1;
     t.root.userData.hopId = hopId;
     t.setAnim('run');
+    if (walk) {
+      t.setAnimSpeed(BOARD_RUN_CADENCE);
+      // Arranque e travagem têm metade da velocidade média: dá-lhes mais tempo.
+      const ends = (first ? 1 : 0) + (walk.last ? 1 : 0);
+      duration = (Math.hypot(to.x - from.x, to.z - from.z) / BOARD_RUN_SPEED) * (1 + ends * 0.25);
+      duration = Math.max(0.2, duration);
+    }
     const scale = t.root.scale.y;
+    const climb = Math.abs(to.y - from.y);
+    const last = walk?.last ?? true;
+    // Curvas com velocidade 1 nas pontas que continuam: sem paragens entre casas.
+    const shape = (k: number): number =>
+      !walk || (first && last) ? k * k * (3 - 2 * k) : first ? k * k * (2 - k) : last ? k * (1 + k - k * k) : k;
     await this.engine.tween(
       duration,
       (k) => {
-        const e = k * k * (3 - 2 * k); // arranca e trava suavemente
+        const e = shape(k);
         t.root.position.lerpVectors(from, to, e);
-        // Saltinho baixo a meio do passo (mais alto se a casa for noutro andar).
-        t.root.position.y = lerp(from.y, to.y, e) + Math.sin(k * Math.PI) * (0.35 + Math.abs(to.y - from.y) * 0.4);
+        // A andar: só sobe se a casa for noutro andar. Sem `walk`: saltinho baixo a meio.
+        const arc = walk ? climb * 0.5 : 0.35 + climb * 0.4;
+        t.root.position.y = lerp(from.y, to.y, e) + Math.sin(k * Math.PI) * arc;
       },
       ease.linear,
     );
-    // Aterragem: encolhe um pouco e volta, com pó nos pés.
-    this.sparkle(to.clone().setY(to.y + 0.1), '#e8dcc0', 4, 1.3);
-    void this.engine.tween(0.16, (k) => (t.root.scale.y = scale * (1 - Math.sin(k * Math.PI) * 0.12)));
+    // Aterragem (ou fim da corrida): encolhe um pouco e volta, com pó nos pés.
+    this.sparkle(to.clone().setY(to.y + 0.1), '#e8dcc0', last ? 4 : 2, last ? 1.3 : 0.8);
+    if (last) void this.engine.tween(0.16, (k) => (t.root.scale.y = scale * (1 - Math.sin(k * Math.PI) * 0.12)));
     void this.engine.wait(0.18).then(() => {
       if (t.root.userData.hopId === hopId && t.anim === 'run') t.setAnim('idle');
     });
@@ -405,7 +450,11 @@ export class BoardStage implements Stage {
   }
 
   /** A personagem salta, bate nos dados e os primeiros que ainda giram param nos valores dados. */
-  async hitDice(id: string, values: number[]): Promise<void> {
+  hitDice(id: string, values: number[]): Promise<void> {
+    return this.hitDiceOf(id, this.dice, values);
+  }
+
+  private async hitDiceOf(id: string, dice: Dice[], values: number[]): Promise<void> {
     sound.play('dice');
     const t = this.token(id);
     const base = t.root.position.y;
@@ -414,7 +463,7 @@ export class BoardStage implements Stage {
     // Cada dado vira a face para onde a câmara vai ficar (ângulo de lado e de cima).
     const cam = this.camTargetPos;
     // Só para os primeiros dados ainda a girar (um de cada vez, se vier só um valor).
-    const pending = this.dice.filter((d) => d.value === null).slice(0, values.length);
+    const pending = dice.filter((d) => d.value === null).slice(0, values.length);
     pending.forEach((d, i) => {
       const p = d.root.position;
       const yaw = Math.atan2(cam.x - p.x, cam.z - p.z);
@@ -442,6 +491,65 @@ export class BoardStage implements Stage {
     }, ease.in);
     this.clearDice();
     this.setStepCounter(id, total);
+  }
+
+  /** Ordem de jogo na plataforma da partida: `count` dados por cima da cabeça de cada um. */
+  spawnOrderDice(ids: string[], count: number): void {
+    this.clearOrderDice();
+    ids.forEach((id, n) => {
+      const p = this.token(id).root.position;
+      // Vizinhos em alturas alternadas, para os dados não se tocarem.
+      const y = p.y + HEAD_Y + 0.5 + (n % 2) * 0.75;
+      const dice = Array.from({ length: count }, (_, i) => {
+        const d = new Dice(0.6);
+        d.root.position.set(p.x + (i - (count - 1) / 2) * 0.66, y, p.z);
+        d.root.scale.setScalar(0.01);
+        void this.engine.tween(0.35, (k) => d.root.scale.setScalar(Math.max(0.01, k)), ease.backOut);
+        this.scene.add(d.root);
+        return d;
+      });
+      this.orderRolls.set(id, { dice, label: null });
+    });
+  }
+
+  hitOrderDice(id: string, values: number[]): Promise<void> {
+    return this.hitDiceOf(id, this.orderRolls.get(id)?.dice ?? [], values);
+  }
+
+  /** Os dados de um jogador juntam-se e dão lugar ao número grande da soma. */
+  async revealOrderTotal(id: string, total: number): Promise<void> {
+    const roll = this.orderRolls.get(id);
+    if (!roll || !roll.dice.length) return;
+    const from = roll.dice.map((d) => d.root.position.clone());
+    const to = from.reduce((a, v) => a.add(v), new THREE.Vector3()).divideScalar(from.length);
+    await this.engine.tween(0.35, (k) => {
+      roll.dice.forEach((d, i) => {
+        d.root.position.lerpVectors(from[i]!, to, k);
+        d.root.scale.setScalar(1 - k * 0.99);
+      });
+    }, ease.in);
+    for (const d of roll.dice) {
+      this.scene.remove(d.root);
+      d.dispose();
+    }
+    roll.dice = [];
+    roll.label = textSprite(String(total), { height: 1, color: '#ffffff', stroke: '#2f7dff' });
+    roll.label.position.copy(to);
+    this.scene.add(roll.label);
+  }
+
+  clearOrderDice(): void {
+    for (const roll of this.orderRolls.values()) {
+      for (const d of roll.dice) {
+        this.scene.remove(d.root);
+        d.dispose();
+      }
+      if (roll.label) {
+        this.scene.remove(roll.label);
+        disposeObject(roll.label);
+      }
+    }
+    this.orderRolls.clear();
   }
 
   clearDice(): void {
@@ -753,6 +861,7 @@ export class BoardStage implements Stage {
     for (const l of this.mapLabels.children) l.position.y += Math.sin(time * 3 + l.id) * 0.004;
     for (const t of this.tokens.values()) t.update(dt);
     for (const d of this.dice) d.update(dt);
+    for (const r of this.orderRolls.values()) for (const d of r.dice) d.update(dt);
     this.updateOcclusion(dt);
 
     if (this.star.visible) {
@@ -780,16 +889,17 @@ export class BoardStage implements Stage {
       const d = this.followDistance;
       if (this.camMode) {
         // Câmara pessoal: atrás da personagem, a olhar para onde ela vai (o ângulo vira suavemente).
-        const yaw = this.follow.root.rotation.y;
-        let dy = yaw - this.camYaw;
-        dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-        this.camYaw += dy * damp(this.camMode === 'walk' ? 2.2 : 4, dt);
+        // A lançar, o ângulo fica fixo no sentido do caminho (a personagem está de costas para ele).
+        if (this.camMode === 'walk') {
+          let dy = this.follow.root.rotation.y - this.camYaw;
+          dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+          this.camYaw += dy * damp(2.2, dt);
+        }
         const fx = Math.sin(this.camYaw);
         const fz = Math.cos(this.camYaw);
         if (this.camMode === 'roll') {
-          // Lançar: à frente da personagem, afastada o suficiente para caber o boneco inteiro
+          // Lançar: do lado oposto ao caminho, à frente da cara da personagem, afastada o suficiente para caber o boneco inteiro
           // (dos pés à cabeça, também no salto) e todos os dados (até 3, lado a lado, com o ressalto).
-          // Só passa para trás quando começa a andar.
           const g = this.rollGroundY;
           let top = g + HEAD_Y + 1.6;
           let half = 1.2;
@@ -803,7 +913,7 @@ export class BoardStage implements Stage {
           const tanH = tanV * this.camera.aspect;
           const midY = (top + bottom) / 2;
           const dist = Math.max(5.2, (((top - bottom) / 2) / tanV) * 1.2, (half / tanH) * 1.25);
-          this.camTargetPos.set(p.x + fx * dist + fz * 0.4, midY + dist * 0.12, p.z + fz * dist - fx * 0.4);
+          this.camTargetPos.set(p.x - fx * dist + fz * 0.4, midY + dist * 0.12, p.z - fz * dist - fx * 0.4);
           this.camTargetLook.set(p.x, midY, p.z);
         } else {
           // Andar: segue de perto, um pouco mais alta para se ver o caminho.
@@ -946,7 +1056,7 @@ export class BoardStage implements Stage {
     }
     const from = t.root.position.clone();
     const to = getSpace(this.board, toSpace);
-    const toPos = new THREE.Vector3(to.x, TILE_TOP + (to.y ?? 0), to.z);
+    const toPos = new THREE.Vector3(to.x, this.topY(to), to.z);
     this.objects.fire(fromSpace);
     sound.play('firework');
     this.floatTextAt(this.board.theme === 'volcano' ? '💨' : '💥', from.x, from.z);
@@ -1103,7 +1213,7 @@ export class BoardStage implements Stage {
     const t = this.token(id);
     const to = getSpace(this.board, toSpace);
     const from = t.root.position.clone();
-    const toPos = new THREE.Vector3(to.x, TILE_TOP + (to.y ?? 0), to.z);
+    const toPos = new THREE.Vector3(to.x, this.topY(to), to.z);
     const metro = kind === 'metro';
     const color = metro ? '#7dffe9' : '#8a6a4a';
     t.faceYaw(Math.atan2(toPos.x - from.x, toPos.z - from.z), true);
@@ -1161,7 +1271,7 @@ export class BoardStage implements Stage {
     const t = this.token(id);
     const fromPos = t.root.position.clone();
     const to = getSpace(this.board, toSpace);
-    const toPos = new THREE.Vector3(to.x, TILE_TOP + (to.y ?? 0), to.z);
+    const toPos = new THREE.Vector3(to.x, this.topY(to), to.z);
     const curve = rideCurve(fromPos, toPos, kind);
     const v = rideVehicle(kind);
     const lift = kind === 'elevator';
@@ -1246,7 +1356,7 @@ export class BoardStage implements Stage {
   setTraps(traps: Record<number, string>): void {
     for (const [id, sprite] of this.trapSprites) {
       if (!traps[id]) {
-        this.scene.remove(sprite);
+        sprite.removeFromParent();
         disposeObject(sprite);
         this.trapSprites.delete(id);
       }
@@ -1254,11 +1364,11 @@ export class BoardStage implements Stage {
     for (const key of Object.keys(traps)) {
       const id = Number(key);
       if (this.trapSprites.has(id)) continue;
-      const s = getSpace(this.board, id);
       const trap = bearTrap();
-      trap.position.set(s.x + 0.55, 0.22 + (s.y ?? 0), s.z + 0.55);
+      // Presa à casa: inclina com ela.
+      trap.position.set(0.55, 0.22, 0.55);
       trap.rotation.y = Math.random() * Math.PI * 2;
-      this.scene.add(trap);
+      this.tiles.get(id)!.add(trap);
       this.trapSprites.set(id, trap);
       // Aparece a saltar do chão.
       trap.scale.setScalar(0.01);
@@ -1424,7 +1534,13 @@ export class BoardStage implements Stage {
           });
         }
       }
+      // Copas e adereços colados à própria câmara (ficavam a encher um canto do ecrã).
+      this.occluderBoxes.forEach((box, i) => {
+        const o = this.occluders[i]!;
+        if (o.visible && box.distanceToPoint(this.camera.position) < 1.6) this.occluding.add(o);
+      });
       for (const o of this.occluding) if (!this.fading.has(o)) this.fading.set(o, 1);
+      this.fadeTokensNearCamera();
     }
     for (const [o, op] of this.fading) {
       const target = this.occluding.has(o) ? 0.28 : 1;
@@ -1433,6 +1549,30 @@ export class BoardStage implements Stage {
       this.setOpacity(o, done ? 1 : next);
       if (done) this.fading.delete(o);
       else this.fading.set(o, next);
+    }
+  }
+
+  /** Outras personagens coladas à câmara ou entre ela e quem joga: ficam transparentes (a cabeça enchia o ecrã). */
+  private readonly fadedNear = new Set<string>();
+  private fadeTokensNearCamera(): void {
+    const cam = this.camera.position;
+    const f = this.follow;
+    const target = f ? f.root.position.clone().setY(f.root.position.y + 1.2) : null;
+    const ray = new THREE.Ray();
+    const sphere = new THREE.Sphere(new THREE.Vector3(), 0.75);
+    if (target) ray.set(cam, target.clone().sub(cam).normalize());
+    const along = target ? cam.distanceTo(target) : 0;
+    for (const [id, t] of this.tokens) {
+      if (t === f || this.hiddenForRoll.has(id)) continue;
+      sphere.center.copy(t.root.position).setY(t.root.position.y + 1);
+      const near = sphere.center.distanceTo(cam) < 3.4;
+      // Raio largo (1,5): na partida a fila de personagens tapa o fundo do ecrã sem tocar no raio estreito.
+      const between = !!target && ray.distanceToPoint(sphere.center) < 1.5 && sphere.center.distanceTo(cam) < along - 0.5;
+      const want = near || between;
+      if (want === this.fadedNear.has(id)) continue;
+      t.setFaded(want);
+      if (want) this.fadedNear.add(id);
+      else this.fadedNear.delete(id);
     }
   }
 
@@ -1465,7 +1605,69 @@ export class BoardStage implements Stage {
     for (const s of this.board.spaces) {
       const tile = spaceTile(s.type);
       tile.position.set(s.x, s.y ?? 0, s.z);
+      if (s.type === 'start') tile.scale.set(START_SCALE, 1, START_SCALE);
       this.scene.add(tile);
+      this.tiles.set(s.id, tile);
+    }
+    void this.theme.ground?.then((g) => g && this.seatSpaces(g));
+  }
+
+  /** Altura do tampo da casa `s` no ponto (x, z) (inclinado como o terreno). */
+  private topY(s: Space, x = s.x, z = s.z): number {
+    const t = this.tilts.get(s.id);
+    const y = s.y ?? 0;
+    if (!t) return y + TILE_TOP;
+    return y + t.lift + (TILE_TOP - t.n.x * (x - s.x) - t.n.z * (z - s.z)) / t.n.y;
+  }
+
+  /**
+   * Assenta as casas no terreno do Blender: cada uma fica com a inclinação do chão debaixo dela
+   * (o plano que melhor passa pelos vértices) e sobe o que for preciso para nenhum bocado ficar
+   * enterrado (onde o caminho muda de declive o chão dobra). Quem já lá está acompanha a casa.
+   */
+  private seatSpaces(ground: THREE.Mesh): void {
+    const pos = ground.geometry.attributes.position!;
+    ground.updateWorldMatrix(true, false);
+    const verts = Array.from({ length: pos.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(ground.matrixWorld));
+    const up = new THREE.Vector3(0, 1, 0);
+    this.objects.seat(ground);
+    for (const s of this.board.spaces) {
+      if (s.zone === 'bridge') continue; // assenta nas tábuas, não na praia que está por baixo
+      const reach = tileRadius(s.type) * 1.06; // borda de baixo do corpo
+      const o = new THREE.Vector3(s.x, s.y ?? 0, s.z);
+      // Só o chão à altura da casa (não o fundo do mar debaixo das pontes).
+      const pts = verts.filter((v) => Math.abs(v.x - o.x) < reach && Math.abs(v.z - o.z) < reach && Math.hypot(v.x - o.x, v.z - o.z) < reach && Math.abs(v.y - o.y) < 1);
+      if (pts.length < 4) continue;
+      // Mínimos quadrados: plano y = a + b·x + c·z, com normal (−b, 1, −c).
+      const m = pts.reduce((acc, v) => acc.add(v), new THREE.Vector3()).divideScalar(pts.length);
+      let xx = 0;
+      let zz = 0;
+      let xz = 0;
+      let xy = 0;
+      let zy = 0;
+      for (const v of pts) {
+        const dx = v.x - m.x;
+        const dy = v.y - m.y;
+        const dz = v.z - m.z;
+        xx += dx * dx;
+        zz += dz * dz;
+        xz += dx * dz;
+        xy += dx * dy;
+        zy += dz * dy;
+      }
+      const det = xx * zz - xz * xz;
+      if (det < 1e-6) continue;
+      const n = new THREE.Vector3(-(xy * zz - zy * xz) / det, 1, -(zy * xx - xy * xz) / det).normalize();
+      const lift = Math.max(0, ...pts.map((v) => v.clone().sub(o).dot(n))) / n.y;
+      const tile = this.tiles.get(s.id)!;
+      tile.quaternion.setFromUnitVectors(up, n);
+      tile.position.y = o.y + lift;
+      this.tilts.set(s.id, { n, lift });
+    }
+    for (const t of this.tokens.values()) {
+      const p = t.root.position;
+      const s = this.board.spaces.find((sp) => Math.hypot(sp.x - p.x, sp.z - p.z) < tileRadius(sp.type));
+      if (s) p.y = this.topY(s, p.x, p.z);
     }
   }
 }

@@ -291,7 +291,7 @@ function renderJoin(error = ''): void {
   $('#bar').hidden = true;
   setView(`
     <form id="join" class="card" autocomplete="off">
-      <h1>FESTA</h1>
+      <h1><img class="join-logo" src="${import.meta.env.BASE_URL}img/logo.webp" alt="Festa" /></h1>
       <label>Código da sala
         <input id="code" maxlength="${ROOM_CODE_LENGTH}" autocapitalize="characters" spellcheck="false"
                inputmode="text" placeholder="ABCD" required />

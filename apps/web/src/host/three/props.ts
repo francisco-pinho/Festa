@@ -199,6 +199,7 @@ export const PROPS = {
   park: [
     ...K('kaykit-medieval', ['building_market_red', 'building_market_blue', 'building_market_yellow', 'building_market_green', 'building_stage_A']),
     'kaykit-mixed1/circus_tent',
+    'kaykit-mixed2/ornate_mirror',
     ...K('kaykit-platformer', ['arch_wide_red', 'arch_wide_blue']),
     ...K('kaykit-holiday', ['train_locomotive', 'train_wagon', 'train_tender_presents_A']),
     ...F.trees.slice(0, 6),
@@ -213,10 +214,10 @@ export const PROPS = {
     ...K('kaykit-medieval', ['building_well_blue', 'building_market_blue', 'building_market_green', 'building_market_red', 'building_market_yellow', 'flag_red', 'flag_blue']),
     ...K('kaykit-dungeon', [
       'banner_patternA_red', 'banner_patternB_red', 'banner_triple_red', 'torch_lit', 'torch_mounted', 'wall', 'wall_archedwindow_open', 'wall_shelves',
-      'pillar_decorated', 'column', 'chair', 'shelves', 'candle_triple', 'table_long_tablecloth_decorated_A', 'table_medium_tablecloth_decorated_B',
+      'pillar_decorated', 'column', 'chair', 'candle_triple', 'table_long_tablecloth_decorated_A', 'table_medium_tablecloth_decorated_B',
       'crates_stacked', 'box_stacked', 'chest', 'trunk_large_A', 'keg_decorated', 'barrel_large', 'barrel_small_stack', 'sword_shield',
     ]),
-    ...K('kaykit-halloween', ['fence_gate', 'coffin_decorated', 'skull_candle', 'candle_triple', 'pumpkin_orange_jackolantern', 'lantern_standing', 'ribcage']),
+    ...K('kaykit-halloween', ['fence_gate', 'crypt', 'gravestone', 'grave_B', 'gravemarker_A', 'tree_dead_medium', 'tree_dead_large', 'coffin_decorated', 'skull_candle', 'candle_triple', 'pumpkin_orange_jackolantern', 'lantern_standing', 'ribcage']),
     ...K('kaykit-mixed2', ['ornate_mirror']),
   ],
   /** Natal / neve. */
@@ -250,7 +251,7 @@ export const MINIGAME_PROPS: readonly string[] = [
 export const THEME_PROPS: Record<string, readonly string[]> = {
   island: [...BOARD_COMMON, ...MARKET_STALLS, ...PROPS.palms, ...PROPS.sandRocks, ...PROPS.beach, ...PROPS.islandHuts, ...PROPS.tallRocks, ...PROPS.ships, ...PROPS.pirateBits, ...PROPS.plants, ...PROPS.rocks, ...PROPS.pebbles, ...PROPS.trees, ...PROPS.fantasyProps],
   city: [...BOARD_COMMON, ...PROPS.buildings, ...PROPS.cars, ...PROPS.street, ...PROPS.trees.slice(0, 5), ...PROPS.plants.slice(0, 2), 'kaykit-city/watertower'],
-  volcano: [...BOARD_COMMON, ...PROPS.tallRocks, ...PROPS.rocks, ...PROPS.mountains, ...PROPS.camp, ...PROPS.deadTrees, ...PROPS.pebbles, ...PROPS.fences, ...MARKET_STALLS, 'kaykit-medieval/building_mine_red', 'kaykit-halloween/post_lantern'],
+  volcano: [...BOARD_COMMON, ...PROPS.tallRocks, ...PROPS.rocks, ...PROPS.camp, ...PROPS.deadTrees, ...PROPS.pebbles, ...PROPS.fences, ...MARKET_STALLS, 'kaykit-medieval/building_mine_red', 'kaykit-halloween/post_lantern'],
   castle: [...BOARD_COMMON, ...PROPS.castleKit, ...PROPS.fantasyProps],
   park: [...BOARD_COMMON, ...PROPS.park, ...PROPS.minigolf, ...PROPS.food, ...PROPS.trees, ...PROPS.plants, ...PROPS.fantasyProps, 'kaykit-city/streetlight'],
   golf: [...PROPS.trees, ...PROPS.pines, ...PROPS.treesFall,...PROPS.plants, ...PROPS.rocks, ...PROPS.pebbles, ...PROPS.natureBits, ...PROPS.medievalNature],

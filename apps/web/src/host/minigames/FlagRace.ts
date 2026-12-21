@@ -40,7 +40,7 @@ class FlagRaceRun extends DuelMinigame {
   private winner: Duelist | null = null;
 
   constructor(ctx: MinigameContext) {
-    super(ctx, { ground: '#8fd16a', scenery: { radius: 17, count: 34 } });
+    super(ctx, { ground: '#44903a', scenery: { radius: 17, count: 34 } });
     // Pista: duas faixas vermelhas com linhas brancas, partida e meta.
     for (const z of LANE_Z) {
       const lane = mesh(new THREE.BoxGeometry(FINISH - START + 4, 0.04, 2.2), surface('tartan', '#c8503a'), { cast: false, receive: true });
@@ -79,7 +79,7 @@ class FlagRaceRun extends DuelMinigame {
       d.model.faceYaw(Math.PI / 2, true);
       this.runners.push({ d, z, x: START, v: 0, last: null, air: 0, trip: 0, passed: 0, botNext: 0.3, botJumped: -1 });
     });
-    this.camera.position.set(START + 4, 4.5, 11);
+    this.camera.position.set(START + 4, 7.5, 11); // alta o bastante para as duas pistas não ficarem uma atrás da outra
     this.camera.lookAt(START + 4, 0.8, 0);
   }
 

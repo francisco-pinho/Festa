@@ -6,6 +6,7 @@
  */
 import * as THREE from 'three';
 import { getSpace, type Board } from '@festa/game';
+import { TERRAIN_GRASS_SHADE } from '../three/nature';
 
 /** Relógio partilhado pelos materiais com vento. */
 const wind = { value: 0 };
@@ -199,7 +200,7 @@ export function addTerrainGrass(board: Board, group: THREE.Group, terrain: THREE
     p.x += (r() - 0.5) * 0.6;
     p.z += (r() - 0.5) * 0.6;
     if (sparse(p.x, p.z, r) || nearPath(board, segs, p.x, p.z)) continue;
-    addTuft(mats, colors, p, c, r);
+    addTuft(mats, colors, p, c.clone().multiplyScalar(TERRAIN_GRASS_SHADE), r);
   }
   return grassMesh(group, mats, colors);
 }

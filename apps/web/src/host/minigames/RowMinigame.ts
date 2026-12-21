@@ -23,6 +23,8 @@ export interface Rower {
   alive: boolean;
   /** Quando saiu (para desempatar: se ninguém sobrar, ganha o último a sair). */
   outAt?: number;
+  /** Nome por cima da cabeça. */
+  label?: THREE.Sprite;
 }
 
 export abstract class RowMinigame implements MinigameRun {
@@ -34,6 +36,8 @@ export abstract class RowMinigame implements MinigameRun {
   protected ended = false;
   protected abstract readonly duration: number;
   private readonly floaters: { sprite: THREE.Sprite; life: number }[] = [];
+  /** Distância entre vizinhos na fila. */
+  protected readonly spacing: number;
 
   constructor(
     protected readonly ctx: MinigameContext,
@@ -41,11 +45,11 @@ export abstract class RowMinigame implements MinigameRun {
   ) {
     setupSky(this.scene, { fog: [60, 170] });
     if (opts.ground !== null) {
-      const ground = mesh(new THREE.CircleGeometry(70, 48), surface(opts.floor ?? 'grass', opts.ground ?? '#8fd16a'), { cast: false, receive: true });
+      const ground = mesh(new THREE.CircleGeometry(70, 48), surface(opts.floor ?? 'grass', opts.ground ?? '#44903a'), { cast: false, receive: true });
       ground.rotation.x = -Math.PI / 2;
       this.scene.add(ground);
     }
-    const spacing = opts.spacing ?? 2.2;
+    const spacing = (this.spacing = opts.spacing ?? 2.2);
     const n = ctx.seats.length;
     ctx.seats.forEach((seat, i) => {
       const model = new CharacterModel(getCharacter(seat.characterId));
@@ -64,7 +68,7 @@ export abstract class RowMinigame implements MinigameRun {
         model.root.add(ring);
       }
       this.scene.add(model.root);
-      this.row.push({ seat, model, x, alive: true });
+      this.row.push({ seat, model, x, alive: true, label });
     });
     if (opts.decor !== false) ringDecor(this.scene, ctx.rng, Math.max(10, (n * spacing) / 2 + 6), 26, { theme: ctx.theme });
     const width = n * spacing;
@@ -74,6 +78,27 @@ export abstract class RowMinigame implements MinigameRun {
 
   start(): void {
     this.running = true;
+  }
+
+  /**
+   * Recua a câmara (sem mudar para onde olha) até a fila toda caber no ecrã: com 8 a 10
+   * jogadores, as câmaras fixas dos minijogos deixavam as pontas de fora.
+   */
+  protected fitRow(target: THREE.Vector3, y = 1.2, z = 0): void {
+    const half = ((this.row.length - 1) / 2) * this.spacing + 1;
+    const off = this.camera.position.clone().sub(target);
+    const p = new THREE.Vector3();
+    this.camera.lookAt(target);
+    for (let k = 0; k < 80; k++) {
+      this.camera.updateMatrixWorld();
+      const l = p.set(-half, y, z).project(this.camera).x;
+      const r = p.set(half, y, z).project(this.camera).x;
+      // abs: com a câmara virada para trás (pesca) a esquerda do mundo fica à direita do ecrã.
+      if (Math.abs(l) < 0.92 && Math.abs(r) < 0.92) return;
+      off.multiplyScalar(1.04);
+      this.camera.position.copy(target).add(off);
+      this.camera.lookAt(target);
+    }
   }
 
   get finished(): boolean {

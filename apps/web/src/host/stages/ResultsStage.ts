@@ -11,6 +11,7 @@ import { CharacterModel } from '../three/CharacterModel';
 import { coinMaterials } from '../three/coinArt';
 import { disposeObject, mesh, textSprite, toonUnique } from '../three/materials';
 import { prop } from '../three/props';
+import { iris } from '../ui/iris';
 
 export interface ResultEntry {
   id: string;
@@ -31,6 +32,10 @@ export class ResultsStage implements Stage {
   private readonly center = new THREE.Vector3();
   private readonly back = new THREE.Vector3();
   private orbit = 0;
+  /** Distância da câmara: cresce com o número de jogadores para caberem todos. */
+  private readonly dist: number;
+  /** Objetos do cenário entre a câmara e o pódio, escondidos enquanto o pódio está à vista. */
+  private readonly hidden: THREE.Object3D[] = [];
   private readonly coins: { m: THREE.Object3D; from: THREE.Vector3; to: THREE.Vector3; t: number; delay: number }[] = [];
   private readonly coinGeo = new THREE.CylinderGeometry(0.25, 0.25, 0.06, 16);
   private readonly coinMat = coinMaterials(false);
@@ -53,9 +58,15 @@ export class ResultsStage implements Stage {
     this.scene.add(this.group);
     // Ordem no pódio: 1.º ao meio, 2.º à esquerda, 3.º à direita, 4.º mais à esquerda…
     const sorted = [...entries].sort((a, b) => a.place - b.place);
-    const slots = [0, -1, 1, -2, 2, -3, 3, -4];
+    const slot = (i: number) => (i === 0 ? 0 : i % 2 ? -Math.ceil(i / 2) : i / 2);
+    const SPACING = 1.9;
+    const halfSpan = Math.ceil((sorted.length - 1) / 2) * SPACING + 1.3;
+    // Meia largura visível a 16:9 com fov 42 ≈ 0,62 × distância (com margem).
+    this.dist = Math.max(9, halfSpan / 0.55);
     sorted.forEach((e, i) => {
-      const x = (slots[i] ?? i) * 1.9;
+      const x = slot(i) * SPACING;
+      // Vizinhos alternam a altura dos letreiros para não ficarem uns por cima dos outros.
+      const lift = sorted.length > 4 && i % 2 ? 0.55 : 0;
       const h = STEP_H[Math.min(3, e.place - 1)]!;
       const step = mesh(new THREE.BoxGeometry(1.7, h, 1.7), toonUnique(STEP_COLORS[Math.min(3, e.place - 1)]!));
       step.position.set(x, h / 2, 0);
@@ -68,7 +79,7 @@ export class ResultsStage implements Stage {
       model.setHighlight(getCharacter(e.characterId).color, 0.5, true);
       model.setAnim(e.place === 1 ? 'cheer' : e.place === sorted[sorted.length - 1]!.place && sorted.length > 1 ? 'sad' : 'idle');
       const label = textSprite(e.name, { height: 0.45, color: '#ffffff', stroke: '#1d1433' });
-      label.position.y = 2.7;
+      label.position.y = 2.7 + lift;
       model.root.add(label);
       this.group.add(model.root);
       this.models.push(model);
@@ -83,13 +94,53 @@ export class ResultsStage implements Stage {
       }
       // Total por cima (aparece depois das moedas).
       const tot = textSprite(e.gained ? `+${e.gained} 🪙 → ${e.total}` : `🪙 ${e.total}`, { height: 0.45, color: e.gained ? '#ffd23f' : '#d9dde3', stroke: '#1d1433' });
-      tot.position.set(x, h + 3.3, 0);
+      tot.position.set(x, h + 3.3 + lift, 0);
       tot.visible = false;
       tot.userData.showAt = 1.2 + Math.min(12, e.gained) * 0.12 + i * 0.15 + 0.4;
       this.group.add(tot);
     });
-    this.camera.position.copy(this.center).addScaledVector(this.back, 9).setY(3.4);
+    this.camera.position.copy(this.center).addScaledVector(this.back, this.dist).setY(this.camY);
     this.camera.lookAt(this.center.x, 1.6, this.center.z);
+    this.hideOccluders(halfSpan);
+  }
+
+  private get camY(): number {
+    return 3.4 + (this.dist - 9) * 0.25;
+  }
+
+  /** Esconde árvores, caixas e afins do minijogo que ficariam à frente da câmara (o chão e as peças grandes ficam). */
+  private hideOccluders(halfSpan: number): void {
+    this.group.updateMatrixWorld(true);
+    const inv = new THREE.Matrix4().copy(this.group.matrixWorld).invert();
+    const box = new THREE.Box3();
+    const size = new THREE.Vector3();
+    const c = new THREE.Vector3();
+    this.scene.traverse((o) => {
+      if (!o.visible) return;
+      let p: THREE.Object3D | null = o;
+      while (p) {
+        if (p === this.group) return;
+        p = p.parent;
+      }
+      // Letreiros do minijogo («estava aqui!», «Passaram 11 ovelhas»…) ficavam por cima dos nomes.
+      if (o instanceof THREE.Sprite) {
+        o.visible = false;
+        this.hidden.push(o);
+        return;
+      }
+      if (!(o instanceof THREE.Mesh) || o instanceof THREE.InstancedMesh) return;
+      box.setFromObject(o);
+      if (box.isEmpty()) return;
+      box.getSize(size);
+      if (Math.max(size.x, size.z) > 6 || box.min.y > 6) return;
+      box.getCenter(c).applyMatrix4(inv);
+      // Frente do pódio (z > 0, para o lado da câmara), dentro do cone da câmara (com a oscilação).
+      const z = c.z;
+      if (z < 1.4 || z > this.dist + 1.5) return;
+      if (Math.abs(c.x) > halfSpan + 1 + z * 0.35) return;
+      o.visible = false;
+      this.hidden.push(o);
+    });
   }
 
   private clock = 0;
@@ -111,25 +162,29 @@ export class ResultsStage implements Stage {
     }
     for (const o of this.group.children) if (o.userData.showAt !== undefined && this.clock > o.userData.showAt) o.visible = true;
     // Câmara a rodar devagar à volta do pódio.
-    this.orbit = Math.sin(this.clock * 0.35) * 0.35;
+    this.orbit = Math.sin(this.clock * 0.35) * (this.dist > 9 ? 0.15 : 0.35);
     const a = Math.atan2(this.back.x, this.back.z) + this.orbit;
-    this.camera.position.set(this.center.x + Math.sin(a) * 9, 3.4, this.center.z + Math.cos(a) * 9);
+    this.camera.position.set(this.center.x + Math.sin(a) * this.dist, this.camY, this.center.z + Math.cos(a) * this.dist);
     this.camera.lookAt(this.center.x, 1.7, this.center.z);
   }
 
   /** Engine: o cenário é do minijogo (quem o criou é que o liberta). */
   dispose(): void {
+    for (const o of this.hidden) o.visible = true;
     for (const m of this.models) m.dispose();
     this.scene.remove(this.group);
     disposeObject(this.group);
     this.coinGeo.dispose();
   }
 
-  static async show(engine: Engine, scene: THREE.Scene, view: THREE.PerspectiveCamera, entries: ResultEntry[], seconds: number): Promise<void> {
+  /** Abre a íris (se quem chamou a fechou) e, no fim, deixa-a fechada para a troca seguinte. */
+  static async show(engine: Engine, scene: THREE.Scene, view: THREE.PerspectiveCamera, entries: ResultEntry[], until: () => Promise<void>): Promise<void> {
     const stage = new ResultsStage(scene, view, entries);
     engine.setStage(stage, false);
+    await iris.open(engine);
     sound.play('cheer', { vol: 0.6 });
-    await engine.wait(seconds);
+    await until();
+    await iris.close();
     stage.dispose();
   }
 }

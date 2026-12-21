@@ -43,12 +43,29 @@ function distToSegment(px: number, pz: number, a: Space, b: Space): number {
   return Math.hypot(px - (a.x + t * dx), pz - (a.z + t * dz));
 }
 
+/** Estante com livros (a da passagem secreta e as da biblioteca do castelo). Virada para +Z. */
+export function bookcase(): THREE.Group {
+  const shelf = new THREE.Group();
+  const body = mesh(new THREE.BoxGeometry(2.3, 3, 0.6), toon('#5a3a22'));
+  body.position.y = 1.5;
+  shelf.add(body);
+  const colors = ['#c0392b', '#2f7dff', '#25c26b', '#ffd23f', '#7b3fd1'];
+  for (let row = 0; row < 3; row++)
+    for (let i = 0; i < 7; i++) {
+      const book = mesh(new THREE.BoxGeometry(0.22, 0.6 + ((i * 7 + row) % 3) * 0.08, 0.4), toon(colors[(i + row) % colors.length]!), { cast: false });
+      book.position.set(-0.85 + i * 0.28, 0.55 + row * 0.9, 0.12);
+      shelf.add(book);
+    }
+  return shelf;
+}
+
 export class BoardObjects {
   readonly group = new THREE.Group();
   private readonly barriers: Barrier[] = [];
   private readonly levers = new Map<number, { stick: THREE.Object3D; target: number }>();
   private readonly tolls = new Map<string, { arm: THREE.Object3D; target: number; label: THREE.Sprite; cost: number; at: THREE.Vector3 }>();
   private readonly cannons = new Map<number, { obj: THREE.Object3D; kick: number; jet: THREE.Mesh | null }>();
+  private bank: THREE.Group | null = null;
   private bankLabel: THREE.Sprite | null = null;
   private bankAt = new THREE.Vector3();
 
@@ -100,30 +117,15 @@ export class BoardObjects {
     const isTunnel = this.board.tunnels.some((t) => t.from === gate.from && t.to === gate.to);
     if (isTunnel) {
       // Estante que desliza e mostra uma porta escura (passagem secreta).
-      const { dir } = frame(a, b);
       const g = new THREE.Group();
       const hole = mesh(new THREE.BoxGeometry(1.8, 2.6, 0.1), toon('#0d0718'), { cast: false });
       hole.position.set(0, 1.3, -0.1);
-      const shelf = new THREE.Group();
-      // Estante do pack (KayKit Dungeon); sem ela, a estante com livros feita à mão.
-      const packShelf = prop('kaykit-dungeon/shelves', { height: 2.9 });
-      if (packShelf) shelf.add(packShelf);
-      else {
-        const body = mesh(new THREE.BoxGeometry(2.3, 3, 0.6), toon('#5a3a22'));
-        body.position.y = 1.5;
-        shelf.add(body);
-        const colors = ['#c0392b', '#2f7dff', '#25c26b', '#ffd23f', '#7b3fd1'];
-        for (let row = 0; row < 3; row++)
-          for (let i = 0; i < 7; i++) {
-            const book = mesh(new THREE.BoxGeometry(0.22, 0.6 + ((i * 7 + row) % 3) * 0.08, 0.4), toon(colors[(i + row) % colors.length]!), { cast: false });
-            book.position.set(-0.85 + i * 0.28, 0.55 + row * 0.9, 0.12);
-            shelf.add(book);
-          }
-      }
+      const shelf = bookcase();
       g.add(hole, shelf);
-      // Atrás da casa, de costas para o caminho de onde se vem.
-      g.position.set(a.x - dir.x * 0.1 + dir.y * 2, y, a.z - dir.y * 0.1 - dir.x * 2);
-      g.rotation.y = Math.atan2(-dir.y, dir.x);
+      // Ao lado da casa, virada para ela.
+      const { pos, out } = this.beside(a, 2.2);
+      g.position.set(pos.x, y, pos.y);
+      g.rotation.y = Math.atan2(-out.x, -out.y);
       this.group.add(g);
       this.barriers.push({ gate, moving: shelf, kind: 'bookcase', target: 0 });
       return;
@@ -153,7 +155,7 @@ export class BoardObjects {
 
   private buildLever(spaceId: number): void {
     const s = getSpace(this.board, spaceId);
-    const { pos, out } = this.beside(s, 1.8);
+    const { pos, out } = this.beside(s, 2.15);
     const g = new THREE.Group();
     g.position.set(pos.x, s.y ?? 0, pos.y);
     g.rotation.y = Math.atan2(out.x, out.y);
@@ -270,8 +272,8 @@ export class BoardObjects {
     g.position.set(pos.x, s.y ?? 0, pos.y);
     g.rotation.y = Math.atan2(-out.x, -out.y);
     g.scale.setScalar(0.85);
-    const base = mesh(new THREE.BoxGeometry(3, 0.3, 2.2), toon('#e9e2d0'), { receive: true });
-    base.position.y = 0.15;
+    const base = mesh(new THREE.BoxGeometry(3, 1.6, 2.2), toon('#e9e2d0'), { receive: true });
+    base.position.y = -0.5; // desce abaixo do chão: num declive não fica nenhum canto no ar
     const body = mesh(new THREE.BoxGeometry(2.6, 1.9, 1.8), toon('#f4efe2'));
     body.position.y = 1.25;
     const roof = mesh(new THREE.ConeGeometry(2.1, 0.9, 4), toon('#c9a227'));
@@ -292,8 +294,28 @@ export class BoardObjects {
     coin.position.set(0, 2.45, 0.75);
     g.add(coin);
     this.group.add(g);
+    this.bank = g;
     this.bankAt.set(g.position.x, (s.y ?? 0) + 4, g.position.z);
     this.setBank(0);
+  }
+
+  /** Assenta no terreno do Blender o que está ao lado das casas (o chão aí pode ser mais baixo ou mais alto). */
+  seat(ground: THREE.Mesh): void {
+    const ray = new THREE.Raycaster();
+    const down = new THREE.Vector3(0, -1, 0);
+    for (const o of this.group.children) {
+      if ((o as THREE.Sprite).isSprite) continue;
+      const p = o.position;
+      const ys = [[0, 0], [0.9, 0], [-0.9, 0], [0, 0.9], [0, -0.9]].flatMap(([dx, dz]) => {
+        ray.set(new THREE.Vector3(p.x + dx!, p.y + 20, p.z + dz!), down);
+        const y = ray.intersectObject(ground, false)[0]?.point.y;
+        return y !== undefined && Math.abs(y - p.y) < 2 ? [y] : [];
+      });
+      if (ys.length) p.y = ys.reduce((a, y) => a + y, 0) / ys.length;
+    }
+    if (!this.bank) return;
+    this.bankAt.y = this.bank.position.y + 4;
+    this.bankLabel?.position.copy(this.bankAt);
   }
 
   // ── Estado ──────────────────────────────────────────────

@@ -7,6 +7,7 @@
  */
 import { sound } from '../audio/Sound';
 import { narrator } from '../audio/Narrator';
+import { iris } from '../ui/iris';
 import { MINIGAME_PROPS, THEME_PROPS, loadProps } from '../three/props';
 import * as THREE from 'three';
 import {
@@ -132,6 +133,8 @@ export class PartyFlow {
     return this.state;
   }
   private lastMinigame: string | null = null;
+  /** Ronda do último duelo por chegada à mesma casa. */
+  private duelRound = -1;
   /** Minijogos já jogados nesta festa (para não repetir enquanto houver outros). */
   private readonly playedMinigames = new Set<string>();
   /** Lugares do último minijogo (grupos do melhor para o pior), para o prémio por lugar. */
@@ -139,6 +142,8 @@ export class PartyFlow {
   private mapOpen = false;
   /** Quem está a jogar agora (destacado no mapa dos telemóveis). */
   private activeId: string | null = null;
+  /** Quantos já jogaram nesta ronda (a barra de turnos põe-nos depois do minijogo). */
+  private turnIdx = 0;
   /** Telemóveis que estão a mostrar o mapa (e com que mensagem): atualizam-se a cada casa. */
   /** Apostas do duelo a decorrer (quem está de fora → em quem apostou) e se ainda estão abertas. */
   private duelBets: Map<string, string> | null = null;
@@ -250,8 +255,13 @@ export class PartyFlow {
   }
 
   private scoreboard(activeId: string | null = null): void {
-    // Ordenado pela classificação atual (1.º lugar em cima).
-    const entries: ScoreEntry[] = ranking(this.state).map(({ player: p, rank }) => {
+    // Barra pela ordem de jogo, a rodar: quem joga, os próximos, o minijogo e depois quem já jogou nesta ronda.
+    const s = this.state;
+    const rankOf = new Map(ranking(s).map((r) => [r.player.id, r.rank]));
+    const done = Math.min(this.turnIdx, s.players.length);
+    const order = [...s.players.slice(done), ...s.players.slice(0, done)];
+    const entries: ScoreEntry[] = order.map((p) => {
+      const rank = rankOf.get(p.id);
       const hp = this.ctl.hubPlayer(this.seat(p.id));
       return {
         rank,
@@ -270,7 +280,9 @@ export class PartyFlow {
           : p.items.map((i) => ITEMS[i].emoji).join('') || undefined,
       };
     });
-    this.hud.setScoreboard(entries);
+    // Depois da última ronda já não há minijogo pela frente.
+    const playing = s.round <= s.totalRounds;
+    this.hud.setScoreboard(entries, { minigameAt: playing ? s.players.length - done : undefined, last: s.round === s.totalRounds });
     this.pushStatus();
   }
 
@@ -308,6 +320,7 @@ export class PartyFlow {
       this.rng,
     );
     const state = this.state;
+    await iris.close();
     await loadProps(THEME_PROPS[board.theme] ?? []);
     // Música do tabuleiro (cada mapa tem a sua).
     sound.boardTheme = board.theme;
@@ -318,30 +331,34 @@ export class PartyFlow {
     this.stage.setBank(state.bank);
     await this.arrangeAll(true);
     this.stage.overview();
+    await iris.open(this.engine);
     this.scoreboard();
+    // Deixa ver o mapa antes de começar a explicação.
+    await this.wait(1.2);
     for (const s of this.d.seats) this.ctl.setLayout(s, { kind: 'pad', title: 'Bem-vindos à festa!', sub: 'Ouve a explicação no ecrã grande', stick: 'none', buttons: { minus: 'Saltar' } });
-    void this.hud.banner(board.name, { sub: board.description, hold: 3.2 });
+    void this.hud.banner(board.name, { sub: board.description, hold: 4.5 });
     await narrator.say([
       `Bem-vindos à festa no mapa ${board.name}!`,
       `Em cada ronda, cada um lança os dados com o botão A, ou abanando o telemóvel, e anda pelo tabuleiro.`,
       'As casas azuis dão moedas e as vermelhas tiram. Há casas de sorte, de azar, de itens e de eventos.',
       `O objetivo é juntar estrelas: quando passares pela estrela com ${RULES.starCost} moedas, podes comprá-la. Ganha quem tiver mais estrelas no fim!`,
       'Nas lojas compras itens, que usas antes de lançar os dados com o botão X. O botão menos mostra o mapa todo.',
-      'Se parares numa casa onde já está alguém, há duelo! E no fim de cada ronda há um minijogo que dá moedas.',
+      'Se parares numa casa onde já está alguém, há duelo (um por ronda)! E no fim de cada ronda há um minijogo que dá moedas.',
       'Atenção às alavancas, que abrem e fecham caminhos, às portagens, aos canhões e ao banco: quem passa deposita moedas, e quem lá para leva o cofre todo!',
       `Neste mapa: ${board.description}`,
     ]);
 
     const start = getSpace(board, board.startId);
     this.stage.focusPoint(start.x, start.z, 1.1);
-    await this.wait(1);
+    await this.wait(1.8);
     await this.turnOrder();
 
     const star = getSpace(board, state.starSpaceId);
     this.stage.focusPoint(star.x, star.z, 1.2);
-    await this.wait(0.8);
+    await this.wait(1.6);
     await this.stage.placeStar(state.starSpaceId, false);
-    await this.hud.banner('A estrela está aqui!', { sub: `Passa por ela com ${RULES.starCost} 🪙 para a comprar`, hold: 2 });
+    await this.hud.banner('A estrela está aqui!', { sub: `Passa por ela com ${RULES.starCost} 🪙 para a comprar`, hold: 3.2 });
+    await this.wait(0.5);
 
     const onKey = (e: KeyboardEvent) => {
       if (e.code === 'KeyM') this.toggleMap();
@@ -354,10 +371,14 @@ export class PartyFlow {
         const last = state.totalRounds - state.round + 1;
         await this.hud.banner(`Ronda ${state.round}`, {
           sub: isLastRounds(state) ? `${last === 1 ? 'Última ronda' : `Últimas ${last} rondas`}! Casas azuis e vermelhas valem o dobro` : undefined,
-          hold: 1.6,
+          hold: state.round === 1 ? 2.4 : 1.6,
         });
+        this.turnIdx = 0;
         await this.roundEvents(startRound(state, this.rng));
-        for (const p of state.players) await this.turn(p);
+        for (const p of state.players) {
+          await this.turn(p);
+          this.turnIdx++;
+        }
         await this.roundMinigame();
       }
     } finally {
@@ -472,15 +493,16 @@ export class PartyFlow {
     const state = this.state;
     this.orderRolls = new Map();
     this.scoreboard();
-    await this.hud.banner('Quem começa?', { sub: 'Lancem todos os dados ao mesmo tempo! A maior soma joga primeiro', hold: 1.6 });
+    await this.hud.banner('Quem começa?', { sub: 'Lancem todos os dados ao mesmo tempo! A maior soma joga primeiro', hold: 3 });
     const rolls = rollTurnOrder(state, this.rng);
     const pairs = new Map(state.players.map((p) => [p.id, splitDice(rolls.get(p.id)!, this.rng)]));
-    // Todos ao mesmo tempo, num palco à parte: em fila, cada um com os seus dois dados por cima da cabeça.
-    const show = new ShowcaseStage();
-    this.engine.setStage(show, false);
-    show.view({ distance: 6.5 + state.players.length * 0.55, height: 2.6, orbitSpeed: 0, target: new THREE.Vector3(0, 2.1, -1.5) });
-    show.setLineup(state.players.map((p) => ({ key: p.id, characterId: p.characterId, name: p.name })));
-    for (const p of state.players) show.spawnDice(p.id, 2);
+    // Todos ao mesmo tempo, na plataforma da partida: lado a lado, cada um com os seus dois dados por cima da cabeça.
+    const start = getSpace(state.board, state.board.startId);
+    // Mais jogadores, fila mais larga: a câmara recua para os dados de cima não ficarem cortados.
+    this.stage.focusPoint(start.x, start.z, 0.6 + Math.max(0, state.players.length - 4) * 0.06);
+    for (const p of state.players) this.stage.token(p.id).faceYaw(0);
+    this.stage.spawnOrderDice(state.players.map((p) => p.id), 2);
+    await this.wait(0.8);
     this.hud.hint('Todos: lancem os dados!', true);
     await Promise.all(
       state.players.map(async (p) => {
@@ -495,19 +517,19 @@ export class PartyFlow {
           botDelay: 0.6 + this.rng.next() * 1.2,
         });
         this.buzz(p.id, [30, 30, 60]);
-        show.hitDice(p.id, pairs.get(p.id)!);
+        void this.stage.hitOrderDice(p.id, pairs.get(p.id)!);
         // Mostra os dois dados um bocadinho; depois juntam-se no número grande da soma.
-        await this.wait(0.9);
-        show.revealTotal(p.id, total);
-        await this.wait(0.35);
+        await this.wait(1.3);
+        void this.stage.revealOrderTotal(p.id, total);
+        await this.wait(0.7);
         this.ctl.setLayout(seat, { kind: 'wait', message: `Tiraste ${total}! À espera dos outros…` });
         this.orderRolls!.set(p.id, total);
         this.scoreboard();
-        show.setAnim(p.id, 'cheer');
+        this.stage.token(p.id).setAnim('cheer');
       }),
     );
     this.hud.hint(null);
-    await this.wait(1);
+    await this.wait(2);
     applyTurnOrder(state, rolls);
     this.orderRolls = null;
     this.scoreboard();
@@ -520,9 +542,10 @@ export class PartyFlow {
             <span>${esc(p.name)}</span><span>${rolls.get(p.id)}</span><span></span></div>`,
         )
         .join('')}</div>`);
-    await this.wait(Math.min(5, 2 + state.players.length * 0.3));
+    await this.wait(Math.min(7, 3.5 + state.players.length * 0.5));
     this.hud.panel(null);
-    this.engine.setStage(this.stage);
+    this.stage.clearOrderDice();
+    for (const p of state.players) this.stage.token(p.id).setAnim('idle');
   }
 
   // ── Vez de um jogador ───────────────────────────────────
@@ -539,8 +562,9 @@ export class PartyFlow {
     this.activeId = p.id;
     this.waitAll(`Vez de ${p.name}`, p.id);
     this.buzz(p.id, [70, 50, 70]); // «é a tua vez!»
-    // Vários na mesma casa (ex.: partida): o da vez vem para a frente e os outros afastam-se.
-    const crowded = playersOnSpace(state, p).length > 0;
+    // Vários na mesma casa: o da vez vem para a frente e os outros afastam-se.
+    // Na partida não é preciso: a plataforma é grande e cada um tem o seu lugar.
+    const crowded = p.spaceId !== state.board.startId && playersOnSpace(state, p).length > 0;
     if (crowded) await this.stage.spotlight(p.id);
     await this.hud.banner(`Vez de ${p.name}!`, { sub: p.slowDice ? '🐌 Dados preguiçosos: só 1 a 3' : undefined, hold: 1.1 });
     this.stage.faceCamera(p.id);
@@ -550,7 +574,7 @@ export class PartyFlow {
     // Antes de lançar: itens e mapa
     const plan = await this.beforeRoll(p);
 
-    // Dados: câmara pessoal atrás de quem lança, virada para o caminho.
+    // Dados: câmara pessoal virada para o caminho; quem lança fica de costas para ele.
     const ahead = openNext(state.board, state.flags, p.spaceId)[0];
     const aheadSpace = ahead !== undefined ? getSpace(state.board, ahead) : undefined;
     this.stage.rollView(p.id, aheadSpace);
@@ -596,7 +620,7 @@ export class PartyFlow {
     if (crowded) await this.stage.spotlight(null);
     this.ctl.setLayout(seat, { kind: 'wait', message: `Andas ${total} casas!` });
     this.scoreboard(p.id);
-    await this.wait(0.3);
+    await this.stage.turnToWalk(p.id);
 
     // Andar
     let steps = total;
@@ -620,19 +644,32 @@ export class PartyFlow {
         this.stage.focus(p.id);
       } else {
         this.buzz(p.id, 15);
-        await this.stage.hop(p.id, next);
+        // Trava onde vai parar: fim da corrida, cruzamento, estrela, loja, banco ou alavanca.
+        const stops =
+          steps === 1 ||
+          openNext(state.board, state.flags, next).length > 1 ||
+          next === state.starSpaceId ||
+          state.board.shops.some((s) => s.spaceId === next) ||
+          getSpace(state.board, next).type === 'bank' ||
+          !!leverAt(state.board, next);
+        await this.stage.hop(p.id, next, undefined, { last: stops });
       }
       p.spaceId = next;
       p.stats.steps++;
       this.refreshBoards();
       steps--;
       this.stage.setStepCounter(p.id, steps > 0 ? steps : null);
-      if (next === state.starSpaceId) await this.starOffer(p);
       const shop = state.board.shops.find((s) => s.spaceId === next);
-      if (shop) await this.shopVisit(p, shop);
-      if (steps > 0 && getSpace(state.board, next).type === 'bank') await this.bankDeposit(p);
+      const bank = steps > 0 && getSpace(state.board, next).type === 'bank';
       const lever = leverAt(state.board, next);
+      // Para a meio do caminho numa casa ocupada: os outros afastam-se (senão ficam uns dentro dos outros).
+      const crowdedStop = steps > 0 && (next === state.starSpaceId || !!shop || bank || !!lever) && playersOnSpace(state, p).length > 0;
+      if (crowdedStop) await this.stage.spotlight(p.id);
+      if (next === state.starSpaceId) await this.starOffer(p);
+      if (shop) await this.shopVisit(p, shop);
+      if (bank) await this.bankDeposit(p);
       if (lever) await this.leverOffer(p, lever);
+      if (crowdedStop) await this.stage.spotlight(null);
     }
     // Chegou: a câmara volta à vista normal e a personagem vira-se para ela.
     this.stage.focus(p.id);
@@ -644,7 +681,7 @@ export class PartyFlow {
     await this.arrangeAll();
     this.refreshBoards();
     this.scoreboard(p.id);
-    await this.wait(0.5);
+    await this.passTurn(p);
     this.stage.token(p.id).setAnim('idle');
   }
 
@@ -1105,26 +1142,64 @@ export class PartyFlow {
       <p><span class="controls">Usa-se antes de lançar os dados, com o botão X</span></p>
       <p><span class="controls">− para continuar</span></p>`);
     this.ctl.setLayout(seat, { kind: 'pad', title: `${def.emoji} ${def.name}`, sub: def.description, stick: 'none', buttons: { minus: 'Continuar' } });
-    await this.waitMinus(seat);
+    await this.waitPress(seat);
     this.hud.panel(null);
   }
 
-  /** Espera que este lugar carregue em − (um bot, ou quem perdeu a ligação, avança sozinho). */
-  private async waitMinus(seat: Seat, botSeconds = 2.5): Promise<void> {
+  /**
+   * Espera que este lugar (ou um destes) carregue em A ou −, ou no botão «continue» do ecrã de info.
+   * Se forem todos bots (ou sem ligação), avança sozinho ao fim de `botSeconds`. Com `timeout`, quem
+   * está ao comando também avança sozinho; `tick` recebe os segundos que faltam, para a contagem.
+   */
+  private async waitPress(seat: Seat | Seat[], opts: { botSeconds?: number; timeout?: number; tick?: (left: number) => void } = {}): Promise<void> {
+    const { botSeconds = 2.5, timeout = Infinity, tick } = opts;
+    const seats = [seat].flat();
+    const mine = (id: string) => seats.some((s) => s.id === id);
     let pressed = false;
-    const off = this.d.hub.events.on('press', ({ player, button }) => {
-      if (player.id === seat.id && button === 'minus') pressed = true;
+    const offPress = this.d.hub.events.on('press', ({ player, button }) => {
+      if (mine(player.id) && (button === 'a' || button === 'minus') && !this.ctl.menus.blocked) pressed = true;
     });
-    for (let t = 0; !pressed && !(this.ctl.isAuto(seat) && t >= botSeconds); t += 0.1) await this.wait(0.1);
-    off();
+    const offChoice = this.d.hub.events.on('choice', ({ player, id }) => {
+      if (mine(player.id) && id === 'continue') pressed = true;
+    });
+    let shown = -1;
+    for (let t = 0; !pressed && !(seats.every((s) => this.ctl.isAuto(s)) && t >= botSeconds) && t < timeout; t += 0.1) {
+      const left = Math.ceil(timeout - t - 0.01);
+      if (tick && left !== shown) tick((shown = left));
+      await this.wait(0.1);
+    }
+    offPress();
+    offChoice();
+  }
+
+  /** Fim da vez: quem jogou passa a vez com A (ou passa sozinha ao fim de 5 s). */
+  private async passTurn(p: PartyPlayer): Promise<void> {
+    const seat = this.seat(p.id);
+    const auto = this.ctl.isAuto(seat);
+    this.ctl.setLayout(seat, { kind: 'pad', title: 'Fim da tua vez', sub: 'Carrega para passar a vez', stick: 'none', buttons: { a: 'Passar a vez' } });
+    await this.waitPress(seat, { botSeconds: 1, timeout: 5, tick: auto ? undefined : (s) => this.hud.hint(`${p.name}: A para passar a vez (${s})`, true) });
+    this.hud.hint(null);
+  }
+
+  /** Antes de um sorteio: quem caiu na casa carrega em A para o começar. */
+  private async askSpin(p: PartyPlayer, title: string, sub: string, button: string): Promise<void> {
+    const seat = this.seat(p.id);
+    this.hud.panel(`<h2>${esc(p.name)}</h2><h1>${esc(title)}</h1><p>${esc(sub)}</p><p><span class="controls">A: ${esc(button)}</span></p>`);
+    this.ctl.setLayout(seat, { kind: 'pad', title, sub, stick: 'none', buttons: { a: button } });
+    await this.waitPress(seat, { botSeconds: 1.2 });
+    this.hud.panel(null);
+    this.ctl.setLayout(seat, { kind: 'wait', message: 'A sortear…' });
   }
 
   // ── Chegada: duelo e casa ───────────────────────────────
 
-  /** Se já houver alguém na casa, há duelo. Devolve true se quem chegou perdeu. */
+  /** Se já houver alguém na casa, há duelo (só o primeiro de cada ronda). Devolve true se quem chegou perdeu. */
   private async arrivalDuel(p: PartyPlayer): Promise<boolean> {
     const others = playersOnSpace(this.state, p);
     if (!others.length || p.spaceId === this.state.board.startId) return false;
+    // No máximo um duelo por ronda: com 8 a 10 jogadores chegavam a ser 8 minijogos numa ronda.
+    if (this.duelRound === this.state.round) return false;
+    this.duelRound = this.state.round;
     const opponent = others.length === 1 ? others[0]! : this.rng.pick(others);
     const winner = await this.duel(p, opponent, '⚔️ Duelo!');
     return winner === opponent.id;
@@ -1232,6 +1307,7 @@ export class PartyFlow {
       const result = e.item ? `${ITEMS[e.item].emoji} ${ITEMS[e.item].name}` : '🪙 +5 moedas';
       const list = e.item ? names.map((n) => (n.startsWith(ITEMS[e.item!].emoji) ? result : n)) : [...names.slice(0, 6), result];
       const idx = Math.max(0, list.indexOf(result));
+      await this.askSpin(p, 'Item grátis!', 'Vamos sortear um item para ti', 'Sortear');
       await this.hud.roulette('🎁 Item grátis!', list, idx, 1.2);
       if (!e.item) this.coinBurst(p.id, e.coins);
       const shown = e.item ? this.stage.showPurchase(p.id, ITEMS[e.item].emoji) : Promise.resolve();
@@ -1261,7 +1337,7 @@ export class PartyFlow {
       await this.arrangeAll();
     } else if (e.kind === 'chest') {
       const result = e.item ? `${ITEMS[e.item].emoji} ${ITEMS[e.item].name}` : e.coins ? `+${e.coins} 🪙` : 'Vazio! 🕸️';
-      await this.hud.banner('🧰 Baú do tesouro!', { sub: `Vamos ver o que tem…`, hold: 1, color: '#ffa41b' });
+      await this.askSpin(p, 'Baú do tesouro!', 'Vamos ver o que tem…', 'Abrir');
       await this.stage.openChest(p.id, result);
       if (e.coins) this.coinBurst(p.id, e.coins);
       token.setAnim(e.coins || e.item ? 'cheer' : 'sad');
@@ -1280,6 +1356,7 @@ export class PartyFlow {
       const kinds = Object.keys(VILLAIN_LABELS) as (keyof typeof VILLAIN_LABELS)[];
       token.setAnim('dizzy');
       await this.hud.banner('😈 O Trapaceiro apareceu!', { sub: `Vamos ver que partida prega a ${p.name}…`, hold: 1.6, color: '#b98cff' });
+      await this.askSpin(p, 'Partida do Trapaceiro', 'Que partida te calha?', 'Sortear');
       await this.hud.roulette('😈 Partida do Trapaceiro', kinds.map((k) => VILLAIN_LABELS[k]), kinds.indexOf(e.event.kind), 1.4);
       if (e.event.kind === 'shuffle') {
         this.stage.overview();
@@ -1395,6 +1472,7 @@ export class PartyFlow {
         sub: 'Classificação depois do minijogo',
         stats: this.phoneStats(p.id),
         table: this.phoneTable(p.id, (o) => (winners.includes(o.id) ? '🏆' : undefined)),
+        ask: { prompt: 'Viram todos os resultados?', options: [{ id: 'continue', label: 'Continuar' }] },
         color: getCharacter(p.characterId).color,
       });
     }
@@ -1411,6 +1489,7 @@ export class PartyFlow {
     const run = this.resultsRun;
     this.resultsRun = null;
     if (run) {
+      await iris.close();
       run.hideCharacters?.();
       this.hud.setScoreboard(null);
       this.hud.setRound(null);
@@ -1426,14 +1505,22 @@ export class PartyFlow {
           gained: awarded.get(p.id) ?? 0,
           total: p.coins,
         })),
-        6.5,
+        async () => {
+          // As moedas entram primeiro; depois qualquer jogador continua com A (ou passa sozinho aos 12 s).
+          await this.wait(2.5);
+          const seats = state.players.map((p) => this.seat(p.id));
+          const humans = seats.some((s) => !this.ctl.isAuto(s));
+          await this.waitPress(seats, { botSeconds: 4, timeout: 12, tick: humans ? (s) => this.hud.hint(`A para continuar (${s})`, true) : undefined });
+          this.hud.hint(null);
+        },
       );
-      run.dispose();
+      run.dispose(); // a íris ficou fechada no fim dos resultados
     }
     sound.music('board');
     this.engine.setStage(this.stage, false);
     this.hud.setRound(`Ronda ${state.round} / ${state.totalRounds}`);
     this.scoreboard();
+    await iris.open(this.engine);
     for (const p of state.players) this.stage.token(p.id).setAnim(winners.includes(p.id) ? 'cheer' : 'idle');
     await this.wait(1.2);
     for (const p of state.players) this.stage.token(p.id).setAnim('idle');
@@ -1481,6 +1568,7 @@ export class PartyFlow {
       MINIGAMES.find((m) => m.id === this.d.forcedMinigame && m.modes.includes(teams.mode) && !!m.duel === duel) ?? // minijogos e duelos nunca se misturam
       (duel ? pickDuel(this.rng, this.lastMinigame, this.playedMinigames) : pickMinigame(teams.mode, this.rng, this.lastMinigame, this.playedMinigames));
     this.lastMinigame = def.id;
+    this.playedMinigames.delete(def.id); // volta ao fim: a ordem do Set diz o que saiu há mais tempo
     this.playedMinigames.add(def.id);
     const teamOf = (id: string): MinigameSeat['team'] => (teams.mode === 'ffa' ? null : teams.blue.includes(id) ? 'blue' : 'red');
     const mgSeats: MinigameSeat[] = players.map((p) => ({ id: p.id, name: p.name, characterId: p.characterId, team: teamOf(p.id) }));
@@ -1597,6 +1685,7 @@ export class PartyFlow {
       this.d.hub.clearPresses();
       ctx.round = round;
       ctx.rounds = totalRounds;
+      await iris.close();
       finalRun?.dispose();
       finalRun = null;
       const run = def.create(ctx);
@@ -1624,6 +1713,7 @@ export class PartyFlow {
         );
       };
       updateHud();
+      await iris.open(this.engine);
       if (tiebreak) await this.hud.banner('Desempate!', { sub: 'Quem ganhar esta ronda leva o minijogo', hold: 1.4, color: '#ff6b7a' });
       else if (totalRounds > 1) await this.hud.big(`Ronda ${round}`, 1);
       if (!def.noCountdown) for (const n of ['3', '2', '1']) await this.hud.big(n, 0.8);
@@ -1681,11 +1771,13 @@ export class PartyFlow {
       this.resultsRun = finalRun;
       return winners;
     }
+    await iris.close();
     finalRun?.dispose();
     sound.music('board');
     this.engine.setStage(this.stage, false);
     this.hud.setRound(`Ronda ${this.state.round} / ${this.state.totalRounds}`);
     this.scoreboard();
+    await iris.open(this.engine);
     return winners;
   }
 
@@ -1699,13 +1791,18 @@ export class PartyFlow {
     await this.hud.banner('Fim da festa!', { sub: 'Hora das estrelas bónus…', hold: 2.4, color: '#ffd23f' });
 
     // Cerimónia: cada estrela bónus entregue em palco
+    await iris.close();
     const ceremony = new ShowcaseStage();
     this.engine.setStage(ceremony);
-    ceremony.view({ distance: 11, height: 3.5, orbitSpeed: 0.05 });
+    // Com 8 a 10 em palco, mais longe e sem rodar (as pontas saíam do ecrã).
+    const crowd = state.players.length > 6;
+    ceremony.view({ distance: crowd ? 14.5 : 11, height: crowd ? 4.2 : 3.5, orbitSpeed: crowd ? 0 : 0.05 });
+    await iris.open(this.engine);
     // Com suspense: todos em palco, os números aparecem um a um, rufar de tambores e só depois
     // a estrela desce para quem ganhou (os outros apagam-se). O título fica no topo.
     const everyone = [...state.players];
     const UNITS: Record<string, string> = { minigame: '🪙', rich: '🪙', shopper: '🪙', event: 'casas', unlucky: 'casas', blue: 'casas', walker: 'casas', stroll: 'casas', items: 'itens', duel: 'duelos' };
+    const SINGULAR: Record<string, string> = { casas: 'casa', itens: 'item', duelos: 'duelo' };
     for (const bonus of bonusStars(state, this.rng)) {
       const winners = bonus.winners.map((id) => getPlayer(state, id));
       const pool = BONUS_POOL.find((b) => b.id === bonus.id);
@@ -1723,7 +1820,8 @@ export class PartyFlow {
         ceremony.setLabel(p.id, '…', '#ffffff');
         sound.play('tick');
         await this.wait(0.55);
-        ceremony.setLabel(p.id, `${shown(p)} ${UNITS[bonus.id] ?? ''}`.trim(), '#ffd23f');
+        const unit = UNITS[bonus.id] ?? '';
+        ceremony.setLabel(p.id, `${shown(p)} ${shown(p) === 1 ? (SINGULAR[unit] ?? unit) : unit}`.trim(), '#ffd23f');
         sound.play('beep', { vol: 0.4 });
         await this.wait(0.65);
       }
@@ -1755,6 +1853,7 @@ export class PartyFlow {
       this.hud.headline(winners.map((w) => w.name).join(' e '), { sub: `${bonus.title} · +1 ⭐`, color: '#ffd23f' });
       await this.wait(2.6);
     }
+    await iris.close();
     this.hud.headline(null);
     ceremony.dispose();
 
@@ -1762,6 +1861,7 @@ export class PartyFlow {
     const stage = new ShowcaseStage();
     this.engine.setStage(stage);
     stage.showPodium(ranked.map((r) => ({ key: r.player.id, characterId: r.player.characterId, rank: r.rank, name: r.player.name })));
+    await iris.open(this.engine);
     const winners = ranked.filter((r) => r.rank === 1).map((r) => r.player.name);
     await this.hud.banner(winners.length > 1 ? `${winners.join(' e ')} empatam!` : `${winners[0]} é a estrela da festa!`, { hold: 3, color: '#ffd23f' });
     this.hud.panel(`

@@ -28,6 +28,14 @@ export interface ScoreEntry {
   rank?: number;
 }
 
+/** Placar do tabuleiro: barra em baixo, na ordem de jogo. */
+export interface TurnBar {
+  /** Onde entra o marcador do minijogo (índice nas entradas). As entradas depois dele já jogaram nesta ronda. */
+  minigameAt?: number;
+  /** Última ronda: depois do minijogo acaba a festa. */
+  last?: boolean;
+}
+
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export class Hud {
@@ -81,18 +89,43 @@ export class Hud {
     this.round.textContent = text ?? '';
   }
 
-  setScoreboard(entries: ScoreEntry[] | null): void {
+  /**
+   * Placar. Com `bar`: barra em baixo, pela ordem dada (tabuleiro). Sem `bar`: lista à direita (minijogos, desportos).
+   */
+  setScoreboard(entries: ScoreEntry[] | null, bar?: TurnBar): void {
     if (!entries) {
       this.board.innerHTML = '';
+      this.board.classList.remove('bar', 'many');
       return;
     }
-    // Animação FLIP: guarda onde estava cada linha para a fazer deslizar até ao novo lugar.
-    const before = new Map<string, number>();
-    for (const el of this.board.querySelectorAll<HTMLElement>('.score')) before.set(el.dataset.id!, el.getBoundingClientRect().top);
-    this.board.innerHTML = entries
-      .map((e) => {
-        const face = e.characterId ? portrait(e.characterId) : '';
-        return `
+    // Animação FLIP: guarda onde estava cada cartão para o fazer deslizar até ao novo lugar (só no mesmo formato).
+    const before = new Map<string, DOMRect>();
+    if (this.board.classList.contains('bar') === !!bar)
+      for (const el of this.board.querySelectorAll<HTMLElement>('[data-id]')) before.set(el.dataset.id!, el.getBoundingClientRect());
+    this.board.classList.toggle('bar', !!bar);
+    // Com muitos jogadores a lista encolhe para não tapar o minijogo.
+    this.board.classList.toggle('many', !bar && entries.length > 6);
+    const mgAt = bar?.minigameAt;
+    const html = entries.map((e, i) => (bar ? this.barCard(e, mgAt !== undefined && i >= mgAt) : this.listRow(e)));
+    if (mgAt !== undefined)
+      html.splice(mgAt, 0, `<div class="mg-slot ${mgAt === 0 ? 'now' : ''}" data-id="__mg"><b>Minijogo</b>${bar?.last ? '<small>e fim da festa</small>' : ''}</div>`);
+    this.board.style.setProperty('--n', String(html.length));
+    // Na barra, uma seta entre cartões mostra a ordem.
+    this.board.innerHTML = html.join(bar ? '<i class="sep"></i>' : '');
+    for (const el of this.board.querySelectorAll<HTMLElement>('[data-id]')) {
+      const old = before.get(el.dataset.id!);
+      if (!old) continue;
+      const now = el.getBoundingClientRect();
+      const dx = old.left - now.left;
+      const dy = old.top - now.top;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+      el.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }], { duration: 450, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    }
+  }
+
+  private listRow(e: ScoreEntry): string {
+    const face = e.characterId ? portrait(e.characterId) : '';
+    return `
         <div class="score ${e.active ? 'active' : ''} ${e.connected ? '' : 'away'} ${e.rank === 1 ? 'first' : ''}" data-id="${esc(e.id)}" style="--c:${e.color}">
           ${e.rank ? `<span class="rank r${e.rank}">${e.rank}.º</span>` : ''}
           ${face ? `<img class="face" src="${face}" alt="">` : '<span class="dot"></span>'}
@@ -100,15 +133,18 @@ export class Hud {
           <span class="stars">${e.stars !== undefined ? `⭐ ${e.stars}` : ''}</span>
           <span class="coins">${e.coins !== undefined ? `🪙 ${e.coins}` : esc(e.tag ?? '')}</span>
         </div>`;
-      })
-      .join('');
-    for (const el of this.board.querySelectorAll<HTMLElement>('.score')) {
-      const old = before.get(el.dataset.id!);
-      if (old === undefined) continue;
-      const dy = old - el.getBoundingClientRect().top;
-      if (Math.abs(dy) < 1) continue;
-      el.animate([{ translate: `0 ${dy}px` }, { translate: '0 0' }], { duration: 450, easing: 'cubic-bezier(.2,.8,.2,1)' });
-    }
+  }
+
+  /** Cartão da barra do tabuleiro. `done`: já jogou nesta ronda. */
+  private barCard(e: ScoreEntry, done: boolean): string {
+    const face = e.characterId ? portrait(e.characterId) : '';
+    return `
+        <div class="tcard ${e.active ? 'active' : ''} ${e.connected ? '' : 'away'} ${done ? 'done' : ''}" data-id="${esc(e.id)}" style="--c:${e.color}">
+          ${e.rank ? `<span class="rank r${e.rank}">${e.rank}.º</span>` : ''}
+          ${face ? `<img class="face" src="${face}" alt="">` : '<span class="face"></span>'}
+          <span class="nums"><span><i class="ico-star"></i>${e.stars ?? 0}</span><span><i class="ico-coin"></i>${e.coins ?? 0}</span></span>
+          <span class="name">${esc(e.name)}${e.isBot ? ' <small>CPU</small>' : ''}${e.tag ? ` <small>${esc(e.tag)}</small>` : ''}</span>
+        </div>`;
   }
 
   /** Faixa grande a meio do ecrã durante `hold` segundos. */

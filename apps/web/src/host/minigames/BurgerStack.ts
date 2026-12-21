@@ -91,7 +91,7 @@ class BurgerStackRun extends RowMinigame {
     const width = this.row.length * SPACING;
     const tallest = Math.max(...this.cooks.map((c) => c.top));
     this.camY += (Math.max(2.5, tallest + 0.5) - this.camY) * k;
-    this.camera.position.set(0, this.camY + 2.5, Math.max(9.5, width * 0.95));
+    this.camera.position.set(0, this.camY + 2.5, Math.max(9.5, width * 0.72));
     this.camera.lookAt(0, this.camY, 0);
   }
 

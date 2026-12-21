@@ -94,6 +94,180 @@
   color: var(--dim);
 }
 
+/* Lista com 7 a 10 jogadores: mais estreita e baixa (senão tapa metade do minijogo). */
+.scoreboard.many {
+  width: clamp(190px, 15vw, 280px);
+  gap: 0.35vh;
+  opacity: 0.9;
+}
+.scoreboard.many .score {
+  padding: 0.25vh 0.5vw;
+  font-size: clamp(11px, 1.45vh, 18px);
+  border-left-width: 5px;
+  border-radius: 8px;
+}
+.scoreboard.many .score .face {
+  width: 2.4vh;
+  height: 2.4vh;
+  min-width: 18px;
+  min-height: 18px;
+  margin: 0;
+}
+.scoreboard.many .score .stars {
+  display: none;
+}
+
+/* ── Barra de turnos do tabuleiro (em baixo, pela ordem de jogo) ── */
+.scoreboard.bar {
+  top: auto;
+  right: auto;
+  left: 50%;
+  bottom: 1.6vh;
+  transform: translateX(-50%);
+  width: auto;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 0.35em;
+  /* Ocupa quase toda a largura e encolhe com o número de cartões (até 10 jogadores + minijogo). */
+  font-size: clamp(8px, min(2.7vh, calc(96vw / (var(--n, 5) * 11 + 6))), 44px); /* mínimo baixo: com 10 jogadores num ecrã de 1280 px, 12 px fazia a barra sair pelos lados */
+  font-weight: bold;
+}
+.tcard,
+.mg-slot {
+  position: relative;
+  box-sizing: border-box;
+  border-radius: 0.6em;
+  transition: box-shadow 0.25s, opacity 0.25s;
+}
+.tcard {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas: 'face name' 'face nums';
+  align-items: center;
+  column-gap: 0.4em;
+  width: 9em;
+  padding: 0.4em 0.5em 0.4em 0.4em;
+  background: var(--panel);
+  border-bottom: 0.3em solid var(--c);
+}
+/* Quem está a jogar: cartão bem maior (tudo em em, cresce junto). */
+.tcard.active {
+  font-size: 1.4em;
+  box-shadow: 0 0 0 0.12em var(--gold), 0 0.3em 0.8em rgba(0, 0, 0, 0.35);
+  z-index: 1;
+}
+.tcard.done {
+  opacity: 0.75;
+}
+.tcard.away {
+  opacity: 0.5;
+}
+.tcard .face {
+  grid-area: face;
+  width: 2.4em;
+  height: 2.4em;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--c) 45%, var(--ink));
+  border: 0.12em solid var(--c);
+  object-fit: cover;
+}
+.tcard .nums {
+  grid-area: nums;
+  align-self: start;
+  display: flex;
+  gap: 0.6em;
+  line-height: 1.1;
+}
+.tcard .name {
+  grid-area: name;
+  align-self: end;
+  min-width: 0;
+  font-size: 0.72em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tcard small {
+  font-size: 0.8em;
+  color: var(--dim);
+}
+.tcard .rank {
+  position: absolute;
+  top: -0.7em;
+  left: -0.3em;
+  padding: 0.05em 0.4em;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--dim);
+  font-size: 0.75em;
+}
+.tcard .rank.r1 { color: var(--ink); background: var(--gold); }
+.tcard .rank.r2 { color: var(--ink); background: #dfe6f0; }
+.tcard .rank.r3 { color: var(--ink); background: #e0a36a; }
+.ico-star,
+.ico-coin {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  margin-right: 0.25em;
+  vertical-align: -0.08em;
+}
+.ico-star {
+  background: var(--gold);
+  clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+}
+.ico-coin {
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff3b0, var(--gold) 45%, #c98400);
+  box-shadow: inset 0 0 0 0.08em #a86a00;
+}
+/* Marcador do minijogo na sequência. */
+.mg-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  /* Da altura de um cartão normal. */
+  width: 6em;
+  height: 3.7em;
+  padding: 0.3em;
+  background: var(--ink);
+  border: 0.14em dashed var(--gold);
+  color: var(--gold);
+  text-align: center;
+  text-transform: uppercase;
+}
+.mg-slot b {
+  font-size: 0.85em;
+}
+.mg-slot small {
+  margin-top: 0.15em;
+  font-size: 0.6em;
+  color: var(--dim);
+  text-transform: none;
+}
+.mg-slot.now {
+  font-size: 1.4em;
+  border-style: solid;
+  box-shadow: 0 0 0 0.12em var(--gold);
+}
+/* Seta entre cartões (ordem de jogo), à altura do meio de um cartão normal. */
+.scoreboard.bar .sep {
+  flex: none;
+  width: 0.5em;
+  height: 0.5em;
+  margin: 0 0.25em 1.6em 0.1em;
+  border-top: 0.2em solid #fff;
+  border-right: 0.2em solid #fff;
+  transform: rotate(45deg);
+  /* Sombra para baixo depois de rodar 45°. */
+  filter: drop-shadow(0.06em 0.06em 0 var(--ink));
+}
+/* Com a barra visível, o que fica em baixo sobe para cima dela (cartão ativo incluído). */
+body:has(.scoreboard.bar:not(:empty)) :is(.hint, .status, .narrator) {
+  bottom: 18vh;
+}
+
 .banner {
   position: absolute;
   left: 0;
@@ -903,22 +1077,14 @@
 }
 .lobby-logo {
   position: absolute;
-  top: 3vh;
+  top: 1.5vh;
   left: 50%;
+  height: 22vh;
   transform: translateX(-50%);
-  font-size: 9vh;
-  font-weight: 900;
-  letter-spacing: 0.4vh;
-  color: var(--gold);
-  text-shadow: 0 0.6vh 0 #c4561f, 0 1.4vh 2vh #0007;
+  filter: drop-shadow(0 1.2vh 1.6vh #0006);
   animation: logo-bob 3s ease-in-out infinite;
 }
-.lobby-logo span {
-  display: inline-block;
-  animation: logo-spin 4s ease-in-out infinite;
-}
 @keyframes logo-bob { 50% { transform: translateX(-50%) translateY(-0.8vh) rotate(-1deg); } }
-@keyframes logo-spin { 50% { transform: rotate(14deg) scale(1.1); } }
 .lobby-join {
   position: absolute;
   top: 2.5vh;
@@ -1289,26 +1455,30 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 3.5vh;
-  background: radial-gradient(circle at 50% 40%, var(--panel-light) 0%, var(--bg) 70%);
+  justify-content: flex-end;
+  gap: 1.6vh;
+  padding-bottom: 5vh;
+  box-sizing: border-box;
+  background: var(--bg);
   color: #fff;
   transition: opacity 0.45s ease;
 }
 .boot.done { opacity: 0; pointer-events: none; }
-.boot-logo {
-  font-size: 13vh;
-  font-weight: 900;
-  letter-spacing: 0.5vh;
-  color: var(--gold);
-  text-shadow: 0 0.8vh 0 #c4561f, 0 1.8vh 2.5vh #0007;
+/* Imagem de início (já traz o logótipo); a barra e o texto ficam por cima, em baixo. */
+.boot-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -1;
 }
-.boot-logo span { display: inline-block; animation: logo-spin 4s ease-in-out infinite; }
 .boot-bar {
   width: min(60vw, 60vh);
   height: 1.6vh;
   border-radius: 1vh;
-  background: #ffffff1f;
+  background: #0006;
+  box-shadow: 0 0 0 0.3vh #fff8;
   overflow: hidden;
 }
 .boot-bar i {
@@ -1319,7 +1489,7 @@
   background: linear-gradient(90deg, var(--gold), #ff8f3f);
   transition: width 0.25s ease;
 }
-.boot-text { font-size: 2.6vh; opacity: 0.8; }
+.boot-text { font-size: 2.6vh; font-weight: 700; text-shadow: 0 0.2vh 0.6vh #000a; }
 
 /* Botão de ecrã inteiro: sempre no canto inferior direito, discreto até se passar o rato. */
 .fullscreen-btn {
@@ -1383,4 +1553,18 @@
 .ready-list .chip.ready {
   background: #2f9e55;
   color: #fff;
+}
+
+/* ── Transição em íris entre cenas (ui/iris.ts) ──
+   Um círculo transparente com uma sombra enorme a tapar o resto; anima-se o tamanho do círculo.
+   Por cima do HUD; por baixo do narrador (25), do menu de pausa e do ecrã de carregamento. */
+.iris {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  box-shadow: 0 0 0 150vmax var(--bg);
+  z-index: 22;
+  pointer-events: none;
 }

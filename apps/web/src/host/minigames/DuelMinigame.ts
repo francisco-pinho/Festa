@@ -30,11 +30,11 @@ export abstract class DuelMinigame implements MinigameRun {
 
   constructor(
     protected readonly ctx: MinigameContext,
-    opts: { ground?: string; floor?: THREE.Material; spacing?: number; faceCamera?: boolean; scenery?: { radius: number; count?: number } } = { ground: '#8fd16a' },
+    opts: { ground?: string; floor?: THREE.Material; spacing?: number; faceCamera?: boolean; scenery?: { radius: number; count?: number } } = { ground: '#44903a' },
   ) {
     setupSky(this.scene, { fog: [60, 160] });
     // `scenery`: chão e cenário com o tema do mapa (só atrás e dos lados: a câmara está à frente).
-    const floor = opts.scenery ? themeFloor(ctx.theme) : (opts.floor ?? surface('grass', opts.ground ?? '#8fd16a'));
+    const floor = opts.scenery ? themeFloor(ctx.theme) : (opts.floor ?? surface('grass', opts.ground ?? '#44903a'));
     const ground = mesh(new THREE.CircleGeometry(60, 48), floor, { cast: false, receive: true });
     ground.rotation.x = -Math.PI / 2;
     this.scene.add(ground);

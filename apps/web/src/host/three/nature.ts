@@ -21,6 +21,9 @@ export const FOLIAGE_KEY = /^(kaykit-forest\/(Tree|Bush|Grass)|kaykit-medieval\/
 /** Plantas num cenário do Blender (o objeto tem o nome do modelo: palm-bend001, Bush_1_A_Color1…). */
 export const FOLIAGE_NAME = /^(palm-|Bush_|Grass_|Tree_|tree_single|trees_)/;
 
+/** Quanto se escurece a relva dos terrenos do Blender (cor por vértice muito clara); os tufos também. */
+export const TERRAIN_GRASS_SHADE = 0.62;
+
 /** Textura de pormenor (tons de cinzento, repete-se) e o fator que lhe põe a média em 1. */
 interface Detail {
   tex: THREE.Texture;
@@ -177,7 +180,9 @@ const TERRAIN_COMMON = /* glsl */ `
 uniform sampler2D natGrass;
 uniform sampler2D natSand;
 uniform sampler2D natBark;
-uniform vec3 natGain;`;
+uniform vec3 natGain;
+uniform float natSeaY;
+uniform vec3 natSea;`;
 
 // Relva onde a cor é verde, areia no resto, estrias de rocha nas falésias (esbatidas ao longe:
 // senão viram grão); e manchas grandes e suaves na relva (mais viçosa ou mais seca).
@@ -192,7 +197,9 @@ const TERRAIN_MAIN = /* glsl */ `
   float ds = mix(1.0, natTri(natSand, vNatPos * 0.25, w) * natGain.y, near);
   float db = mix(1.0, natTri(natBark, vNatPos * vec3(0.5, 0.15, 0.5), w) * natGain.z, near);
   float big = 1.0 + 0.07 * sin(vNatPos.x * 0.09 + 1.8 * sin(vNatPos.z * 0.07)) * sin(vNatPos.z * 0.11 + 0.6);
-  diffuseColor.rgb *= mix(mix(ds, dg * big, grass), db, steep);
+  diffuseColor.rgb *= mix(mix(ds, dg * big * ${TERRAIN_GRASS_SHADE.toFixed(2)}, grass), db, steep);
+  // Fundo do mar: ganha a cor da água com a profundidade (2.4 m abaixo já é igual ao fundo da água).
+  diffuseColor.rgb = mix(diffuseColor.rgb, natSea, smoothstep(natSeaY, natSeaY - 2.4, vNatPos.y));
 }`;
 
 /** Muda o shader do material e faz com que as cópias (ex.: a transparência do BoardStage) também mudem. */
@@ -253,7 +260,8 @@ export function foliage(mesh: THREE.Mesh): void {
 }
 
 /** Terreno com cor por vértice (mapas do Blender): relva, areia e rocha com pormenor (ver acima). */
-export function terrain(mesh: THREE.Mesh): void {
+/** `sea`: nível e cor da água (a mesma `Color` do material: segue-a), para o fundo do mar. */
+export function terrain(mesh: THREE.Mesh, sea?: { level: number; color: THREE.Color }): void {
   const mat = mesh.material as THREE.MeshStandardMaterial;
   if (Array.isArray(mat) || !mat.isMeshStandardMaterial || done.has(mat)) return;
   done.add(mat);
@@ -266,7 +274,14 @@ export function terrain(mesh: THREE.Mesh): void {
   patch(
     mat,
     'festa-terrain',
-    { natGrass: { value: grass }, natSand: { value: sand }, natBark: { value: b.tex }, natGain: { value: gain } },
+    {
+      natGrass: { value: grass },
+      natSand: { value: sand },
+      natBark: { value: b.tex },
+      natGain: { value: gain },
+      natSeaY: { value: sea?.level ?? -1e6 },
+      natSea: { value: sea?.color ?? new THREE.Color() },
+    },
     [VERTEX_COMMON, VERTEX_MAIN],
     [`${FRAGMENT_COMMON}\n${TERRAIN_COMMON}`, TERRAIN_MAIN],
   );

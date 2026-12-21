@@ -309,6 +309,11 @@ export class CharacterModel {
     this.play(anim, 0.18);
   }
 
+  /** Velocidade da animação atual (ex.: cadência da corrida a condizer com a deslocação). */
+  setAnimSpeed(speed: number): void {
+    if (this.current) this.current.timeScale = speed;
+  }
+
   private play(anim: CharacterAnim, fade: number): void {
     const spec = ANIMS[anim];
     const action = this.actions.get(spec.clip);

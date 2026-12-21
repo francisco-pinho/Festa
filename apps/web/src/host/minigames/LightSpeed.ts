@@ -54,7 +54,7 @@ class LightSpeedRun extends DuelMinigame {
   private winner: Duelist | null = null;
 
   constructor(ctx: MinigameContext) {
-    super(ctx, { ground: '#8fd16a', spacing: 3.2, faceCamera: true, scenery: { radius: 10, count: 26 } });
+    super(ctx, { ground: '#44903a', spacing: 3.2, faceCamera: true, scenery: { radius: 10, count: 26 } });
     const n = Math.min(LAMPS.length, 3 + (ctx.round ?? 1));
     this.order = ctx.rng.shuffle(LAMPS.map((_, i) => i)).slice(0, n);
     for (const d of this.duelists) {

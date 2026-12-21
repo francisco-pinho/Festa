@@ -71,7 +71,7 @@ Lógica pura, sem gráficos nem rede, com testes (`npm test`). O ecrã principal
 trata só da encenação. Mudar uma regra (preço da estrela, moedas por casa…) é mexer em `RULES`.
 
 - `board.ts` — tabuleiro como grafo dirigido de casas (`next[]`; mais de uma = cruzamento).
-  A "Ilha do Coqueiro" é gerada em código: anel principal + atalho pelo centro + ponte sobre o mar.
+  A ilha vem do Blender (`maps/ilha.ts`); os outros quatro mapas são desenhados em código com `BoardBuilder.trail`.
 - `party.ts` — estado da festa e regras: lugares (`seatCount`: mín. 4, par, máx. 10), ordem de jogo,
   dados (2 dados; iguais → 3.º dado), efeitos das casas, estrela, tipo de minijogo pelas cores
   (`decideMinigameTeams`), prémios, estrelas bónus, classificação e decisões dos bots.

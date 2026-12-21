@@ -139,6 +139,11 @@ def height_and_kind(x, y):
     if best < 3.2:
         k = smooth(1.7, 3.2, best)
         h = path_h - 0.06 + (h - path_h + 0.06) * k
+    # Pontas da ponte: onde a margem é mais alta do que a casa, escava-se (senão a casa fica enterrada).
+    for a, b in bridge:
+        d, ph = seg_dist(x, y, a, b)
+        if d < 3.2 and h > ph - 0.06:
+            h = ph - 0.06 + (h - ph + 0.06) * smooth(1.7, 3.2, d)
     # Areia só na borda da ilha (uma faixa de ~3 m até à água, a variar um pouco); o resto é relva,
     # também debaixo do caminho (as casas já marcam o caminho).
     if kind == 'grass' and coast + fbm(x, y, 2, 0.15) * 0.8 > -1.2 and h < 0.5:
@@ -150,7 +155,7 @@ COLORS = {
     'grass': (0.36, 0.70, 0.25),
     'earth': (0.55, 0.42, 0.27),
     'sand': (0.93, 0.82, 0.55),
-    'rock': (0.50, 0.50, 0.53),
+    'rock': (0.40, 0.38, 0.37),  # escura: clara, esbatida na relva parecia um véu cinzento
     'volcano': (0.33, 0.24, 0.21),
     'seabed': (0.78, 0.70, 0.50),
 }
@@ -193,6 +198,8 @@ for v in range(NX * NY):
         kind = 'earth' if slope > 1.25 else 'grass'
     elif kind in ('grass', 'sand') and slope > 1.1:
         kind = 'rock'
+    elif kind == 'rock' and slope < 0.7:
+        kind = 'grass'  # rocha só onde é íngreme: nas encostas suaves fica relva (não um véu cinzento)
     c = COLORS[kind]
     var = 1 + fbm(x * 3, y * 3, 2, 0.5) * 0.12 + (rnd.random() - 0.5) * 0.04
     rgb[v] = [min(1.0, ch * var) for ch in c]

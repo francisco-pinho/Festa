@@ -72,7 +72,7 @@ class TimberChopRun extends DuelMinigame {
   private winner: Duelist | null = null;
 
   constructor(ctx: MinigameContext) {
-    super(ctx, { ground: '#8fd16a', spacing: 2.4, scenery: { radius: 9, count: 28 } });
+    super(ctx, { ground: '#44903a', spacing: 2.4, scenery: { radius: 9, count: 28 } });
     for (const d of this.duelists) {
       // Cada um vira-se para a sua árvore, do lado de fora.
       d.model.faceYaw(d.side === -1 ? -Math.PI / 2 : Math.PI / 2, true);

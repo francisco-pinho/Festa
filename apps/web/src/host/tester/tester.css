@@ -19,3 +19,8 @@
 .tester-qr:hover {
   opacity: 1;
 }
+
+/* O QR do painel só aparece no lobby (não tapa a barra de turnos nem o jogo). */
+body:not(:has(.lobby-ui)) .tester-qr {
+  display: none;
+}

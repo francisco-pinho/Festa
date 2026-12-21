@@ -76,7 +76,7 @@ class ConveyorRun extends RowMinigame {
     top.position.set(0, 0.9, 1 - LEN - 0.6);
     this.scene.add(top);
     this.camera.position.set(0, 9, 9.5);
-    this.camera.lookAt(0, 0, -3);
+    this.fitRow(new THREE.Vector3(0, 0, -3), 0.8);
   }
 
   private showHearts(l: Lane): void {

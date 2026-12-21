@@ -1,14 +1,16 @@
 /** Peças de cenário partilhadas: céu, luzes, mar, palmeiras, nuvens. */
 import * as THREE from 'three';
-import { skyTexture } from '../three/groundDetail';
+import { SKY_HORIZON, SKY_INTENSITY, skyTexture } from '../three/groundDetail';
 import { mesh, toon } from '../three/materials';
 import type { Rng } from '@festa/game';
 
 export function setupSky(scene: THREE.Scene, opts: { fog?: [number, number] } = {}): THREE.DirectionalLight {
   // Céu com gradiente e nuvens (em vez de uma cor lisa).
   scene.background = skyTexture();
+  scene.backgroundIntensity = SKY_INTENSITY;
   const [near, far] = opts.fog ?? [90, 220];
-  scene.fog = new THREE.Fog('#bde9ff', near, far);
+  // Nevoeiro da cor do horizonte (com a mesma intensidade): o mar e a terra ao longe fundem-se no céu.
+  scene.fog = new THREE.Fog(new THREE.Color().setStyle(SKY_HORIZON, THREE.LinearSRGBColorSpace).multiplyScalar(SKY_INTENSITY), near, far);
 
   scene.add(new THREE.HemisphereLight('#e8f6ff', '#6a8f4a', 1.6));
   const sun = new THREE.DirectionalLight('#fff3dc', 2.6);
@@ -86,16 +88,18 @@ export class Water {
     const normalMap = waterNormalMap();
     const rep = size / 9;
     const mat = new THREE.MeshPhysicalMaterial({
-      color: '#1782bd',
-      roughness: 0.12,
+      color: '#0d5585',
+      // Mais rugosa e com pouco verniz: com a câmara baixa virada para o sol (pesca, mar do tabuleiro)
+      // o reflexo fazia uma faixa branca enorme.
+      roughness: 0.3,
       metalness: 0,
-      clearcoat: 0.6,
-      clearcoatRoughness: 0.08,
+      clearcoat: 0.18,
+      clearcoatRoughness: 0.3,
       normalMap,
       normalScale: new THREE.Vector2(0.55, 0.55),
       transparent: true,
       opacity: 0.9,
-      envMapIntensity: 1.1,
+      envMapIntensity: 0.85,
     });
     const u = this.uniforms;
     mat.onBeforeCompile = (shader) => {
@@ -142,7 +146,7 @@ export class Water {
           }
           // Fresnel: cor funda vista de cima, clara e mais opaca ao longe.
           float fres = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
-          diffuseColor.rgb = mix(diffuseColor.rgb * 0.55, diffuseColor.rgb * 1.35 + vec3(0.05, 0.1, 0.1), fres);
+          diffuseColor.rgb = mix(diffuseColor.rgb * 0.55, diffuseColor.rgb * 1.15 + vec3(0.02, 0.05, 0.06), fres);
           diffuseColor.a = mix(diffuseColor.a * 0.85, 1.0, fres);`,
         );
     };
@@ -150,6 +154,13 @@ export class Water {
     this.mesh = new THREE.Mesh(this.geometry, mat);
     this.mesh.position.y = -0.7;
     this.mesh.receiveShadow = true;
+    // Fundo com a cor da água (a mesma cor: a lava também muda): sem ele, a água transparente
+    // deixa ver o céu por baixo, muito mais claro do que o mar.
+    const bedMat = new THREE.MeshLambertMaterial();
+    bedMat.color = mat.color;
+    const bed = new THREE.Mesh(new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2), bedMat);
+    bed.position.y = -3;
+    this.mesh.add(bed);
   }
 
   update(time: number): void {

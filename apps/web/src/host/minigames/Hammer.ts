@@ -34,7 +34,7 @@ class HammerRun extends ArenaMinigame {
   constructor(ctx: MinigameContext) {
     super(ctx);
     const floorGeo = new THREE.BoxGeometry(HALF * 2 + 2, 1, HALF * 2 + 2);
-    const floor = mesh(floorGeo, slab(floorGeo, surface('grass', '#9ad46b'), surface('dirt', '#8a6a48')), { receive: true });
+    const floor = mesh(floorGeo, slab(floorGeo, surface('grass', '#44903a'), surface('dirt', '#8a6a48')), { receive: true });
     floor.position.y = -0.5;
     this.scene.add(floor);
     for (const o of OBSTACLES) {

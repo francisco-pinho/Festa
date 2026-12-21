@@ -114,7 +114,7 @@ class VolleyRun extends ArenaMinigame {
   private buildBeach(): void {
     const { HX, HZ } = this;
     const m = this.water.mesh.material as THREE.MeshStandardMaterial;
-    m.color.set('#2fa9d6');
+    m.color.set('#17689a');
     m.emissive = new THREE.Color('#000000');
     this.water.mesh.position.y = -0.35;
     // Areia: vai de trás da câmara até ao mar, que fica ao fundo.

@@ -39,7 +39,7 @@ class WeighBagsRun extends DuelMinigame {
   private readonly grainMat = toon('#e8c88a');
 
   constructor(ctx: MinigameContext) {
-    super(ctx, { ground: '#8fd16a', spacing: 3.4, faceCamera: true, scenery: { radius: 9, count: 26 } });
+    super(ctx, { ground: '#44903a', spacing: 3.4, faceCamera: true, scenery: { radius: 9, count: 26 } });
     this.target = ctx.rng.int(16, 32);
     const sign = textSprite(`Alvo: ${this.target} kg`, { height: 0.9, color: '#ffd23f', stroke: '#1d1433' });
     sign.position.set(0, 4.6, 0);
