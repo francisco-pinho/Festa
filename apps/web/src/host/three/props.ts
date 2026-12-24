@@ -333,7 +333,7 @@ export const PROPS = {
 } as const;
 
 /** Objetos interativos usados em todos os tabuleiros (baú do tesouro, canhão, alavanca, estrela, moedas). */
-const BOARD_COMMON = [kit('comum'), kit('tabuleiro'), 'kaykit-dungeon/chest_gold', 'kenney-pirate/cannon', 'kaykit-platformer/lever_floor_base_red', 'kaykit-platformer/star_yellow', 'kaykit-boardgame/coin_gold'];
+const BOARD_COMMON = [kit('comum'), kit('tabuleiro'), kit('viagens'), 'kaykit-dungeon/chest_gold', 'kenney-pirate/cannon', 'kaykit-platformer/lever_floor_base_red', 'kaykit-platformer/star_yellow', 'kaykit-boardgame/coin_gold'];
 /** Bancas do mercado (lojas da ilha, do vulcão, do castelo e do parque). */
 const MARKET_STALLS = K('kaykit-medieval', ['building_market_blue', 'building_market_green', 'building_market_red', 'building_market_yellow']);
 
