@@ -1,7 +1,6 @@
-/** Peças de cenário partilhadas: céu, luzes, mar, palmeiras, nuvens. */
+/** Peças de cenário partilhadas: céu, luzes, mar, nuvens e a estrela. */
 import * as THREE from 'three';
 import { SKY_HORIZON, SKY_INTENSITY, skyTexture } from '../three/groundDetail';
-import { mesh, toon } from '../three/materials';
 import type { Rng } from '@festa/game';
 
 export function setupSky(scene: THREE.Scene, opts: { fog?: [number, number] } = {}): THREE.DirectionalLight {
@@ -166,69 +165,6 @@ export class Water {
   update(time: number): void {
     this.uniforms.uTime.value = time;
   }
-}
-
-export function palmTree(rng: Rng, scale = 1): THREE.Group {
-  const g = new THREE.Group();
-  const trunkMat = toon('#a8743f');
-  const segments = 6;
-  const lean = (rng.next() - 0.5) * 0.5;
-  let y = 0;
-  let x = 0;
-  for (let i = 0; i < segments; i++) {
-    const seg = mesh(new THREE.CylinderGeometry(0.22 - i * 0.02, 0.26 - i * 0.02, 0.75, 8), trunkMat);
-    x += lean * 0.25 * i * 0.3;
-    seg.position.set(x, y + 0.37, 0);
-    seg.rotation.z = -lean * 0.3;
-    g.add(seg);
-    y += 0.7;
-  }
-  const leafMat = toon(rng.next() < 0.5 ? '#3dbb5a' : '#2fa04e');
-  const crown = new THREE.Group();
-  crown.position.set(x, y, 0);
-  const leaves = 7;
-  for (let i = 0; i < leaves; i++) {
-    const leaf = mesh(new THREE.SphereGeometry(1, 10, 6), leafMat);
-    leaf.scale.set(1.5, 0.12, 0.45);
-    leaf.position.set(1.1, -0.25, 0);
-    const holder = new THREE.Group();
-    holder.rotation.y = (i / leaves) * Math.PI * 2 + rng.next() * 0.3;
-    holder.rotation.z = -0.35;
-    holder.add(leaf);
-    crown.add(holder);
-  }
-  for (let i = 0; i < 3; i++) {
-    const coco = mesh(new THREE.SphereGeometry(0.18, 8, 6), toon('#6b4423'));
-    coco.position.set(Math.cos(i * 2.1) * 0.22, -0.25, Math.sin(i * 2.1) * 0.22);
-    crown.add(coco);
-  }
-  g.add(crown);
-  g.scale.setScalar(scale);
-  return g;
-}
-
-export function bush(rng: Rng): THREE.Group {
-  const g = new THREE.Group();
-  const mat = toon(rng.pick(['#4cbf56', '#3aa64a', '#5fd36a']));
-  for (let i = 0; i < 3; i++) {
-    const s = mesh(new THREE.SphereGeometry(0.5 + rng.next() * 0.3, 10, 8), mat);
-    s.position.set((i - 1) * 0.5, 0.3, (rng.next() - 0.5) * 0.4);
-    g.add(s);
-  }
-  if (rng.next() < 0.5) {
-    const flower = mesh(new THREE.SphereGeometry(0.12, 8, 6), toon(rng.pick(['#ff6f91', '#ffd23f', '#ffffff'])));
-    flower.position.set(0.2, 0.85, 0.2);
-    g.add(flower);
-  }
-  return g;
-}
-
-export function rock(rng: Rng): THREE.Mesh {
-  const r = mesh(new THREE.DodecahedronGeometry(0.4 + rng.next() * 0.5, 0), toon('#9aa3ad'));
-  r.scale.y = 0.6;
-  r.rotation.y = rng.next() * Math.PI;
-  r.position.y = 0.15;
-  return r;
 }
 
 export class Clouds {

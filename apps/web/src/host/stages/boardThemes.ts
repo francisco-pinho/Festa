@@ -8,8 +8,9 @@ import { createRng, getSpace, type Board, type ShopKind, type Space } from '@fes
 import { canvasTexture, mesh, textSprite, toon, toonUnique } from '../three/materials';
 import { grassTexture } from '../three/groundDetail';
 import { damp } from '../three/tweens';
-import { Clouds, Water, bush, palmTree, rock, setupSky } from './environment';
-import { PROPS, pickProp, prop } from '../three/props';
+import { Clouds, Water, setupSky } from './environment';
+// `model` sozinho chocava com variáveis locais `model` deste ficheiro.
+import { PROPS, model as blenderModel, pickProp, prop } from '../three/props';
 import { addGrassField, pathTexture } from './realism';
 import { addBoardExtras, lavaTexture, stoneTexture, volcanicGround } from './boardExtras';
 import { bookcase } from './boardObjects';
@@ -81,7 +82,7 @@ function extraDecor(board: Board, theme: BoardTheme): void {
   const { minX, maxX, minZ, maxZ } = theme.bounds;
   const area = { cx: (minX + maxX) / 2, cz: (minZ + maxZ) / 2, w: maxX - minX + 16, d: maxZ - minZ + 16 };
   const pick = (keys: readonly string[], size: { height?: number; width?: number }) => (rng: ReturnType<typeof createRng>) =>
-    deco(keys, rng, size, () => new THREE.Group());
+    deco(keys, rng, size);
   const sizes = (rng: ReturnType<typeof createRng>, keys: readonly string[], h: [number, number]) => pick(keys, { height: h[0] + rng.next() * (h[1] - h[0]) })(rng);
   switch (board.theme) {
     case 'city':
@@ -109,7 +110,7 @@ const STREET_H: Record<string, number> = { bench: 0.55, dumpster: 1.1, firehydra
 
 function streetBit(rng: ReturnType<typeof createRng>): THREE.Object3D {
   const key = PROPS.streetSmall[Math.floor(rng.next() * PROPS.streetSmall.length)]!;
-  return deco([key], rng, { height: STREET_H[key.split('/')[1]!] ?? 0.7 }, () => new THREE.Group());
+  return deco([key], rng, { height: STREET_H[key.split('/')[1]!] ?? 0.7 });
 }
 
 // ── Utilidades comuns ─────────────────────────────────────
@@ -187,7 +188,6 @@ function squareOut(board: Board, s: Space, dist: number): THREE.Vector2 {
   return sides.find((d) => segs.every(([ax, az, bx, bz]) => distToSegment(s.x + d.x * dist, s.z + d.y * dist, ax, az, bx, bz) > dist - 0.3)) ?? sides[0]!;
 }
 
-/** Loja: casinha com toldo às riscas e letreiro. */
 /** Bancas do mercado medieval (KayKit) para as lojas (menos as néon da cidade), numa cor por tipo de loja. */
 const MARKET_STALL: Record<ShopKind, string> = {
   geral: 'kaykit-medieval/building_market_blue',
@@ -196,48 +196,28 @@ const MARKET_STALL: Record<ShopKind, string> = {
   ultimo: 'kaykit-medieval/building_market_yellow',
 };
 
-function shopBuilding(kind: ShopKind, name: string, neon: boolean, stall?: Record<ShopKind, string>): THREE.Group {
+/**
+ * Loja: banca do pack com a tabuleta na cor da loja ou, na cidade (sem `stall`), a casinha néon
+ * do Blender com toldo às riscas e letreiro. Por cima, o ícone e o nome.
+ */
+function shopBuilding(kind: ShopKind, name: string, stall?: Record<ShopKind, string>): THREE.Group {
   const g = new THREE.Group();
   const sign = SHOP_SIGN[kind];
-  const model = stall && prop(stall[kind], { width: 3 });
-  if (model) {
-    // Banca do pack: só a tabuleta, o ícone e o nome por cima (a banca já tem o resto).
-    const board = mesh(new THREE.BoxGeometry(2.2, 0.7, 0.12), toonUnique(sign.color));
-    board.position.set(0, 2.7, 0.2);
-    const icon = textSprite(sign.emoji, { height: 1.1, inWorld: true });
-    icon.position.set(0, 3.8, 0.2);
-    const label = textSprite(name, { height: 0.45, color: '#ffffff', inWorld: true });
-    label.position.set(0, 2.7, 0.35);
-    g.add(model, board, icon, label);
-    return g;
+  const z = stall ? 0.2 : 0.6;
+  if (stall) {
+    const banca = prop(stall[kind], { width: 3 });
+    if (banca) g.add(banca);
+    const board = blenderModel('temas', 'tabuleta', { a: toonUnique(sign.color) });
+    board.position.set(0, 2.7, z);
+    g.add(board);
+  } else {
+    g.add(blenderModel('temas', 'loja_neon', { a: toonUnique(sign.color), b: toonUnique(sign.color, { emissive: sign.color, emissiveIntensity: 0.8 }) }));
   }
-  const base = mesh(new THREE.BoxGeometry(2.6, 2, 2), toon(neon ? '#2b2440' : '#fff4e0'), { receive: true });
-  base.position.y = 1;
-  const awning = mesh(
-    new THREE.BoxGeometry(2.9, 0.18, 1.1),
-    new THREE.MeshToonMaterial({
-      map: canvasTexture(64, (ctx, s) => {
-        for (let i = 0; i < 8; i++) {
-          ctx.fillStyle = i % 2 ? '#ffffff' : sign.color;
-          ctx.fillRect((i * s) / 8, 0, s / 8, s);
-        }
-      }),
-    }),
-  );
-  awning.position.set(0, 2.05, 0.9);
-  awning.rotation.x = 0.35;
-  const door = mesh(new THREE.BoxGeometry(0.8, 1.3, 0.05), toon('#6b4423'), { cast: false });
-  door.position.set(0, 0.65, 1.01);
-  const board = mesh(
-    new THREE.BoxGeometry(2.2, 0.7, 0.12),
-    toonUnique(sign.color, neon ? { emissive: sign.color, emissiveIntensity: 0.8 } : {}),
-  );
-  board.position.set(0, 2.7, 0.6);
   const icon = textSprite(sign.emoji, { height: 1.1, inWorld: true });
-  icon.position.set(0, 3.8, 0.6);
+  icon.position.set(0, 3.8, z);
   const label = textSprite(name, { height: 0.45, color: '#ffffff', inWorld: true });
-  label.position.set(0, 2.7, 0.75);
-  g.add(base, awning, door, board, icon, label);
+  label.position.set(0, 2.7, z + 0.15);
+  g.add(icon, label);
   return g;
 }
 
@@ -378,8 +358,8 @@ class IslandTheme implements BoardTheme {
   private readonly water = new Water(500);
   private readonly clouds = new Clouds(createRng(7), 16, 140);
   private readonly bridge = new THREE.Group();
-  private readonly caveDoors: THREE.Mesh[] = [];
-  private readonly bridgeBarrier: THREE.Mesh;
+  private readonly caveDoors: THREE.Object3D[] = [];
+  private readonly bridgeBarrier: THREE.Object3D;
   private waterTarget = -0.75;
   private bridgeTarget = 0;
   private doorTarget = 0;
@@ -426,11 +406,9 @@ class IslandTheme implements BoardTheme {
       cone.position.set(m.x, m.h / 2 - 0.08, m.z); // cone exato: as casas da encosta ficam à altura certa
       const skirt = mesh(new THREE.CylinderGeometry(m.r, m.r + 1.2, 0.6, 40), toon('#8d8f99'), { receive: true });
       skirt.position.set(m.x, 0.2, m.z);
-      const pole = mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.4, 6), toon('#e8e2d0'));
-      pole.position.set(m.x + 0.8, m.h + 1.1, m.z);
-      const flag = mesh(new THREE.BoxGeometry(0.9, 0.55, 0.04), toonUnique('#ff3b5c'));
-      flag.position.set(m.x + 1.25, m.h + 2, m.z);
-      this.group.add(cone, skirt, pole, flag);
+      const flag = blenderModel('temas', 'bandeira_cume');
+      flag.position.set(m.x, m.h, m.z);
+      this.group.add(cone, skirt, flag);
     }
     // Ilhotas em cima de rochas (planaltos onde ficam os anéis de casas).
     for (const p of board.plateaus ?? []) {
@@ -480,7 +458,7 @@ class IslandTheme implements BoardTheme {
         const k = 0.6 + rng.next() * 2;
         const [x, z] = outline(a + k, b + k, th);
         const big = rng.next() < 0.3;
-        const r = pickProp(PROPS.rocks, rng.next(), { height: big ? 0.8 + rng.next() * 0.9 : 0.25 + rng.next() * 0.3 }) ?? rock(rng);
+        const r = pickProp(PROPS.rocks, rng.next(), { height: big ? 0.8 + rng.next() * 0.9 : 0.25 + rng.next() * 0.3 }) ?? new THREE.Group();
         r.position.set(x, -0.25, z);
         r.rotation.y = rng.next() * Math.PI * 2;
         r.userData.deco = true;
@@ -508,7 +486,6 @@ class IslandTheme implements BoardTheme {
       const brng = createRng(4242);
       const posts = new Map<string, THREE.Vector3[]>(); // ponta de cima dos postes, por troço
       const beamMat = toon('#6e4524');
-      const postMat = toon('#5e3a1e');
       for (const [s, t] of bSegs) {
         const dx = t.x - s.x;
         const dz = t.z - s.z;
@@ -527,12 +504,10 @@ class IslandTheme implements BoardTheme {
           beam.position.set(s.x + dx / 2 + px * 0.78 * side, -0.02, s.z + dz / 2 + pz * 0.78 * side);
           beam.rotation.y = yaw;
           this.bridge.add(beam);
-          const post = mesh(new THREE.CylinderGeometry(0.1, 0.12, 2.6, 8), postMat);
           const top = new THREE.Vector3(s.x + dx / 2 + px * 1.15 * side, 1.15, s.z + dz / 2 + pz * 1.15 * side);
-          post.position.set(top.x, top.y - 1.3, top.z);
-          const cap = mesh(new THREE.SphereGeometry(0.13, 8, 6), postMat);
-          cap.position.copy(top);
-          this.bridge.add(post, cap);
+          const post = blenderModel('temas', 'poste_ponte');
+          post.position.copy(top);
+          this.bridge.add(post);
           const key = `${s.id}>${t.id}`;
           (posts.get(key) ?? posts.set(key, []).get(key)!).push(top);
         }
@@ -564,7 +539,7 @@ class IslandTheme implements BoardTheme {
     }
     // Barreira da ponte (aparece na maré alta)
     const bridgeGate = board.gates.find((g) => g.name === 'Ponte');
-    this.bridgeBarrier = mesh(new THREE.BoxGeometry(2.4, 1.2, 0.3), toonUnique('#ff3b5c'));
+    this.bridgeBarrier = blenderModel('temas', 'barreira');
     if (bridgeGate) {
       const from = getSpace(board, bridgeGate.from);
       const to = getSpace(board, bridgeGate.to);
@@ -585,17 +560,12 @@ class IslandTheme implements BoardTheme {
         const cave = new THREE.Group();
         const rng = createRng(id * 7);
         for (let i = 0; i < 7; i++) {
-          const r = deco(PROPS.sandRocks, rng, { height: 2 + rng.next() * 1.6 }, () => {
-            const o = rock(rng);
-            o.scale.setScalar(2 + rng.next() * 1.5);
-            return o;
-          });
+          const r = deco(PROPS.sandRocks, rng, { height: 2 + rng.next() * 1.6 });
           r.position.set((rng.next() - 0.5) * 4, 0.2, -1.5 - rng.next() * 2);
           cave.add(r);
         }
-        const mouth = mesh(new THREE.CircleGeometry(1.1, 20, 0, Math.PI), toon('#120a1e'), { cast: false });
-        mouth.position.set(0, 0.05, -0.6);
-        const door = mesh(new THREE.BoxGeometry(2.3, 1.4, 0.25), toonUnique('#6b6f78'));
+        const mouth = blenderModel('temas', 'boca_gruta');
+        const door = blenderModel('temas', 'porta_gruta');
         door.position.set(0, 0.7, -0.4);
         this.caveDoors.push(door);
         const label = textSprite('🕳️ Gruta', { height: 0.6, inWorld: true });
@@ -612,7 +582,7 @@ class IslandTheme implements BoardTheme {
     for (const shop of board.shops) {
       const s = getSpace(board, shop.spaceId);
       const out = behind(board, s, cx, cz, 3);
-      const building = shopBuilding(shop.kind, shop.name, false, MARKET_STALL);
+      const building = shopBuilding(shop.kind, shop.name, MARKET_STALL);
       building.position.set(s.x + out.x * 3, 0, s.z + out.y * 3);
       building.rotation.y = Math.atan2(-out.x, -out.y);
       this.group.add(building);
@@ -635,14 +605,14 @@ class IslandTheme implements BoardTheme {
       const obj =
         // Só palmeiras: as árvores de copa redonda da floresta não ficam bem numa ilha tropical.
         r < 0.46 && roomy
-          ? deco(PROPS.palms, rng, { height: 4.2 + rng.next() * 2.4 }, () => palmTree(rng, 0.8 + rng.next() * 0.6))
+          ? deco(PROPS.palms, rng, { height: 4.2 + rng.next() * 2.4 })
           : r < 0.72
-              ? deco(PROPS.plants, rng, { height: 0.6 + rng.next() * 0.9 }, () => bush(rng))
+              ? deco(PROPS.plants, rng, { height: 0.6 + rng.next() * 0.9 })
               : r < 0.84
-                ? deco([...PROPS.beach.slice(1, 5), 'kaykit-dungeon/barrel_large', 'kaykit-dungeon/chest', 'kaykit-dungeon/box_large'], rng, { height: 0.8 + rng.next() * 0.4 }, () => bush(rng))
+                ? deco([...PROPS.beach.slice(1, 5), 'kaykit-dungeon/barrel_large', 'kaykit-dungeon/chest', 'kaykit-dungeon/box_large'], rng, { height: 0.8 + rng.next() * 0.4 })
                 : r < 0.92
-                  ? deco(PROPS.pebbles, rng, { width: 1.2 + rng.next() }, () => rock(rng))
-                  : deco([...PROPS.sandRocks, ...PROPS.rocks], rng, { height: 1 + rng.next() * 1.2 }, () => rock(rng));
+                  ? deco(PROPS.pebbles, rng, { width: 1.2 + rng.next() })
+                  : deco([...PROPS.sandRocks, ...PROPS.rocks], rng, { height: 1 + rng.next() * 1.2 });
       obj.position.set(x, 0, z);
       this.group.add(obj);
       placed++;
@@ -848,8 +818,9 @@ export class Particles {
 }
 
 /** Modelo de cenário rodado ao acaso; se não estiver carregado usa `fallback`. */
-export function deco(keys: readonly string[], rng: ReturnType<typeof createRng>, size: { height?: number; width?: number }, fallback: () => THREE.Object3D): THREE.Object3D {
-  const o = pickProp(keys, rng.next(), size) ?? fallback();
+export function deco(keys: readonly string[], rng: ReturnType<typeof createRng>, size: { height?: number; width?: number }): THREE.Object3D {
+  // Sem o modelo (pack que falhou a carregar) fica um grupo vazio: o jogo continua.
+  const o = pickProp(keys, rng.next(), size) ?? new THREE.Group();
   o.rotation.y = rng.next() * Math.PI * 2;
   o.userData.deco = true; // decoração: pode ser afastada das casas (ver BoardStage.declutter)
   return o;
@@ -917,11 +888,11 @@ function roomBeside(board: Board, group: THREE.Group, spaces: Space[], cx: numbe
   return null;
 }
 
-function shopsFor(board: Board, group: THREE.Group, cx: number, cz: number, neon: boolean, stall?: Record<ShopKind, string>): void {
+function shopsFor(board: Board, group: THREE.Group, cx: number, cz: number, stall?: Record<ShopKind, string>): void {
   for (const shop of board.shops) {
     const s = getSpace(board, shop.spaceId);
     const out = behind(board, s, cx, cz, 3.2);
-    const building = shopBuilding(shop.kind, shop.name, neon, stall);
+    const building = shopBuilding(shop.kind, shop.name, stall);
     building.position.set(s.x + out.x * 3.2, s.y ?? 0, s.z + out.y * 3.2);
     building.rotation.y = Math.atan2(-out.x, -out.y);
     group.add(building);
@@ -941,7 +912,7 @@ class VolcanoTheme implements BoardTheme {
   readonly bounds;
   private readonly glow: THREE.MeshToonMaterial;
   private readonly light: THREE.PointLight;
-  private readonly barrier: THREE.Mesh;
+  private readonly barrier: THREE.Object3D;
   private readonly rocks: { mesh: THREE.Mesh; vel: THREE.Vector3 }[] = [];
   private erupting = false;
   private embers!: Particles;
@@ -1039,7 +1010,7 @@ class VolcanoTheme implements BoardTheme {
 
     // Barreira da cratera (durante a erupção)
     const gate = board.gates[0];
-    this.barrier = mesh(new THREE.BoxGeometry(2.4, 1.2, 0.3), toonUnique('#ff3b5c'));
+    this.barrier = blenderModel('temas', 'barreira');
     if (gate) {
       const a = getSpace(board, gate.from);
       const b = getSpace(board, gate.to);
@@ -1063,27 +1034,15 @@ class VolcanoTheme implements BoardTheme {
     }
     // Entradas da galeria da mina: pórticos de madeira a atravessar o caminho, entre duas casas.
     const mine = board.spaces.filter((sp) => sp.zone === 'mine');
-    const wood = toon('#5a3a1e');
     for (const [a, b] of [[mine[0], mine[1]], [mine[mine.length - 2], mine[mine.length - 1]]]) {
       if (!a || !b) continue;
-      const portal = new THREE.Group();
-      for (const sx of [-1, 1]) {
-        const post = mesh(new THREE.BoxGeometry(0.42, 3.5, 0.42), wood);
-        post.position.set(sx * 1.75, 1.75, 0);
-        const brace = mesh(new THREE.BoxGeometry(0.24, 1.1, 0.24), wood);
-        brace.position.set(sx * 1.4, 3.05, 0);
-        brace.rotation.z = sx * 0.8;
-        portal.add(post, brace);
-      }
-      const lintel = mesh(new THREE.BoxGeometry(4.5, 0.46, 0.5), wood);
-      lintel.position.y = 3.6;
-      portal.add(lintel);
+      const portal = blenderModel('temas', 'portico_mina');
       portal.position.set((a.x + b.x) / 2, 0, (a.z + b.z) / 2);
       portal.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
       portal.userData.solid = true;
       this.group.add(portal);
     }
-    shopsFor(board, this.group, 0, 0, false, MARKET_STALL);
+    shopsFor(board, this.group, 0, 0, MARKET_STALL);
     // Casa da mina e acampamento dos mineiros, ao longo da galeria (antes das rochas, que se afastam deles).
     const place = (o: THREE.Object3D | null, from: number, dist: number, room: number) => {
       const at = o && roomBeside(board, this.group, [...mine.slice(from), ...mine.slice(0, from)], 0, 0, dist, room);
@@ -1098,12 +1057,7 @@ class VolcanoTheme implements BoardTheme {
     decorate(board, this.group, { cx: pit.cx, cz: pit.cz, w: pit.rx * 2, d: pit.rz * 2 }, 110, 77, (rng) => {
       const r = rng.next();
       if (r < 0.55) {
-        const stone = deco(rng.next() < 0.5 ? PROPS.tallRocks : PROPS.rocks, rng, { height: 1.2 + rng.next() * 3 }, () => {
-          const o = rock(rng);
-          o.scale.setScalar(1 + rng.next() * 1.4);
-          (o.material as THREE.Material) = toon(rng.next() < 0.5 ? '#5b4a44' : '#7a665a');
-          return o;
-        });
+        const stone = deco(rng.next() < 0.5 ? PROPS.tallRocks : PROPS.rocks, rng, { height: 1.2 + rng.next() * 3 });
         // As rochas do pack são cinzento-claro: aqui ficam basalto escuro, como as paredes.
         stone.traverse((m) => {
           const mm = m as THREE.Mesh;
@@ -1118,24 +1072,18 @@ class VolcanoTheme implements BoardTheme {
       if (r < 0.8) {
         const g = new THREE.Group();
         const color = rng.pick(['#3fd0ff', '#b36bff', '#ff6fb5']);
+        const glow = toonUnique(color, { emissive: color, emissiveIntensity: 0.5 });
         for (let i = 0; i < 3; i++) {
-          const c = mesh(new THREE.ConeGeometry(0.3, 1.4 + rng.next(), 5), toonUnique(color, { emissive: color, emissiveIntensity: 0.5 }));
+          // Cristal do Blender com altura 1, esticado à altura de cada um.
+          const c = blenderModel('temas', 'cristal', { a: glow });
+          c.scale.y = 1.4 + rng.next();
           c.position.set((i - 1) * 0.4, 0.6, rng.next() * 0.3);
           c.rotation.z = (i - 1) * 0.3;
           g.add(c);
         }
         return g;
       }
-      return deco(PROPS.deadTrees, rng, { height: 3 + rng.next() * 2 }, () => {
-        const tree = new THREE.Group();
-        const trunk = mesh(new THREE.CylinderGeometry(0.12, 0.2, 2.6, 6), toon('#3a2a22'));
-        trunk.position.y = 1.3;
-        const branch = mesh(new THREE.CylinderGeometry(0.06, 0.1, 1.2, 5), toon('#3a2a22'));
-        branch.position.set(0.35, 2, 0);
-        branch.rotation.z = -0.8;
-        tree.add(trunk, branch);
-        return tree;
-      });
+      return deco(PROPS.deadTrees, rng, { height: 3 + rng.next() * 2 });
     }, 2.6, (x, z) => Math.hypot(x, z) < 16 || Math.hypot((x - pit.cx) / pit.rx, (z - pit.cz) / pit.rz) > 0.94);
     this.embers = new Particles('ember', 90, { cx: 0, cz: 0, w: 30, d: 30, h: 26 }, '#ffb347');
     this.group.add(this.embers.mesh);
@@ -1351,7 +1299,7 @@ function castleHall(board: Board, group: THREE.Group, flames: THREE.MeshToonMate
         }
         const fm = toonUnique('#ffb020', { emissive: '#ff8a1a', emissiveIntensity: 1.5 });
         flames.push(fm);
-        const flame = mesh(new THREE.SphereGeometry(0.28, 8, 6), fm, { cast: false });
+        const flame = blenderModel('temas', 'chama', { a: fm });
         flame.position.set(tx - w.ox * 0.2, 5.9, tz - w.oz * 0.2);
         group.add(flame);
         lights.push(flame.position.clone());
@@ -1395,7 +1343,7 @@ function castleHall(board: Board, group: THREE.Group, flames: THREE.MeshToonMate
   ];
   decorate(board, group, { cx: (hall.minX + hall.maxX) / 2, cz: (hall.minZ + hall.maxZ) / 2, w: hall.maxX - hall.minX - 8, d: hall.maxZ - hall.minZ - 6 }, 55, 13, () => {
     const [key, h] = ITEMS[Math.floor(rng.next() * ITEMS.length)]!;
-    return deco([key], rng, { height: h * (0.9 + rng.next() * 0.25) }, () => new THREE.Group());
+    return deco([key], rng, { height: h * (0.9 + rng.next() * 0.25) });
   }, 3.2, (x, z) => floors.some((f) => x > f.minX - 1.5 && x < f.maxX + 1.5 && z > f.minZ - 1.5 && z < f.maxZ + 1.5));
 }
 
@@ -1429,29 +1377,15 @@ function castleRooms(board: Board, group: THREE.Group, flames: THREE.MeshToonMat
   const chandelier = (zone: string, x: number, z: number) => {
     const f = floors.find((fl) => fl.zone === zone);
     if (!f) return;
-    const ch = new THREE.Group();
-    const ring = mesh(new THREE.TorusGeometry(1.6, 0.09, 6, 28), toon('#2f2f3a'));
-    ring.rotation.x = Math.PI / 2;
-    ch.add(ring);
+    // Lustre do Blender (aro, velas, barras e a corrente curta: comprida, cruzava o ecrã de cima a
+    // baixo); cada vela tem a sua chama, para tremeluzirem desencontradas.
+    const slots: Record<string, THREE.Material> = {};
     for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      const candle = mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.35, 6), toon('#f2ead8'));
-      candle.position.set(Math.cos(a) * 1.6, 0.2, Math.sin(a) * 1.6);
       const fm = toonUnique('#ffd060', { emissive: '#ffb030', emissiveIntensity: 1.6 });
       flames.push(fm);
-      const fl = mesh(new THREE.SphereGeometry(0.09, 6, 4), fm, { cast: false });
-      fl.position.set(candle.position.x, 0.46, candle.position.z);
-      ch.add(candle, fl);
+      slots[`c${i}`] = fm;
     }
-    for (let i = 0; i < 2; i++) {
-      const bar = mesh(new THREE.BoxGeometry(3.2, 0.08, 0.08), toon('#2f2f3a'), { cast: false });
-      bar.rotation.y = (i * Math.PI) / 2;
-      ch.add(bar);
-    }
-    // Corrente curta: comprida, cruzava o ecrã de cima a baixo na vista do jogo.
-    const chain = mesh(new THREE.CylinderGeometry(0.05, 0.05, 5, 5), toon('#2f2f3a'), { cast: false });
-    chain.position.y = 2.5;
-    ch.add(chain);
+    const ch = blenderModel('temas', 'lustre', slots);
     ch.position.set(x, f.y + 11, z);
     group.add(ch);
     const glow = new THREE.PointLight('#ffcf80', 38, 26); // mais forte: é a luz principal de cada andar
@@ -1516,11 +1450,9 @@ function castleRooms(board: Board, group: THREE.Group, flames: THREE.MeshToonMat
   if (!top || onPath(-1, -34, 2)) return;
   rug('floor2', -1, -32, 8, 8, '#3a1f5c');
   chandelier('floor2', -1, -34);
-  for (const [i, w] of [5, 3.6].entries()) {
-    const dais = mesh(new THREE.BoxGeometry(w, 0.3, w * 0.7), toon(i ? '#a39a8a' : '#8a8072'), { receive: true });
-    dais.position.set(-1, top.y + 0.15 + i * 0.3, -35.5);
-    group.add(dais);
-  }
+  const dais = blenderModel('temas', 'estrado');
+  dais.position.set(-1, top.y, -35.5);
+  group.add(dais);
   put('floor2', 'kaykit-dungeon/chair', 3, -1, -35.7, Math.PI / 2, 0.6);
   for (const sx of [-1, 1]) {
     put('floor2', 'kaykit-dungeon/candle_triple', 1.4, -1 + sx * 3.4, -35);
@@ -1536,8 +1468,8 @@ class CastleTheme implements BoardTheme {
   private readonly ghost: THREE.Sprite;
   private readonly flames: THREE.MeshToonMaterial[] = [];
   private fireflies: Particles | null = null;
-  private readonly pulleys: THREE.Mesh[] = [];
-  private readonly braziers: THREE.Mesh[] = [];
+  private readonly pulleys: THREE.Object3D[] = [];
+  private readonly braziers: THREE.Object3D[] = [];
 
   constructor(board: Board, scene: THREE.Scene) {
     this.bounds = boundsOf(board.spaces);
@@ -1589,25 +1521,14 @@ class CastleTheme implements BoardTheme {
           pillar.scale.set(k, 1, k);
           pillar.position.set(cx, 0, cz);
           this.group.add(pillar);
-        } else {
-          const tex = stoneTexture('#8a8072').clone();
-          tex.needsUpdate = true;
-          tex.repeat.set(3, ph / 1.4);
-          const col = mesh(new THREE.CylinderGeometry(1.1, 1.3, ph, 16), toonUnique('#ffffff', { map: tex }));
-          col.position.set(cx, ph / 2, cz);
-          this.group.add(col);
         }
-        // Braseiro: taça de ferro com fogo (a chama tremeluz no update).
-        const bowl = mesh(new THREE.CylinderGeometry(0.9, 0.45, 0.6, 14), toon('#2f2f3a'));
-        bowl.position.set(cx, ph + 0.3, cz);
-        const coals = mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.08, 14), toonUnique('#ff5a1f', { emissive: '#ff3a00', emissiveIntensity: 1.2 }), { cast: false });
-        coals.position.set(cx, ph + 0.58, cz);
+        // Braseiro: taça de ferro com fogo (a chama, peça 'fogo', tremeluz no update).
         const flameMat = toonUnique('#ffb020', { emissive: '#ff8a1a', emissiveIntensity: 1.5 });
         this.flames.push(flameMat);
-        const fire = mesh(new THREE.ConeGeometry(0.6, 1.4, 10), flameMat, { cast: false });
-        fire.position.set(cx, ph + 1.3, cz);
-        this.braziers.push(fire);
-        this.group.add(bowl, coals, fire);
+        const brazier = blenderModel('temas', 'braseiro', { a: flameMat });
+        brazier.position.set(cx, ph, cz);
+        this.braziers.push(brazier.getObjectByName('fogo')!);
+        this.group.add(brazier);
       }
     }
     addPathStrips(board, this.group, () => ({ width: 1.3, height: 0.1, color: '#a39a8a', y: 0.05 }));
@@ -1615,7 +1536,6 @@ class CastleTheme implements BoardTheme {
     // Elevadores: teleférico. Em cada ponta, um mastro de ferro ao lado da casa com um braço e uma
     // roldana por cima dela; entre as roldanas, o cabo por onde a cabine segue (ver rideVehicles).
     const iron = toon('#2f2f3a');
-    const brass = toon('#c9a227');
     for (const t of board.tunnels.filter((t) => t.kind === 'elevator')) {
       const a = getSpace(board, t.from);
       const b = getSpace(board, t.to);
@@ -1632,13 +1552,12 @@ class CastleTheme implements BoardTheme {
         const arm = mesh(new THREE.BoxGeometry(0.22, 0.22, armLen + 0.3), iron);
         arm.position.set((mx + s.x) / 2, cableY + 0.65, (mz + s.z) / 2);
         arm.rotation.y = Math.atan2(s.x - mx, s.z - mz);
-        const wheel = mesh(new THREE.TorusGeometry(0.42, 0.09, 8, 20), brass);
-        wheel.position.set(s.x, cableY + 0.2, s.z);
-        wheel.rotation.y = Math.atan2((s === a ? b : a).x - s.x, (s === a ? b : a).z - s.z) + Math.PI / 2;
-        const axle = mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.5, 6), iron);
-        axle.position.set(s.x, cableY + 0.42, s.z);
-        this.group.add(mast, arm, wheel, axle);
-        this.pulleys.push(wheel);
+        // Roldana do Blender: o garfo vira-se para o outro lado do cabo e a roda gira em z.
+        const pulley = blenderModel('temas', 'roldana');
+        pulley.position.set(s.x, cableY + 0.2, s.z);
+        pulley.rotation.y = Math.atan2((s === a ? b : a).x - s.x, (s === a ? b : a).z - s.z) + Math.PI / 2;
+        this.group.add(mast, arm, pulley);
+        this.pulleys.push(pulley.getObjectByName('roda')!);
         const sign = textSprite('🛗', { height: 1.1, inWorld: true });
         sign.position.set(mx, cableY + 1.6, mz);
         this.group.add(sign);
@@ -1655,24 +1574,18 @@ class CastleTheme implements BoardTheme {
       const a = getSpace(board, gate.from);
       const b = getSpace(board, gate.to);
       const pivot = new THREE.Group();
-      // Portão de ferro do cemitério (KayKit Halloween); sem ele, a porta de madeira feita à mão.
+      // Portão de ferro do cemitério (KayKit Halloween).
       const iron = prop('kaykit-halloween/fence_gate', { width: 2.2 });
       if (iron) {
         iron.scale.y = 1.4; // mais alto que a vedação do cemitério, para ler como porta
         iron.position.set(1.1, 0, 0);
         pivot.add(iron);
-      } else {
-        const door = mesh(new THREE.BoxGeometry(2.2, 2.6, 0.2), toon('#6b4423'));
-        door.position.set(1.1, 1.3, 0);
-        const knob = mesh(new THREE.SphereGeometry(0.12, 8, 6), toon('#ffd23f'), { cast: false });
-        knob.position.set(1.9, 1.3, 0.15);
-        pivot.add(door, knob);
       }
       pivot.position.set((a.x + b.x) / 2 - 1.1, ((a.y ?? 0) + (b.y ?? 0)) / 2, (a.z + b.z) / 2);
       this.group.add(pivot);
       this.doors.push({ gate, door: pivot });
     }
-    shopsFor(board, this.group, 0, -6, false, MARKET_STALL);
+    shopsFor(board, this.group, 0, -6, MARKET_STALL);
     const b0 = boundsOf(board.spaces);
     // Fantasma
     this.ghost = textSprite('👻', { height: 2.4, inWorld: true });
@@ -1705,28 +1618,6 @@ class CastleTheme implements BoardTheme {
 // ── Parque de diversões ───────────────────────────────────
 
 /** Cavalinho do carrossel, virado para +Z. */
-function carouselHorse(color: string): THREE.Group {
-  const g = new THREE.Group();
-  const coat = toon(color);
-  const part = (w: number, h: number, d: number, x: number, y: number, z: number, mat = coat, tilt = 0) => {
-    const m = mesh(new THREE.BoxGeometry(w, h, d), mat);
-    m.position.set(x, y, z);
-    m.rotation.x = tilt;
-    g.add(m);
-  };
-  part(0.42, 0.5, 1.15, 0, 0, 0);
-  part(0.28, 0.75, 0.34, 0, 0.42, 0.6, coat, 0.45); // pescoço
-  part(0.26, 0.28, 0.55, 0, 0.78, 0.88, coat, 0.25); // cabeça
-  part(0.1, 0.6, 0.16, 0, 0.55, 0.4, toon('#8b4a2b'), 0.45); // crina
-  part(0.12, 0.6, 0.14, 0, -0.02, -0.68, toon('#8b4a2b'), 0.5); // cauda
-  part(0.48, 0.14, 0.45, 0, 0.3, -0.05, toon('#ff5a5f')); // sela
-  for (const x of [-0.14, 0.14]) {
-    part(0.12, 0.55, 0.14, x, -0.45, 0.5, coat, -0.7); // a galope
-    part(0.12, 0.55, 0.14, x, -0.45, -0.5, coat, 0.7);
-  }
-  return g;
-}
-
 class ParkTheme implements BoardTheme {
   readonly group = new THREE.Group();
   readonly bounds;
@@ -1772,38 +1663,18 @@ class ParkTheme implements BoardTheme {
       const R = 6;
       const base = new THREE.Group();
       base.position.set(cx, R + 3.5, cz);
-      const ring = mesh(new THREE.TorusGeometry(R, 0.25, 8, 48), toon('#ff6fb5'));
-      this.wheel.add(ring);
+      // Aro e raios (raio 6, blender/modelos/temas.py) a girar; cabines penduradas a direito.
+      this.wheel.add(blenderModel('temas', 'roda_aro'));
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * Math.PI * 2;
-        const spoke = mesh(new THREE.CylinderGeometry(0.08, 0.08, R * 2), toon('#ffffff'));
-        spoke.rotation.z = a;
-        this.wheel.add(spoke);
-        // Cabine pendurada do aro: banco, varão e toldo (ficam sempre a direito, ver update).
-        const cabin = new THREE.Group();
-        const color = toon(['#ffd23f', '#3fd0ff', '#4cd964', '#ff5a5f'][i % 4]!);
-        const seat = mesh(new THREE.BoxGeometry(1.2, 0.6, 1.2), color);
-        seat.position.y = -1.1;
-        const rod = mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.1, 6), toon('#ffffff'));
-        rod.position.y = -0.5;
-        const top = mesh(new THREE.ConeGeometry(0.95, 0.45, 8), color);
-        top.position.y = 0.1;
-        cabin.add(seat, rod, top);
+        const cabin = blenderModel('temas', 'cabine_roda', { a: toon(['#ffd23f', '#3fd0ff', '#4cd964', '#ff5a5f'][i % 4]!) });
         this.cabins.push(cabin);
         cabin.position.set(Math.cos(a) * R, Math.sin(a) * R, 0);
         this.wheel.add(cabin);
       }
       base.add(this.wheel);
-      const axle = mesh(new THREE.CylinderGeometry(0.3, 0.3, 3.4, 12).rotateX(Math.PI / 2), toon('#9aa3ad'));
-      base.add(axle);
-      const H = R + 3.5;
-      for (const z of [-1.5, 1.5])
-        for (const side of [-1, 1]) {
-          const leg = mesh(new THREE.CylinderGeometry(0.22, 0.3, Math.hypot(H, 2.8)), toon('#9aa3ad'));
-          leg.position.set(side * 1.4, -H / 2, z);
-          leg.rotation.z = side * Math.atan2(2.8, H);
-          base.add(leg);
-        }
+      // Eixo e pernas até ao chão (R + 3,5 abaixo do eixo).
+      base.add(blenderModel('temas', 'roda_suporte'));
       this.group.add(base);
     }
 
@@ -1819,39 +1690,21 @@ class ParkTheme implements BoardTheme {
       }
     }
 
-    // Carrossel ao centro
-    const base = mesh(new THREE.CylinderGeometry(4, 4, 0.5, 24), toon('#ffd23f'));
-    base.position.y = 0.25;
-    const awning = canvasTexture(256, (ctx, s) => {
-      for (let i = 0; i < 12; i++) {
-        ctx.fillStyle = i % 2 ? '#ffffff' : '#ff5a5f';
-        ctx.fillRect((i * s) / 12, 0, s / 12 + 1, s);
-      }
-    });
-    const roof = mesh(new THREE.ConeGeometry(4.6, 2.2, 24), toonUnique('#ffffff', { map: awning }));
-    roof.position.y = 5.2;
-    const brim = mesh(new THREE.CylinderGeometry(4.6, 4.6, 0.45, 24, 1, true), toonUnique('#ffffff', { map: awning, side: THREE.DoubleSide }));
-    brim.position.y = 3.9;
-    const knob = mesh(new THREE.SphereGeometry(0.35, 12, 8), toon('#ffd23f'));
-    knob.position.y = 6.4;
-    const pole = mesh(new THREE.CylinderGeometry(0.6, 0.6, 4), toon('#ffd1e8'));
-    pole.position.y = 2.3;
-    this.carousel.add(base, roof, brim, knob, pole);
+    // Carrossel ao centro (plataforma, teto às riscas, pilar e varões do Blender) com 6 cavalos.
+    this.carousel.add(blenderModel('temas', 'carrossel'));
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2;
-      const horse = carouselHorse(['#ffffff', '#ffd1e8', '#cfe8ff'][i % 3]!);
+      const horse = blenderModel('temas', 'cavalo', { a: toon(['#ffffff', '#ffd1e8', '#cfe8ff'][i % 3]!) });
       horse.position.set(Math.cos(a) * 2.9, 1.2, Math.sin(a) * 2.9);
       horse.rotation.y = -a; // de lado para o centro, a andar à roda
       this.horses.push(horse);
-      const rod = mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.5), toon('#ffd23f'));
-      rod.position.set(Math.cos(a) * 2.9, 2.2, Math.sin(a) * 2.9);
-      this.carousel.add(horse, rod);
+      this.carousel.add(horse);
     }
     // No meio da praça (o createParkBoard desenha-a à volta da origem).
     this.group.add(this.carousel);
     this.group.userData.carousel = this.carousel.position.clone();
 
-    shopsFor(board, this.group, (minX + maxX) / 2, (minZ + maxZ) / 2, false, MARKET_STALL);
+    shopsFor(board, this.group, (minX + maxX) / 2, (minZ + maxZ) / 2, MARKET_STALL);
     // Tenda grande no meio da zona do circo.
     const big = prop('kaykit-mixed1/circus_tent', { width: 11 });
     if (big && segmentsOf(board).every(([ax, az, bx, bz]) => distToSegment(-28, -15, ax, az, bx, bz) > 7)) {
@@ -1865,34 +1718,24 @@ class ParkTheme implements BoardTheme {
         const stalls = PROPS.park.filter((k) => k.includes('market'));
         const food = PROPS.food.filter((k) => k.includes('table'));
         const stall = rng.next() < 0.75;
-        return deco(stall ? stalls : food, rng, { height: stall ? 2.6 + rng.next() * 0.5 : 1.3 }, () => {
-          const g = new THREE.Group();
-          const color = rng.pick(['#ff5a5f', '#3fa7ff', '#b36bff', '#4cd964']);
-          const tent = mesh(new THREE.ConeGeometry(2, 2.6, 8), toonUnique(color));
-          tent.position.y = 1.3;
-          const flag = mesh(new THREE.ConeGeometry(0.25, 0.6, 4), toon('#ffd23f'));
-          flag.position.y = 2.9;
-          g.add(tent, flag);
-          return g;
-        });
+        return deco(stall ? stalls : food, rng, { height: stall ? 2.6 + rng.next() * 0.5 : 1.3 });
       }
       if (r < 0.42) {
         const bits = [...PROPS.park.filter((k) => /bench|trash|flower/.test(k)), 'kaykit-city/streetlight'];
         const key = bits[Math.floor(rng.next() * bits.length)]!;
-        return deco([key], rng, key.includes('streetlight') ? { height: 4.2 } : key.includes('flower') ? { height: 1.2 } : { height: 0.7 }, () => new THREE.Group());
+        return deco([key], rng, key.includes('streetlight') ? { height: 4.2 } : key.includes('flower') ? { height: 1.2 } : { height: 0.7 });
       }
       if (r < 0.65) {
         const g = new THREE.Group();
-        const balloon = mesh(new THREE.SphereGeometry(0.6, 12, 10), toonUnique(rng.pick(['#ff5a5f', '#ffd23f', '#3fd0ff', '#ff6fb5', '#4cd964'])));
+        const balloon = blenderModel('temas', 'balao', { a: toonUnique(rng.pick(['#ff5a5f', '#ffd23f', '#3fd0ff', '#ff6fb5', '#4cd964'])) });
         balloon.position.y = 4 + rng.next() * 2;
-        balloon.scale.y = 1.2;
         const string = mesh(new THREE.CylinderGeometry(0.02, 0.02, balloon.position.y), toon('#ffffff'), { cast: false });
         string.position.y = balloon.position.y / 2;
         g.add(balloon, string);
         this.balloons.push(balloon);
         return g;
       }
-      return deco([...PROPS.park.filter((k) => /tree/i.test(k)), ...PROPS.trees.slice(0, 4)], rng, { height: 3.5 + rng.next() * 2 }, () => palmTree(rng, 0.8 + rng.next() * 0.4));
+      return deco([...PROPS.park.filter((k) => /tree/i.test(k)), ...PROPS.trees.slice(0, 4)], rng, { height: 3.5 + rng.next() * 2 });
     }, 3, (x, z) => coasterPts.some((p) => Math.hypot(p.x - x, p.z - z) < 4.5));
     this.confetti = new Particles('leaf', 70, { cx: (minX + maxX) / 2, cz: (minZ + maxZ) / 2, w: maxX - minX + 20, d: maxZ - minZ + 20, h: 14 }, '#ff6fb5');
     this.group.add(this.confetti.mesh);
@@ -2045,7 +1888,7 @@ class CityTheme implements BoardTheme {
           const color = ['#ff3bd4', '#3fd0ff', '#ffd23f', '#4cd964'][Math.floor(rng.next() * 4)]!;
           const nm = toonUnique(color, { emissive: color, emissiveIntensity: 1.2 });
           this.neon.push(nm);
-          const sign = mesh(new THREE.BoxGeometry(3, 0.5, 0.15), nm, { cast: false });
+          const sign = blenderModel('temas', 'letreiro_neon', { a: nm });
           // O letreiro vai com o prédio (fica transparente com ele).
           sign.position.set(0, h / 2 + 0.5, 2.1);
           bld.add(sign);
@@ -2058,18 +1901,9 @@ class CityTheme implements BoardTheme {
       const from = getSpace(board, gate.from);
       const to = getSpace(board, gate.to);
       const dir = new THREE.Vector2(to.x - from.x, to.z - from.z).normalize();
-      const pole = new THREE.Group();
-      const post = mesh(new THREE.CylinderGeometry(0.1, 0.1, 3.2), toon('#2b2b38'));
-      post.position.y = 1.6;
-      const box = mesh(new THREE.BoxGeometry(0.5, 1.1, 0.4), toon('#1b1b24'));
-      box.position.y = 3.3;
       const red = toonUnique('#ff3b5c', { emissive: '#ff3b5c', emissiveIntensity: 1 });
       const green = toonUnique('#4cd964', { emissive: '#4cd964', emissiveIntensity: 1 });
-      const r = mesh(new THREE.SphereGeometry(0.16, 10, 8), red, { cast: false });
-      r.position.set(0, 3.55, 0.22);
-      const gr = mesh(new THREE.SphereGeometry(0.16, 10, 8), green, { cast: false });
-      gr.position.set(0, 3.05, 0.22);
-      pole.add(post, box, r, gr);
+      const pole = blenderModel('temas', 'semaforo', { a: red, b: green });
       pole.position.set(from.x + dir.x * 1.6 + dir.y * 1.6, 0, from.z + dir.y * 1.6 - dir.x * 1.6);
       pole.rotation.y = Math.atan2(-dir.x, -dir.y);
       this.group.add(pole);
@@ -2079,36 +1913,13 @@ class CityTheme implements BoardTheme {
     // Estações de metro
     for (const s of board.spaces.filter((sp) => sp.zone === 'metro')) {
       const out = squareOut(board, s, 3.6);
-      const st = new THREE.Group();
-      // Boca do metro: muretes de três lados e degraus a descer lá para dentro.
-      const wall = toon('#8d8aa0');
-      for (const [w, d, x, z] of [[2.8, 0.2, 0, -1.3], [0.2, 2.6, -1.3, 0], [0.2, 2.6, 1.3, 0]] as const) {
-        const m = mesh(new THREE.BoxGeometry(w, 0.95, d), wall, { receive: true });
-        m.position.set(x, 0.47, z);
-        st.add(m);
-      }
-      for (let i = 0; i < 5; i++) {
-        const h = 0.6 - i * 0.12;
-        const step = mesh(new THREE.BoxGeometry(2.4, h, 0.5), toon(['#b9b4d0', '#9c96b8', '#7c769c', '#5c567c', '#3a3558'][i]!), { receive: true });
-        step.position.set(0, h / 2, 1 - i * 0.5);
-        st.add(step);
-        // Fita de luz na borda de cada degrau, para se ver a escada a descer.
-        const edge = mesh(new THREE.BoxGeometry(2.3, 0.05, 0.06), toon('#ffd23f'), { cast: false });
-        edge.position.set(0, h + 0.01, 1.21 - i * 0.5);
-        st.add(edge);
-      }
+      // Boca do metro (Blender): muretes de três lados, degraus a descer com fita de luz e a trave néon.
       const neon = toonUnique('#3fd0ff', { emissive: '#3fd0ff', emissiveIntensity: 1.2 });
       this.neon.push(neon);
-      for (const x of [-1.3, 1.3]) {
-        const p = mesh(new THREE.BoxGeometry(0.16, 2.3, 0.16), toon('#2b2440'));
-        p.position.set(x, 1.15, -1.3);
-        st.add(p);
-      }
-      const beam = mesh(new THREE.BoxGeometry(2.9, 0.35, 0.2), neon, { cast: false });
-      beam.position.set(0, 2.4, -1.3);
+      const st = blenderModel('temas', 'metro', { a: neon });
       const sign = textSprite('Ⓜ️', { height: 1, inWorld: true });
       sign.position.set(0, 3.2, -1.3);
-      st.add(beam, sign);
+      st.add(sign);
       st.position.set(s.x + out.x * 3.6, 0, s.z + out.y * 3.6);
       st.userData.solid = true;
       st.rotation.y = Math.atan2(-out.x, -out.y);
@@ -2129,20 +1940,12 @@ class CityTheme implements BoardTheme {
       kerb.rotation.x = Math.PI / 2;
       kerb.position.y = 0.12;
       m.add(lawn, kerb);
-      for (const [w, h, y] of [[2, 0.4, 0.3], [1.5, 0.5, 0.7], [0.7, 1.4, 1.6]] as const) {
-        const block = mesh(new THREE.CylinderGeometry(w * 0.92, w, h, 8), toon('#8d8aa0'), { receive: true });
-        block.position.y = y;
-        m.add(block);
-      }
+      // Pedestal e átomo (anéis néon a, b, c) do Blender.
+      m.add(blenderModel('temas', 'monumento'));
       this.atom.position.y = 4;
-      ['#ff3bd4', '#3fd0ff', '#ffd23f'].forEach((color, i) => {
-        const nm = toonUnique(color, { emissive: color, emissiveIntensity: 1.2 });
-        this.neon.push(nm);
-        const ring = mesh(new THREE.TorusGeometry(1.6, 0.09, 8, 40), nm, { cast: false });
-        ring.rotation.set(Math.PI / 2, (i * Math.PI) / 3, 0);
-        this.atom.add(ring);
-      });
-      this.atom.add(mesh(new THREE.SphereGeometry(0.45, 16, 12), toonUnique('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.6 }), { cast: false }));
+      const rings = ['#ff3bd4', '#3fd0ff', '#ffd23f'].map((color) => toonUnique(color, { emissive: color, emissiveIntensity: 1.2 }));
+      this.neon.push(...rings);
+      this.atom.add(blenderModel('temas', 'atomo', { a: rings[0]!, b: rings[1]!, c: rings[2]! }));
       m.add(this.atom);
       this.group.add(m);
     }
@@ -2151,7 +1954,7 @@ class CityTheme implements BoardTheme {
     for (const shop of board.shops) {
       const s = getSpace(board, shop.spaceId);
       const out = squareOut(board, s, 3.4);
-      const building = shopBuilding(shop.kind, shop.name, true);
+      const building = shopBuilding(shop.kind, shop.name);
       building.position.set(s.x + out.x * 3.4, 0, s.z + out.y * 3.4);
       building.userData.solid = true;
       building.rotation.y = Math.atan2(-out.x, -out.y);
