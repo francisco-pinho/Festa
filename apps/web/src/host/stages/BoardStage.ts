@@ -8,13 +8,13 @@ import { getCharacter, getSpace, type Board, type Space } from '@festa/game';
 import type { Engine, Stage } from '../three/Engine';
 import { CharacterModel, type CharacterAnim } from '../three/CharacterModel';
 import { Dice } from '../three/Dice';
-import { disposeObject, mesh, textSprite, toon, toonUnique } from '../three/materials';
+import { disposeObject, textSprite, toon, toonUnique } from '../three/materials';
 import { damp, ease, lerp } from '../three/tweens';
 import { starMesh } from './environment';
 import { createBoardTheme, rideCurve, type BoardTheme } from './boardThemes';
 import { CABLE_ABOVE, ELEVATOR_RISE, rideVehicle, type RideKind } from './rideVehicles';
 import { BoardObjects } from './boardObjects';
-import { PROPS, pickProp, prop } from '../three/props';
+import { PROPS, model as blenderModel, pickProp, prop } from '../three/props';
 import { spaceTile, START_SCALE, tileRadius, TILE_TOP } from './spaceTiles';
 
 const HEAD_Y = 2.3;
@@ -55,21 +55,6 @@ interface JunctionArrow {
 
 const OUTLINE = '#0a0f2a';
 
-/** Seta grossa deitada no chão, a apontar para +Z, com `pad` a mais à volta (para o contorno). */
-function arrowGeometry(pad: number, depth: number): THREE.BufferGeometry {
-  const p = pad;
-  const shape = new THREE.Shape([
-    new THREE.Vector2(-0.32 - p, -1 - p),
-    new THREE.Vector2(0.32 + p, -1 - p),
-    new THREE.Vector2(0.32 + p, 0.05 - p),
-    new THREE.Vector2(0.8 + p * 2.2, 0.05 - p),
-    new THREE.Vector2(0, 1.05 + p * 2),
-    new THREE.Vector2(-0.8 - p * 2.2, 0.05 - p),
-    new THREE.Vector2(-0.32 - p, 0.05 - p),
-  ]);
-  return new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, depth, 0);
-}
-
 /** Afasta ângulos (rad) que fiquem a menos de `min` uns dos outros, para as setas não se taparem. */
 function spreadAngles(a: number[], min: number): void {
   for (let it = 0; it < 4; it++)
@@ -102,8 +87,6 @@ export class BoardStage implements Stage {
   private readonly tiles = new Map<number, THREE.Group>();
   /** Casas assentes no terreno do Blender: normal do tampo e quanto subiram. */
   private readonly tilts = new Map<number, { n: THREE.Vector3; lift: number }>();
-  private readonly coinGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.08, 16);
-  private readonly coinMat = new THREE.MeshStandardMaterial({ color: '#ffd23f', emissive: '#c98a00', emissiveIntensity: 0.5, metalness: 0.1, roughness: 0.35 });
   private mapOpen = false;
   private afterMap: (() => void) | null = null;
   private followBeforeMap: CharacterModel | null = null;
@@ -765,10 +748,8 @@ export class BoardStage implements Stage {
       const base = new THREE.Vector3(from.x + dir.x * r, y, from.z + dir.z * r);
       const body = toonUnique(o.disabled ? '#8a8fa3' : color, { emissive: color, emissiveIntensity: 0, transparent: true });
       const rim = new THREE.MeshBasicMaterial({ color: OUTLINE, transparent: true });
-      const root = new THREE.Group();
-      const rimMesh = mesh(arrowGeometry(0.12, 0.06), rim, { cast: false });
-      rimMesh.position.y = -0.02;
-      root.add(rimMesh, mesh(arrowGeometry(0, 0.12), body, { cast: false }));
+      // Seta do Blender (deitada, a apontar para +Z): corpo e contorno à volta.
+      const root = blenderModel('tabuleiro', 'seta', { a: body, b: rim });
       root.position.copy(base);
       root.rotation.y = yaw;
       const label = textSprite(o.label, { height: 0.7 });
@@ -993,9 +974,9 @@ export class BoardStage implements Stage {
     t.setAnim('idle');
   }
 
-  /** Moeda que voa: a do pack (KayKit Board Game) ou, sem ela, a feita em código. */
+  /** Moeda que voa (KayKit Board Game). */
   private coin(): THREE.Object3D {
-    return prop('kaykit-boardgame/coin_gold', { width: 0.56 }) ?? new THREE.Mesh(this.coinGeo, this.coinMat);
+    return prop('kaykit-boardgame/coin_gold', { width: 0.56 }) ?? new THREE.Group();
   }
 
   setBank(amount: number): void {
@@ -1085,10 +1066,10 @@ export class BoardStage implements Stage {
     const p = t.root.position.clone();
     const rocks: THREE.Object3D[] = [];
     for (let i = 0; i < 5; i++) {
-      // Pedras do pack (KayKit Forest) quando o tema as tem; senão, feitas à mão.
-      const r =
-        pickProp(PROPS.rocks, Math.random(), { height: 0.6 + Math.random() * 0.5 }) ??
-        mesh(new THREE.DodecahedronGeometry(0.35 + Math.random() * 0.3), toon('#6b5a4a'));
+      // Pedras do pack (KayKit Forest) quando o tema as tem; senão, a pedra do Blender.
+      const pack = pickProp(PROPS.rocks, Math.random(), { height: 0.6 + Math.random() * 0.5 });
+      const r = pack ?? blenderModel('extras', 'pedra_lava', { a: toon('#6b5a4a') });
+      if (!pack) r.scale.setScalar(0.35 + Math.random() * 0.3);
       r.position.set(p.x + (Math.random() - 0.5) * 2, p.y + 10 + i * 1.5, p.z + (Math.random() - 0.5) * 2);
       this.scene.add(r);
       rocks.push(r);
@@ -1115,17 +1096,7 @@ export class BoardStage implements Stage {
   async openChest(id: string, result: string): Promise<void> {
     const t = this.token(id);
     const p = t.root.position.clone();
-    const chest =
-      prop('kaykit-dungeon/chest_gold', { width: 1.4 }) ??
-      (() => {
-        const g = new THREE.Group();
-        const box = mesh(new THREE.BoxGeometry(1.4, 0.8, 0.9), toon('#8b5a2b'));
-        box.position.y = 0.4;
-        const band = mesh(new THREE.BoxGeometry(1.45, 0.15, 0.95), toon('#ffd23f'));
-        band.position.y = 0.6;
-        g.add(box, band);
-        return g;
-      })();
+    const chest = prop('kaykit-dungeon/chest_gold', { width: 1.4 }) ?? new THREE.Group();
     const yaw = this.cameraYawTo(p.x, p.z);
     chest.position.set(p.x + Math.sin(yaw) * 1.6, p.y, p.z + Math.cos(yaw) * 1.6);
     chest.rotation.y = yaw;
@@ -1364,7 +1335,7 @@ export class BoardStage implements Stage {
     for (const key of Object.keys(traps)) {
       const id = Number(key);
       if (this.trapSprites.has(id)) continue;
-      const trap = bearTrap();
+      const trap = blenderModel('tabuleiro', 'armadilha');
       // Presa à casa: inclina com ela.
       trap.position.set(0.55, 0.22, 0.55);
       trap.rotation.y = Math.random() * Math.PI * 2;
@@ -1670,36 +1641,4 @@ export class BoardStage implements Stage {
       if (s) p.y = this.topY(s, p.x, p.z);
     }
   }
-}
-
-/** Armadilha de mandíbulas (aberta): base de metal, duas mandíbulas com dentes e a mola. */
-function bearTrap(): THREE.Group {
-  const g = new THREE.Group();
-  const metal = toon('#8d939c');
-  const dark = toon('#4a4f57');
-  const base = mesh(new THREE.CylinderGeometry(0.34, 0.36, 0.05, 20), dark);
-  const plate = mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.04, 14), toon('#c9a227'));
-  plate.position.y = 0.04;
-  g.add(base, plate);
-  for (const side of [-1, 1]) {
-    // Cada mandíbula é meio anel inclinado para fora, com dentes virados para cima.
-    const jaw = new THREE.Group();
-    const ring = mesh(new THREE.TorusGeometry(0.32, 0.025, 6, 16, Math.PI), metal);
-    ring.rotation.x = -Math.PI / 2;
-    jaw.add(ring);
-    for (let i = 1; i < 8; i++) {
-      const a = (i / 8) * Math.PI;
-      const tooth = mesh(new THREE.ConeGeometry(0.03, 0.09, 4), metal, { cast: false });
-      tooth.position.set(Math.cos(a) * 0.32, 0.045, -Math.sin(a) * 0.32);
-      jaw.add(tooth);
-    }
-    jaw.rotation.y = side > 0 ? 0 : Math.PI;
-    jaw.position.y = 0.03;
-    g.add(jaw);
-  }
-  const spring = mesh(new THREE.TorusGeometry(0.06, 0.02, 6, 12), dark);
-  spring.position.set(0.4, 0.03, 0);
-  spring.rotation.y = Math.PI / 2;
-  g.add(spring);
-  return g;
 }

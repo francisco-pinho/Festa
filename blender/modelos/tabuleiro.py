@@ -1,7 +1,9 @@
 """Objetos dos tabuleiros (stages/boardObjects.ts), comuns a todos os mapas: estante (com livros),
 passagem (vão escuro da passagem secreta), cancela (peça 'braco' que roda em z), cancela_portagem
 (peça 'braco'), portagem (cabine), géiser (peça 'jato' que o jogo estica), canhao_parque (às riscas)
-e banco (o cofre)."""
+e banco (o cofre). Também do palco do tabuleiro (stages/BoardStage.ts): a seta dos cruzamentos
+(slot a = corpo, b = contorno; deitada, a apontar para +z, com a cauda em z -1) e a armadilha de
+mandíbulas aberta."""
 import os
 import random
 import sys
@@ -112,5 +114,42 @@ for x in (-0.9, -0.3, 0.3, 0.9):
     m.add(cyl('coluna', 0.12, 0.12, 1.9, toon('#ffffff'), seg=10, at=(x, 1.25, 0.95)))
     m.add(box('capitel', 0.3, 0.1, 0.3, toon('#ffffff'), at=(x, 2.15, 0.95), bevel=0.02))
 m.add(box('porta', 0.6, 1.1, 0.05, toon('#6b4423'), at=(0, 0.95, 0.91), bevel=0.01), cast=False)
+
+
+def to_game(o, M):
+    o.matrix_world = C @ M @ CI @ o.matrix_world
+    return o
+
+
+def trs(at=(0, 0, 0), rot=(0, 0, 0)):
+    return Matrix.Translation(Vector(at)) @ Matrix.Rotation(rot[0], 4, 'X') @ Matrix.Rotation(rot[1], 4, 'Y') @ Matrix.Rotation(rot[2], 4, 'Z')
+
+
+# Seta do cruzamento: corpo (0.12 de altura) em cima do contorno (0.12 mais largo, mais baixo).
+def arrow(p):
+    return [(-0.32 - p, -1 - p), (0.32 + p, -1 - p), (0.32 + p, 0.05 - p), (0.8 + p * 2.2, 0.05 - p), (0, 1.05 + p * 2), (-0.8 - p * 2.2, 0.05 - p), (-0.32 - p, 0.05 - p)]
+
+
+m = Model('seta')
+m.add(prism('contorno', arrow(0.12), 0.06, team('b'), at=(0, 0.01, 0), rot=(PI / 2, 0, 0), bevel=0), cast=False)
+m.add(prism('corpo', arrow(0), 0.12, team('a'), at=(0, 0.06, 0), rot=(PI / 2, 0, 0), bevel=0.015), cast=False)
+
+# Armadilha de mandíbulas, aberta: base, prato, duas mandíbulas com dentes (meio anel cada, um pouco
+# levantadas para fora) e a mola de lado.
+m = Model('armadilha')
+METAL = toon('#8d939c')
+DARK = toon('#4a4f57')
+m.add(cyl('base', 0.34, 0.36, 0.05, DARK, seg=20, at=(0, 0, 0), bevel=0.01))
+m.add(cyl('prato', 0.12, 0.12, 0.04, toon('#c9a227'), seg=14, at=(0, 0.04, 0)))
+m.add(box('travessa', 0.7, 0.03, 0.06, DARK, at=(0, 0.03, 0), bevel=0.01))
+for side in (1, -1):
+    # Mandíbula de trás (side 1, z < 0) e da frente (side -1), com a dobradiça em x.
+    J = trs((0, 0.03, 0), (0, 0 if side > 0 else PI, 0)) @ trs(rot=(0.35, 0, 0))
+    to_game(m.add(torus('mandibula', 0.32, 0.025, METAL, seg=16, tseg=6, arc=PI, rot=(-PI / 2, 0, 0))), J)
+    for i in range(1, 8):
+        a = i / 8 * PI
+        to_game(m.add(cone('dente', 0.03, 0.09, METAL, seg=4, at=(math.cos(a) * 0.32, 0.045, -math.sin(a) * 0.32))), J)
+m.add(torus('mola', 0.06, 0.02, DARK, seg=12, tseg=6, at=(0.4, 0.03, 0), rot=(0, PI / 2, 0)))
+m.add(cyl('corrente', 0.012, 0.012, 0.3, DARK, seg=4, at=(0.55, 0.012, 0), rot=(0, 0, PI / 2)))
 
 export('tabuleiro')
