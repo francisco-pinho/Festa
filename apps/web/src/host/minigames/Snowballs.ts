@@ -5,8 +5,8 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { mesh, toonUnique } from '../three/materials';
-import { PROPS, pickProp } from '../three/props';
+import { mesh } from '../three/materials';
+import { PROPS, kit, model, pickProp } from '../three/props';
 import { ArenaMinigame, type Actor } from './ArenaMinigame';
 import { teamWinners } from './rank';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
@@ -21,7 +21,7 @@ const SLOPE_H = 14;
 const slopeY = (z: number) => (z >= TOP ? 0 : Math.min(SLOPE_LEN, TOP - z) * (SLOPE_H / SLOPE_LEN));
 
 interface Ball {
-  mesh: THREE.Mesh;
+  mesh: THREE.Object3D;
   shadow: THREE.Mesh;
   r: number;
   x: number;
@@ -34,9 +34,7 @@ class SnowballsRun extends ArenaMinigame {
   private readonly balls: Ball[] = [];
   private nextBall = 1.2;
   private readonly jump = new Map<string, number>();
-  private readonly ballGeo = new THREE.IcosahedronGeometry(1, 2);
-  /** Contorno escuro (face de trás, um pouco maior) e sombra no chão: as bolas veem-se bem na neve. */
-  private readonly outlineMat = new THREE.MeshBasicMaterial({ color: '#1d3557', side: THREE.BackSide });
+  /** Sombra no chão (as bolas têm contorno escuro no modelo): veem-se bem na neve. */
   private readonly shadowGeo = new THREE.CircleGeometry(1, 24);
   private readonly shadowMat = new THREE.MeshBasicMaterial({ color: '#1d3557', transparent: true, opacity: 0.35, depthWrite: false });
   private readonly outAt = new Map<string, number>();
@@ -62,14 +60,7 @@ class SnowballsRun extends ArenaMinigame {
     crest.position.set(0, SLOPE_H - 0.6, TOP - SLOPE_LEN - 3.5);
     this.scene.add(crest);
     // Montanhas com neve lá ao fundo
-    for (let i = 0; i < 7; i++) {
-      const h = 22 + ((i * 37) % 14);
-      const mtn = mesh(new THREE.ConeGeometry(14 + (i % 3) * 4, h, 7), surface('rock', '#8a95a8', { scale: 3 }), { cast: false });
-      mtn.position.set(-45 + i * 15, h / 2 + SLOPE_H - 4, TOP - SLOPE_LEN - 20 - (i % 2) * 10);
-      const cap = mesh(new THREE.ConeGeometry((14 + (i % 3) * 4) * 0.45, h * 0.45, 7), surface('snow', '#ffffff', { scale: 3 }), { cast: false });
-      cap.position.set(mtn.position.x, mtn.position.y + h * 0.28, mtn.position.z);
-      this.scene.add(mtn, cap);
-    }
+    this.scene.add(model('neve', 'montanhas'));
     // Pinheiros dos lados (no chão ou na encosta, nunca no ar)
     for (let i = 0; i < 26; i++) {
       const side = i % 2 ? 1 : -1;
@@ -83,11 +74,7 @@ class SnowballsRun extends ArenaMinigame {
     const snow = mesh(new THREE.BoxGeometry(W * 2 + 2, 1, BOTTOM - TOP + 4), surface('snow', '#d3dfee'), { cast: false, receive: true });
     snow.position.set(0, -0.5, (TOP + BOTTOM) / 2);
     this.scene.add(snow);
-    for (const side of [-1, 1]) {
-      const bank = mesh(new THREE.BoxGeometry(1, 1.4, BOTTOM - TOP + 4), surface('snow', '#e4ecff'));
-      bank.position.set(side * (W + 1.2), 0.2, (TOP + BOTTOM) / 2);
-      this.scene.add(bank);
-    }
+    this.scene.add(model('neve', 'margens'));
 
     this.spawnActors(0, (_seat, i) => ({ pos: new THREE.Vector3((i - (ctx.seats.length - 1) / 2) * 2.2, 0, 6), facing: Math.PI }));
     this.camera.position.set(0, 18, 22);
@@ -127,11 +114,8 @@ class SnowballsRun extends ArenaMinigame {
     const big = this.ctx.rng.next() < 0.55;
     const r = big ? 1.5 + this.ctx.rng.next() * 0.6 : 0.55;
     // As pequenas (que se podem saltar) são azuladas; as grandes brancas.
-    const m = mesh(this.ballGeo, toonUnique(big ? '#ffffff' : '#9fd3ff', { emissive: big ? '#ffffff' : '#9fd3ff', emissiveIntensity: 0.12 }));
+    const m = model('neve', big ? 'bola_grande' : 'bola_pequena');
     m.scale.setScalar(r);
-    const outline = new THREE.Mesh(this.ballGeo, this.outlineMat);
-    outline.scale.setScalar(1.07);
-    m.add(outline);
     const x = (this.ctx.rng.next() * 2 - 1) * (W - r);
     // Nasce lá em cima, atrás da crista (fora do ecrã), e desce a encosta.
     const z0 = TOP - SLOPE_LEN - 2;
@@ -184,7 +168,6 @@ class SnowballsRun extends ArenaMinigame {
       }
       if (b.z > BOTTOM + 3) {
         this.scene.remove(b.mesh, b.shadow);
-        (b.mesh.material as THREE.Material).dispose();
         this.balls.splice(i, 1);
       }
     }
@@ -211,9 +194,7 @@ class SnowballsRun extends ArenaMinigame {
   }
 
   override dispose(): void {
-    this.ballGeo.dispose();
     this.shadowGeo.dispose();
-    this.outlineMat.dispose();
     this.shadowMat.dispose();
     super.dispose();
   }
@@ -228,5 +209,6 @@ export const Snowballs: MinigameDef = {
   controls: '🕹️ Mover · Ⓐ Saltar',
   stick: true,
   buttons: [{ id: 'a', label: 'Saltar' }],
+  props: [kit('neve')],
   create: (ctx) => new SnowballsRun(ctx),
 };

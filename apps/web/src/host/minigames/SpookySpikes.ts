@@ -6,7 +6,8 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { disposeObject, mesh, textSprite, toon, toonUnique } from '../three/materials';
+import { disposeObject, mesh } from '../three/materials';
+import { kit, model } from '../three/props';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { surface } from '../three/surfaces';
@@ -43,7 +44,6 @@ class SpookySpikesRun extends RowMinigame {
   private readonly half: number;
   private next = 1.2;
   private speed = 8;
-  private readonly spikeMat = toon('#c9c2d6');
 
   constructor(ctx: MinigameContext) {
     super(ctx, { spacing: SPACING, ground: '#4a5a3a' });
@@ -71,28 +71,28 @@ class SpookySpikesRun extends RowMinigame {
   private build(kind: Kind): THREE.Group {
     const g = new THREE.Group();
     if (kind === 'low') {
-      const strip = mesh(new THREE.BoxGeometry(this.half * 2, 0.1, 0.5), toon('#2e2638'), { cast: false });
-      strip.position.y = 0.05;
+      const strip = model('picos', 'calha');
+      strip.scale.x = this.half * 2;
       g.add(strip);
-      const geo = new THREE.ConeGeometry(0.16, 0.6, 6);
       for (let x = -this.half + 0.2; x <= this.half - 0.2; x += 0.42) {
-        const s = new THREE.Mesh(geo, this.spikeMat);
-        s.position.set(x, 0.38, 0);
+        const s = model('picos', 'espigao');
+        s.position.x = x;
         g.add(s);
       }
     } else {
       // Barra de fantasmas à altura da cabeça, presa a dois postes.
-      const bar = mesh(new THREE.BoxGeometry(this.half * 2, 0.5, 0.4), toonUnique('#d9d2ff', { transparent: true, opacity: 0.75, emissive: '#6b4bd1', emissiveIntensity: 0.35 }), { cast: false });
-      bar.position.y = 1.75;
+      const bar = model('picos', 'barra');
+      bar.scale.x = this.half * 2;
       g.add(bar);
       for (const side of [-1, 1]) {
-        const post = mesh(new THREE.CylinderGeometry(0.1, 0.12, 2.1, 8), toon('#3a2f48'));
-        post.position.set(side * this.half, 1.05, 0);
+        const post = model('picos', 'poste');
+        post.position.x = side * this.half;
         g.add(post);
       }
       for (let x = -this.half + 1; x < this.half; x += 2.4) {
-        const ghost = textSprite('👻', { height: 0.8, inWorld: true });
-        ghost.position.set(x, 1.8, 0.25);
+        const ghost = model('fantasmas', 'fantasma');
+        ghost.scale.setScalar(0.36);
+        ghost.position.set(x, 1.4, 0.25);
         g.add(ghost);
       }
     }
@@ -206,5 +206,6 @@ export const SpookySpikes: MinigameDef = {
     { id: 'a', label: 'Saltar' },
     { id: 'b', label: 'Baixar' },
   ],
+  props: [kit('picos'), kit('fantasmas')],
   create: (ctx) => new SpookySpikesRun(ctx),
 };

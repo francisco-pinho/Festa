@@ -4,12 +4,11 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { mesh, toonUnique } from '../three/materials';
+import { kit, model } from '../three/props';
 import { ArenaMinigame, type Actor } from './ArenaMinigame';
 import { teamWinners } from './rank';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { themeScenery } from './scenery';
-import { surface } from '../three/surfaces';
 
 const START_R = 10;
 const END_R = 4.5;
@@ -17,7 +16,7 @@ const END_R = 4.5;
 class SumoRun extends ArenaMinigame {
   protected readonly duration = 45;
   private radius = START_R;
-  private readonly platform: THREE.Mesh;
+  private readonly platform: THREE.Object3D;
 
   constructor(ctx: MinigameContext) {
     super(ctx);
@@ -27,12 +26,7 @@ class SumoRun extends ArenaMinigame {
     this.dashCooldownTime = 1.4;
 
     // Barro batido; o padrão fica no mundo: quando o ringue encolhe, a borda corta-o (não o espreme).
-    this.platform = mesh(new THREE.CylinderGeometry(1, 1, 1.2, 64), surface('clay', '#e8d3a2'), { receive: true });
-    this.platform.position.y = -0.6;
-    const pattern = mesh(new THREE.RingGeometry(0.9, 0.98, 64), toonUnique('#ff7b00'), { cast: false });
-    pattern.rotation.x = -Math.PI / 2;
-    pattern.position.y = 0.61;
-    this.platform.add(pattern);
+    this.platform = model('sumo', 'ringue');
     this.scene.add(this.platform);
     (this.water.mesh.material as THREE.MeshStandardMaterial).color.set('#ff5a1f');
     (this.water.mesh.material as THREE.MeshStandardMaterial).emissive = new THREE.Color('#b32400');
@@ -143,5 +137,6 @@ export const Sumo: MinigameDef = {
   controls: '🕹️ Mover  ·  Ⓐ Investida',
   stick: true,
   buttons: [{ id: 'a', label: 'Empurrar' }],
+  props: [kit('sumo')],
   create: (ctx) => new SumoRun(ctx),
 };

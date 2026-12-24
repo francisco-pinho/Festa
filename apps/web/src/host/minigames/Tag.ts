@@ -11,8 +11,8 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { mesh, toon, toonUnique } from '../three/materials';
-import { prop } from '../three/props';
+import { mesh, toonUnique } from '../three/materials';
+import { kit, model, prop } from '../three/props';
 import { ArenaMinigame, type Actor } from './ArenaMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { themeScenery } from './scenery';
@@ -131,7 +131,7 @@ class TagRun extends ArenaMinigame {
   private readonly layout: Layout;
   private readonly roundNo: number;
   private half = HALF;
-  private readonly walls: { mesh: THREE.Mesh; axis: 'x' | 'z'; side: number }[] = [];
+  private readonly walls: { mesh: THREE.Object3D; axis: 'x' | 'z'; side: number }[] = [];
   private readonly mines: Mine[] = [];
   private readonly blasts: Blast[] = [];
   private mineTimer = 2;
@@ -149,15 +149,17 @@ class TagRun extends ArenaMinigame {
     this.scene.add(floor);
     for (const side of [-1, 1]) {
       for (const axis of ['x', 'z'] as const) {
-        const wall = mesh(new THREE.BoxGeometry(axis === 'x' ? 0.6 : HALF * 2 + 2, 1, axis === 'x' ? HALF * 2 + 2 : 0.6), surface('brick', '#c98b4f'));
-        wall.position.set(axis === 'x' ? side * (HALF + 0.3) : 0, 0.5, axis === 'z' ? side * (HALF + 0.3) : 0);
+        const wall = model('apanha', 'parede');
+        if (axis === 'x') wall.rotation.y = Math.PI / 2;
+        wall.position.set(axis === 'x' ? side * (HALF + 0.3) : 0, 0, axis === 'z' ? side * (HALF + 0.3) : 0);
         this.scene.add(wall);
         this.walls.push({ mesh: wall, axis, side });
       }
     }
     for (const p of this.layout.pillars) {
-      const pillar = mesh(new THREE.CylinderGeometry(p.r, p.r * 1.1, 2.4, 20), surface('stone', '#9aa3ad'));
-      pillar.position.set(p.x, 1.2, p.z);
+      const pillar = model('apanha', 'pilar');
+      pillar.scale.set(p.r, 1, p.r);
+      pillar.position.set(p.x, 0, p.z);
       this.scene.add(pillar);
     }
     // Lama e gelo no chão
@@ -173,17 +175,8 @@ class TagRun extends ArenaMinigame {
     }
     // Barra giratória presa ao pilar do meio
     if (this.layout.sweeper > 0) {
-      const g = new THREE.Group();
-      g.position.set(0, 0, 0);
-      const bar = mesh(new THREE.BoxGeometry(BAR_LEN, 0.5, 0.5), toonUnique('#ff5a1f', { emissive: '#ff5a1f', emissiveIntensity: 0.2 }));
-      bar.position.set(BAR_LEN / 2 + 0.6, 0.6, 0);
-      // Riscas de aviso
-      for (let i = 0; i < 5; i++) {
-        const stripe = mesh(new THREE.BoxGeometry(0.4, 0.52, 0.52), toon('#1d1433'), { cast: false });
-        stripe.position.set(1.4 + i * 1.4, 0.6, 0);
-        g.add(stripe);
-      }
-      g.add(bar);
+      const g = model('apanha', 'barra');
+      this.scene.add(g);
       this.scene.add(g);
       this.sweeper = g;
     }
@@ -268,19 +261,12 @@ class TagRun extends ArenaMinigame {
       if (this.layout.pillars.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 1)) continue;
       if (this.mines.some((m) => Math.hypot(m.x - x, m.z - z) < 2)) continue;
       const group = new THREE.Group();
-      // Bomba da KayKit com a luz a piscar no rastilho (ou a mina feita à mão: base e luz).
-      const bomb = prop('kaykit-platformer/bomb', { height: 0.6 });
+      // Bomba da KayKit com a luz a piscar no rastilho.
+      const bomb = prop('kaykit-platformer/bomb', { height: 0.6 }) ?? new THREE.Group();
       const light = mesh(new THREE.SphereGeometry(0.16, 12, 8), toonUnique('#ff2a2a', { emissive: '#ff2a2a', emissiveIntensity: 0.4 }), { cast: false });
-      if (bomb) {
-        light.position.y = 0.62;
-        light.scale.setScalar(0.75);
-        group.add(bomb, light);
-      } else {
-        const base = mesh(new THREE.CylinderGeometry(0.45, 0.55, 0.22, 16), toonUnique('#3a3f47'));
-        base.position.y = 0.11;
-        light.position.y = 0.26;
-        group.add(base, light);
-      }
+      light.position.y = 0.62;
+      light.scale.setScalar(0.75);
+      group.add(bomb, light);
       group.position.set(x, 0, z);
       group.scale.setScalar(0.01);
       this.scene.add(group);
@@ -502,6 +488,6 @@ export const Tag: MinigameDef = {
   controls: '🕹️ Mover  ·  Ⓐ Sprint',
   stick: true,
   buttons: [{ id: 'a', label: 'Sprint' }],
-  props: ['kaykit-platformer/bomb'],
+  props: [kit('apanha'), 'kaykit-platformer/bomb'],
   create: (ctx: MinigameContext) => new TagRun(ctx),
 };

@@ -14,6 +14,7 @@ import { themeScenery, themeSlab } from './scenery';
 
 const R = 7.5;
 const POLE_R = 0.7;
+const SPARK_R = 0.35;
 const LIVES = 3;
 const SAFE = 1.5;
 const MAX_SPARKS = 7;

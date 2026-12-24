@@ -6,22 +6,23 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { mesh, toon, toonUnique } from '../three/materials';
+import { toon } from '../three/materials';
+import { kit, model, prop } from '../three/props';
 import { DuelMinigame, type Duelist } from './DuelMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
-import { surface } from '../three/surfaces';
 
 /** Machadadas para derrubar a árvore. */
 const CHOPS = 30;
 /** Intervalo mínimo entre machadadas (o machado tem de subir outra vez). */
 const SWING = 0.09;
 const TREE_GAP = 1.4;
+const AXE = 'kaykit-adventurers/axe_1handed';
 
 interface Lumberjack {
   d: Duelist;
   tree: THREE.Group;
   /** Corte no tronco (fica mais fundo a cada machadada). */
-  notch: THREE.Mesh;
+  notch: THREE.Object3D;
   chops: number;
   cooldown: number;
   /** Abanão da árvore a cada machadada (1 → 0). */
@@ -31,35 +32,17 @@ interface Lumberjack {
   botNext: number;
 }
 
-/** Árvore de desenho animado: tronco castanho e copa de três cones, com o pé na origem. */
-function cartoonTree(rng: () => number): { tree: THREE.Group; notch: THREE.Mesh } {
-  const tree = new THREE.Group();
-  // `local`: a árvore tomba, a casca vai com ela.
-  const trunk = mesh(new THREE.CylinderGeometry(0.32, 0.42, 3, 12), surface('bark', '#8a5a2b', { local: true, along: 'y' }));
-  trunk.position.y = 1.5;
-  tree.add(trunk);
-  const greens = ['#3f9a3a', '#4fb548', '#2f7d2c'];
-  for (let i = 0; i < 3; i++) {
-    const cone = mesh(new THREE.ConeGeometry(1.5 - i * 0.35, 1.7, 12), toonUnique(greens[i]!));
-    cone.position.y = 3.1 + i * 0.9;
-    cone.rotation.y = rng() * Math.PI;
-    tree.add(cone);
-  }
-  // Corte: cunha clara virada para o lenhador, a crescer com as machadadas.
-  const notch = mesh(new THREE.BoxGeometry(0.05, 0.32, 0.7), toon('#f2d7a8'), { cast: false });
-  notch.position.y = 0.55;
-  tree.add(notch);
-  return { tree, notch };
+/** Árvore de desenho animado (Blender), com o pé na origem e o corte como peça à parte. */
+function cartoonTree(): { tree: THREE.Group; notch: THREE.Object3D } {
+  const tree = model('lenha', 'arvore');
+  return { tree, notch: tree.getObjectByName('corte')! };
 }
 
-/** Machado pequeno para a mão. */
-function axe(): THREE.Group {
-  const g = new THREE.Group();
-  const handle = mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.75, 8), toon('#7a4a22'), { cast: false });
-  handle.position.y = 0.3;
-  const head = mesh(new THREE.BoxGeometry(0.28, 0.2, 0.05), toon('#b8c0c8'), { cast: false });
-  head.position.set(0.12, 0.6, 0);
-  g.add(handle, head);
+/** Machado da KayKit para a mão: prop() centra-o, por isso o cabo volta à mão e a lâmina vira-se para +x. */
+function axe(): THREE.Object3D {
+  const g = prop(AXE, { height: 0.75 }) ?? new THREE.Group();
+  g.rotation.y = Math.PI;
+  g.position.x = 0.14;
   return g;
 }
 
@@ -78,7 +61,7 @@ class TimberChopRun extends DuelMinigame {
       d.model.faceYaw(d.side === -1 ? -Math.PI / 2 : Math.PI / 2, true);
       d.model.attach(axe(), 'right');
       d.model.setAnim('fightIdle');
-      const { tree, notch } = cartoonTree(() => ctx.rng.next());
+      const { tree, notch } = cartoonTree();
       tree.position.set(d.model.root.position.x + d.side * TREE_GAP, 0, 0);
       notch.position.x = -d.side * 0.36;
       this.scene.add(tree);
@@ -180,5 +163,6 @@ export const TimberChop: MinigameDef = {
   stick: false,
   shake: true,
   buttons: [{ id: 'a', label: 'Machadada' }],
+  props: [kit('lenha'), AXE],
   create: (ctx) => new TimberChopRun(ctx),
 };
