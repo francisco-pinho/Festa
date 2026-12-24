@@ -11,6 +11,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { FOLIAGE_KEY, foliage } from './nature';
+import { toon, toonUnique } from './materials';
+import { surface, type SurfaceKind, type SurfaceOpts } from './surfaces';
 
 interface PropAsset {
   scene: THREE.Object3D;
@@ -31,7 +33,108 @@ const STRIP: Record<string, string[]> = {};
 
 function url(key: string): string {
   const [pack, name] = key.split('/') as [string, string];
-  return `/models/${pack}/${name}.${pack.startsWith('kenney') || GLB_PACKS.has(pack) ? 'glb' : 'gltf'}`;
+  return `/models/${pack}/${name}.${pack.startsWith('kenney') || GLB_PACKS.has(pack) || pack === FESTA ? 'glb' : 'gltf'}`;
+}
+
+/**
+ * Modelos do próprio jogo, feitos no Blender (blender/modelos/<grupo>.py → models/festa/<grupo>.glb).
+ * Cada grupo traz vários modelos; `model(grupo, nome)` dá uma cópia de um deles.
+ */
+const FESTA = 'festa';
+/** A chave de um grupo de modelos do jogo, para pôr em `props` dos minijogos/temas (carrega antes). */
+export const kit = (group: string): string => `${FESTA}/${group}`;
+
+/** Receita do material, gravada no Blender (blender/modelos/kit.py). */
+interface MatSpec {
+  t: 'toon' | 'surface' | 'basic' | 'std' | 'slot';
+  c: string;
+  k?: string;
+  o?: SurfaceOpts;
+  e?: string;
+  ei?: number;
+  op?: number;
+  u?: number;
+  r?: number;
+  m?: number;
+  side?: 'double' | 'back';
+}
+
+const kitMats = new Map<string, THREE.Material>();
+
+function kitMaterial(key: string): THREE.Material {
+  const hit = kitMats.get(key);
+  if (hit) return hit;
+  const s = JSON.parse(key) as MatSpec;
+  const side = s.side === 'double' ? THREE.DoubleSide : s.side === 'back' ? THREE.BackSide : THREE.FrontSide;
+  const extra = {
+    ...(s.e ? { emissive: s.e, emissiveIntensity: s.ei ?? 1 } : {}),
+    ...(s.op !== undefined && s.op < 1 ? { transparent: true, opacity: s.op } : {}),
+    ...(s.side ? { side } : {}),
+  };
+  let m: THREE.Material;
+  if (s.t === 'surface') m = surface(s.k as SurfaceKind, s.c, s.o ?? {});
+  else if (s.t === 'toon' && !s.e && s.op === undefined && !s.u && !s.side) m = toon(s.c);
+  else if (s.t === 'toon' || s.t === 'slot') m = toonUnique(s.c, extra);
+  else if (s.t === 'basic') m = new THREE.MeshBasicMaterial({ color: s.c, ...extra });
+  else m = new THREE.MeshStandardMaterial({ color: s.c, roughness: s.r ?? 0.5, metalness: s.m ?? 0, ...extra });
+  if (s.u) m.userData.unique = true;
+  if (s.t === 'slot') m.userData.slot = s.k;
+  else if (!s.u) m.userData.shared = true;
+  kitMats.set(key, m);
+  return m;
+}
+
+/** Troca os materiais do Blender pelos do jogo e põe as sombras como estão marcadas no Blender. */
+function prepareKit(scene: THREE.Object3D): void {
+  scene.traverse((o) => {
+    // O Blender não deixa nomes repetidos (fica «chama.001»): o nome da peça vai à parte.
+    if (o.userData.part) o.name = o.userData.part as string;
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    // As marcas estão no nó do Blender (a malha, ou o grupo dela quando tem vários materiais).
+    const tag = m.userData.cast !== undefined ? m.userData : (m.parent?.userData ?? {});
+    m.castShadow = tag.cast !== 0;
+    m.receiveShadow = tag.receive === 1;
+    m.geometry.userData.shared = true;
+    const swap = (mat: THREE.Material) => (mat.userData.festa ? kitMaterial(mat.userData.festa as string) : mat);
+    m.material = Array.isArray(m.material) ? m.material.map(swap) : swap(m.material);
+  });
+}
+
+/**
+ * Uma cópia do modelo `name` do grupo `group` (feito no Blender), na origem. As peças que o jogo
+ * mexe têm nome (`obj.getObjectByName('tampa')`). `slots`: materiais para as peças com a cor da
+ * equipa/jogador (marcadas no Blender com `team('a')`, `team('b')`…).
+ */
+export function model(group: string, name: string, slots: Record<string, THREE.Material> = {}): THREE.Group {
+  const src = assets.get(kit(group))?.scene.children.find((c) => c.name === name);
+  const g = new THREE.Group();
+  g.name = name;
+  if (!src) {
+    console.warn(`Modelo em falta: ${group}/${name}`);
+    return g;
+  }
+  for (const c of src.children) g.add(c.clone(true));
+  g.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const swap = (mat: THREE.Material) => {
+      const slot = mat.userData.slot as string | undefined;
+      if (slot) return slots[slot] ?? mat;
+      return mat.userData.unique ? mat.clone() : mat;
+    };
+    m.material = Array.isArray(m.material) ? m.material.map(swap) : swap(m.material);
+  });
+  return g;
+}
+
+/** As malhas de uma peça (uma peça com vários materiais vem como grupo de malhas). */
+export function meshesOf(obj: THREE.Object3D | undefined): THREE.Mesh[] {
+  const out: THREE.Mesh[] = [];
+  obj?.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) out.push(o as THREE.Mesh);
+  });
+  return out;
 }
 
 /** Um material do modelo (o primeiro, ou o que tem esse nome), para usar só as texturas (ex.: soalho, paredes). */
@@ -55,6 +158,11 @@ export function loadProps(keys: readonly string[]): Promise<void> {
           .then((gltf) => {
             const scene = gltf.scene;
             for (const name of STRIP[key] ?? []) scene.getObjectByName(name)?.removeFromParent();
+            if (key.startsWith(`${FESTA}/`)) {
+              prepareKit(scene);
+              assets.set(key, { scene, size: new THREE.Vector3(), center: new THREE.Vector3(), min: new THREE.Vector3() });
+              return;
+            }
             scene.traverse((o) => {
               const m = o as THREE.Mesh;
               if (m.isMesh) {

@@ -22,3 +22,5 @@ apps/web/public/dev-lista.json
 /CLAUDE.md
 # <<< code-review-graph install files <<<
 .superpowers/
+__pycache__/
+blender/modelos/*.blend1

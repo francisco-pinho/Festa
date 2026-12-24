@@ -7,11 +7,11 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { disposeObject, mesh, toon } from '../three/materials';
+import { disposeObject, toon } from '../three/materials';
+import { kit, model } from '../three/props';
 import { RowMinigame, type Rower } from './RowMinigame';
 import { TEAM_COLORS } from './ArenaMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
-import { surface } from '../three/surfaces';
 
 type Topping = 'cream' | 'strawberry' | 'chocolate' | 'candle' | 'sprinkles';
 const TOPPINGS: Topping[] = ['cream', 'strawberry', 'chocolate', 'candle', 'sprinkles'];
@@ -27,7 +27,7 @@ interface Station {
   r: Rower;
   x: number;
   topping: Topping;
-  nozzle: THREE.Mesh;
+  nozzle: THREE.Object3D;
   points: number;
   cooldown: number;
   botFor: Cake | null;
@@ -46,70 +46,39 @@ interface Belt {
   z: number;
   stations: Station[];
   cakes: Cake[];
-  rollers: THREE.Mesh[];
+  rollers: THREE.Object3D[];
   next: number;
 }
 
 /** Caixa no topo da passadeira, com a boca virada para ela: forno (entrada) ou embaladora (saída). */
 function beltMachine(x: number, z: number, side: 1 | -1, oven: boolean): THREE.Group {
-  const g = new THREE.Group();
-  const body = mesh(new THREE.BoxGeometry(2.2, 2.4, 1.9), oven ? surface('brick', '#b5523b') : surface('paint', '#d9a35f'), { receive: true });
-  body.position.y = 1.2;
-  // Boca: buraco escuro (com brasa no forno) à altura da passadeira, virado para ela.
-  const mouth = mesh(new THREE.PlaneGeometry(1.4, 0.95), new THREE.MeshBasicMaterial({ color: oven ? '#ff8a2a' : '#2a1e14' }), { cast: false });
-  mouth.position.set(side * 1.101, BELT_Y + 0.45, 0);
-  mouth.rotation.y = side * Math.PI / 2;
-  const frame = mesh(new THREE.BoxGeometry(0.12, 1.15, 1.65), surface('metal', '#9aa3ad'), { cast: false });
-  frame.position.set(side * 1.08, BELT_Y + 0.45, 0);
-  const inner = mesh(new THREE.PlaneGeometry(1.25, 0.8), new THREE.MeshBasicMaterial({ color: oven ? '#5a1a08' : '#120c08' }), { cast: false });
-  inner.position.set(side * 1.13, BELT_Y + 0.45, 0);
-  inner.rotation.y = side * Math.PI / 2;
-  g.add(body, frame, mouth, inner);
-  if (oven) {
-    const chimney = mesh(new THREE.CylinderGeometry(0.22, 0.26, 1.1, 10), surface('metal', '#5b5f66'));
-    chimney.position.set(-0.5, 2.95, -0.3);
-    g.add(chimney);
-  } else {
-    // Fita por cima, como uma caixa de bolos.
-    const ribbon = mesh(new THREE.BoxGeometry(2.24, 0.06, 0.25), toon('#e8333c'), { cast: false });
-    ribbon.position.y = 2.42;
-    const ribbon2 = mesh(new THREE.BoxGeometry(0.25, 0.06, 1.94), toon('#e8333c'), { cast: false });
-    ribbon2.position.y = 2.42;
-    g.add(ribbon, ribbon2);
-  }
+  const g = model('bolos', oven ? 'forno' : 'embaladora');
+  // O modelo tem a boca virada para +x.
+  g.rotation.y = side === 1 ? 0 : Math.PI;
   g.position.set(x, 0, z);
   return g;
 }
 
+const SPRINKLES = ['#ff3b5c', '#2f7dff', '#ffd23f', '#25c26b'];
+
 function toppingModel(t: Topping, messy: boolean, rng: () => number): THREE.Group {
   const g = new THREE.Group();
   const jitter = () => (messy ? (rng() - 0.5) * 0.35 : 0);
-  if (t === 'cream') {
-    const m = mesh(new THREE.CylinderGeometry(0.5, 0.55, 0.12, 16), toon('#fffaf0'));
-    m.position.set(jitter(), 0.06, jitter());
-    g.add(m);
-  } else if (t === 'chocolate') {
-    const m = mesh(new THREE.CylinderGeometry(0.46, 0.5, 0.06, 16), toon('#6b3a1f'));
-    m.position.set(jitter(), 0.15, jitter());
+  if (t === 'cream' || t === 'chocolate' || t === 'candle') {
+    const m = model('bolos', t === 'cream' ? 'natas' : t === 'chocolate' ? 'chocolate' : 'vela');
+    m.position.set(jitter(), 0, jitter());
     g.add(m);
   } else if (t === 'strawberry') {
     for (let i = 0; i < 3; i++) {
       const a = (i / 3) * Math.PI * 2;
-      const m = mesh(new THREE.ConeGeometry(0.09, 0.16, 8), toon('#e8333c'));
-      m.rotation.x = Math.PI;
+      const m = model('bolos', 'morango');
+      m.rotation.y = a;
       m.position.set(Math.cos(a) * 0.28 + jitter(), 0.25, Math.sin(a) * 0.28 + jitter());
       g.add(m);
     }
-  } else if (t === 'candle') {
-    const c = mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.35, 8), toon('#7fb8ff'));
-    c.position.set(jitter(), 0.35, jitter());
-    const flame = mesh(new THREE.ConeGeometry(0.05, 0.12, 6), toon('#ffb21e'), { cast: false });
-    flame.position.set(c.position.x, 0.58, c.position.z);
-    g.add(c, flame);
   } else {
-    const colors = ['#ff3b5c', '#2f7dff', '#ffd23f', '#25c26b'];
     for (let i = 0; i < 10; i++) {
-      const m = mesh(new THREE.BoxGeometry(0.06, 0.03, 0.03), toon(colors[i % 4]!), { cast: false });
+      const m = model('bolos', 'confeito', { a: toon(SPRINKLES[i % 4]!) });
       m.position.set((rng() - 0.5) * 0.7 + jitter(), 0.2, (rng() - 0.5) * 0.7);
       m.rotation.y = rng() * Math.PI;
       g.add(m);
@@ -129,14 +98,12 @@ class CakeFactoryRun extends RowMinigame {
       const z = ti === 0 ? -3.2 : 1.6;
       const members = this.row.filter((r) => r.seat.team === team);
       // Passadeira: base escura, rolos e uma faixa da cor da equipa.
-      const base = mesh(new THREE.BoxGeometry(HALF * 2 + 1, BELT_Y, 1.3), surface('rubber', '#3a3a4a'), { receive: true });
-      base.position.set(0, BELT_Y / 2, z);
-      const stripe = mesh(new THREE.BoxGeometry(HALF * 2 + 1, 0.06, 0.12), toon(TEAM_COLORS[team]), { cast: false });
-      stripe.position.set(0, BELT_Y + 0.01, z + 0.66);
-      this.scene.add(base, stripe);
-      const rollers: THREE.Mesh[] = [];
+      const belt = model('bolos', 'passadeira', { a: toon(TEAM_COLORS[team]) });
+      belt.position.set(0, 0, z);
+      this.scene.add(belt);
+      const rollers: THREE.Object3D[] = [];
       for (let x = -HALF; x <= HALF; x += 0.7) {
-        const roller = mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.2, 8), toon('#8a8a99'), { cast: false });
+        const roller = model('bolos', 'rolo');
         roller.rotation.x = Math.PI / 2;
         roller.position.set(x, BELT_Y + 0.02, z);
         this.scene.add(roller);
@@ -148,18 +115,13 @@ class CakeFactoryRun extends RowMinigame {
         r.model.root.position.set(x, 0, z - 1.6); // longe da passadeira: perto, os braços entravam nos bolos
         r.model.faceYaw(0, true);
         const topping = TOPPINGS[i % TOPPINGS.length]!;
-        const arm = mesh(new THREE.BoxGeometry(0.15, 0.15, 1.2), surface('metal', '#c0c8d0', { along: 'z' }), { cast: false });
-        arm.position.set(x, BELT_Y + 1.6, z - 0.6);
-        const nozzle = mesh(new THREE.ConeGeometry(0.22, 0.4, 10), surface('metal', '#c0c8d0'));
-        nozzle.rotation.x = Math.PI;
-        nozzle.position.set(x, BELT_Y + 1.35, z);
+        // Braço com o bico e a marca no chão da passadeira: é aqui que tem de estar o bolo.
+        const nozzle = model('bolos', 'posto');
+        nozzle.position.set(x, 0, z);
         const sample = toppingModel(topping, false, () => ctx.rng.next());
         sample.scale.setScalar(0.6);
         sample.position.set(x, BELT_Y + 1.75, z);
-        // Marca no chão da passadeira: é aqui que tem de estar o bolo.
-        const mark = mesh(new THREE.BoxGeometry(0.06, 0.02, 1.25), toon('#ffd23f'), { cast: false });
-        mark.position.set(x, BELT_Y + 0.03, z);
-        this.scene.add(arm, nozzle, sample, mark);
+        this.scene.add(nozzle, sample);
         return { r, x, topping, nozzle, points: 0, cooldown: 0, botFor: null, botAt: 0 } as Station;
       });
       this.scene.add(beltMachine(-HALF - 1.6, z, 1, true), beltMachine(HALF + 1.6, z, -1, false));
@@ -192,12 +154,7 @@ class CakeFactoryRun extends RowMinigame {
   }
 
   private spawnCake(b: Belt): void {
-    const g = new THREE.Group();
-    const sponge = mesh(new THREE.CylinderGeometry(0.55, 0.58, 0.4, 18), toon('#f2c98a'));
-    sponge.position.y = -0.2;
-    const plate = mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.04, 18), toon('#f4f1ea'), { cast: false });
-    plate.position.y = -0.4;
-    g.add(sponge, plate);
+    const g = model('bolos', 'bolo');
     g.position.set(START_X, BELT_Y + 0.44, b.z);
     this.scene.add(g);
     b.cakes.push({ g, x: START_X, done: new Set() });
@@ -279,5 +236,6 @@ export const CakeFactory: MinigameDef = {
   controls: 'Ⓐ Pôr a cobertura',
   stick: false,
   buttons: [{ id: 'a', label: 'Cobertura' }],
+  props: [kit('bolos')],
   create: (ctx) => new CakeFactoryRun(ctx),
 };

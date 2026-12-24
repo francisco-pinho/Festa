@@ -1,0 +1,578 @@
+"""
+Kit para modelar os objetos do jogo no Blender (ver docs/BLENDER-MODELOS.md).
+
+Cada grupo (um minijogo, um desporto, um tema de tabuleiro…) é um script em blender/modelos/ que
+começa com `from kit import *`, cria os modelos e acaba com `export('nome')`:
+
+    "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup \
+        --python blender/modelos/bolos.py
+
+Isso grava blender/modelos/<nome>.blend (para abrir e mexer no Blender) e
+apps/web/public/models/festa/<nome>.glb (o que o jogo carrega).
+
+Medidas e posições estão nas coordenadas do jogo (three.js): x para a direita, y para cima e
+z para a câmara. O kit converte para o Blender (z para cima). Ângulos em radianos, como no jogo.
+
+Materiais: o jogo não usa as cores do Blender tal e qual. Cada material leva, nas propriedades
+(`festa`), a receita do material do jogo (toon, superfície com textura, básico…), e o jogo cria o
+mesmo material que usava antes: o aspeto cartoon fica igual em todo o lado. A cor do Blender serve
+só para se ver no Blender.
+
+Cada modelo é uma raiz (um empty com o nome do modelo) com as peças lá dentro. As peças paradas
+juntam-se numa só malha (menos chamadas de desenho); as que o jogo mexe (`part(..., keep=True)`)
+ficam soltas com o nome que o código procura.
+"""
+import json
+import math
+import os
+import sys
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
+OUT = os.path.join(ROOT, 'apps', 'web', 'public', 'models', 'festa')
+
+TAU = math.pi * 2
+PI = math.pi
+
+# three (x, y, z) → Blender (x, −z, y)
+C = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
+CI = C.inverted()
+
+
+def V(x, y=0.0, z=0.0):
+    """Ponto nas coordenadas do jogo → Blender."""
+    return Vector((x, -z, y))
+
+
+def reset():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    _mats.clear()
+
+
+# ── Materiais ──────────────────────────────────────────
+
+
+_mats = {}
+
+
+def _hex(c):
+    c = c.lstrip('#')
+    if len(c) == 3:
+        c = ''.join(ch * 2 for ch in c)
+    return '#' + c.lower()
+
+
+def _srgb_to_lin(v):
+    return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+
+
+def material(spec, preview=None):
+    """Material com a receita `spec` (dict) para o jogo. `preview`: cor para ver no Blender."""
+    key = json.dumps(spec, sort_keys=True, separators=(',', ':'))
+    m = _mats.get(key)
+    if m:
+        return m
+    name = spec.get('t', 'm') + '_' + (spec.get('k', '') + '_' if spec.get('k') else '') + spec.get('c', '').lstrip('#')
+    if spec.get('o') or spec.get('e') or spec.get('op') is not None or spec.get('u'):
+        name += '_' + str(len(_mats))
+    m = bpy.data.materials.new(name)
+    m['festa'] = key
+    col = _hex(preview or spec.get('c') or '#cccccc')
+    r, g, b = (_srgb_to_lin(int(col[i:i + 2], 16) / 255) for i in (1, 3, 5))
+    m.diffuse_color = (r, g, b, spec.get('op', 1.0))
+    m.use_nodes = True
+    bsdf = m.node_tree.nodes.get('Principled BSDF')
+    if bsdf:
+        bsdf.inputs['Base Color'].default_value = (r, g, b, 1)
+        if spec.get('e'):
+            ec = _hex(spec['e'])
+            bsdf.inputs['Emission Color'].default_value = tuple(_srgb_to_lin(int(ec[i:i + 2], 16) / 255) for i in (1, 3, 5)) + (1,)
+            bsdf.inputs['Emission Strength'].default_value = spec.get('ei', 1.0)
+        if spec.get('op') is not None:
+            bsdf.inputs['Alpha'].default_value = spec['op']
+    _mats[key] = m
+    return m
+
+
+def toon(c, e=None, ei=None, op=None, unique=False, side=None):
+    """Material toon do jogo (materials.ts: toon/toonUnique). `e`/`ei`: brilho próprio; `op`: transparência."""
+    s = {'t': 'toon', 'c': _hex(c)}
+    if e:
+        s['e'] = _hex(e)
+        s['ei'] = 1.0 if ei is None else ei
+    if op is not None:
+        s['op'] = op
+    if unique:
+        s['u'] = 1
+    if side:
+        s['side'] = side
+    return material(s)
+
+
+def surf(kind, c, **opts):
+    """Material com textura (surfaces.ts: surface(kind, cor, opts))."""
+    s = {'t': 'surface', 'k': kind, 'c': _hex(c)}
+    if opts:
+        s['o'] = opts
+    return material(s)
+
+
+def basic(c, op=None, side=None):
+    """Material sem luz (MeshBasicMaterial): brasas, buracos escuros."""
+    s = {'t': 'basic', 'c': _hex(c)}
+    if op is not None:
+        s['op'] = op
+    if side:
+        s['side'] = side
+    return material(s)
+
+
+def std(c, rough=0.5, metal=0.0, e=None, ei=None, op=None):
+    """MeshStandardMaterial simples."""
+    s = {'t': 'std', 'c': _hex(c), 'r': rough, 'm': metal}
+    if e:
+        s['e'] = _hex(e)
+        s['ei'] = 1.0 if ei is None else ei
+    if op is not None:
+        s['op'] = op
+    return material(s)
+
+
+def team(slot='a'):
+    """Cor da equipa/jogador, posta pelo código (o jogo troca este material)."""
+    return material({'t': 'slot', 'k': slot, 'c': '#ff00ff'}, preview='#ff3bd5')
+
+
+# ── Malhas ─────────────────────────────────────────────
+
+
+def _obj(name, bm, mat):
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(o)
+    if mat is not None:
+        mats = mat if isinstance(mat, (list, tuple)) else [mat]
+        for m in mats:
+            me.materials.append(m)
+    return o
+
+
+def _bevel(o, width, segments=2, angle=None):
+    if width <= 0:
+        return o
+    mod = o.modifiers.new('bevel', 'BEVEL')
+    mod.width = width
+    mod.segments = segments
+    mod.limit_method = 'ANGLE'
+    mod.angle_limit = math.radians(angle if angle is not None else 35)
+    mod.harden_normals = False
+    mod.use_clamp_overlap = True
+    return o
+
+
+def _smooth(o, angle=35):
+    me = o.data
+    for p in me.polygons:
+        p.use_smooth = True
+    try:
+        with bpy.context.temp_override(object=o, active_object=o, selected_objects=[o], selected_editable_objects=[o]):
+            bpy.ops.object.shade_smooth_by_angle(angle=math.radians(angle), keep_sharp_edges=True)
+    except Exception:
+        pass
+    return o
+
+
+def _apply(o):
+    """Aplica modificadores (malha final, pronta a exportar)."""
+    if not o.modifiers:
+        return o
+    deps = bpy.context.evaluated_depsgraph_get()
+    ev = o.evaluated_get(deps)
+    me = bpy.data.meshes.new_from_object(ev)
+    old = o.data
+    o.modifiers.clear()
+    o.data = me
+    if old.users == 0:
+        bpy.data.meshes.remove(old)
+    return o
+
+
+def finish(o, bevel=0.0, segs=2, smooth=35, angle=None):
+    if bevel:
+        _bevel(o, bevel, segs, angle)
+        _apply(o)
+    if smooth:
+        _smooth(o, smooth)
+    return o
+
+
+def place(o, at=(0, 0, 0), rot=(0, 0, 0), scale=None):
+    """Põe a peça em `at` com a rotação `rot` (Euler XYZ do jogo, radianos)."""
+    r3 = Matrix.Rotation(rot[0], 4, 'X') @ Matrix.Rotation(rot[1], 4, 'Y') @ Matrix.Rotation(rot[2], 4, 'Z')
+    s3 = Matrix.Identity(4)
+    if scale is not None:
+        sx, sy, sz = (scale, scale, scale) if isinstance(scale, (int, float)) else scale
+        s3 = Matrix.Diagonal((sx, sy, sz, 1))
+    m3 = Matrix.Translation(Vector(at)) @ r3 @ s3
+    o.matrix_world = C @ m3 @ CI
+    return o
+
+
+def box(name, w, h, d, mat, at=(0, 0, 0), rot=(0, 0, 0), bevel=0.03, segs=2, smooth=35):
+    """Caixa (largura x, altura y, fundo z), centrada, cantos boleados."""
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, vec=(w, d, h), verts=bm.verts)
+    o = _obj(name, bm, mat)
+    finish(o, min(bevel, w / 2.2, h / 2.2, d / 2.2) if bevel else 0, segs, smooth)
+    return place(o, at, rot)
+
+
+def cyl(name, rt, rb, h, mat, seg=24, at=(0, 0, 0), rot=(0, 0, 0), bevel=0.0, segs=2, smooth=35, open_=False, rings=1):
+    """Cilindro/tronco de cone ao longo de y (como CylinderGeometry), centrado."""
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=not open_, cap_tris=False, segments=seg, radius1=rb, radius2=rt, depth=h)
+    if rings > 1:
+        edges = [e for e in bm.edges if abs(e.verts[0].co.z - e.verts[1].co.z) > 1e-6]
+        bmesh.ops.subdivide_edges(bm, edges=edges, cuts=rings - 1, use_grid_fill=False)
+    o = _obj(name, bm, mat)
+    finish(o, bevel, segs, smooth, angle=50)
+    return place(o, at, rot)
+
+
+def cone(name, r, h, mat, seg=24, at=(0, 0, 0), rot=(0, 0, 0), bevel=0.0, smooth=35):
+    return cyl(name, 0.0, r, h, mat, seg, at, rot, bevel=bevel, smooth=smooth)
+
+
+def sphere(name, r, mat, seg=24, rings=16, at=(0, 0, 0), rot=(0, 0, 0), scale=None, smooth=180):
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=rings, radius=r)
+    o = _obj(name, bm, mat)
+    finish(o, 0, smooth=smooth)
+    return place(o, at, rot, scale)
+
+
+def ico(name, r, mat, sub=2, at=(0, 0, 0), rot=(0, 0, 0), scale=None, smooth=180):
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=r)
+    o = _obj(name, bm, mat)
+    finish(o, 0, smooth=smooth)
+    return place(o, at, rot, scale)
+
+
+def torus(name, R, r, mat, seg=32, tseg=12, at=(0, 0, 0), rot=(0, 0, 0), arc=TAU, smooth=180):
+    """Toro deitado no plano xy do jogo (como TorusGeometry: o buraco olha para z)."""
+    bm = bmesh.new()
+    full = abs(arc - TAU) < 1e-6
+    n = seg if full else seg + 1
+    rings = []
+    for i in range(n):
+        a = arc * i / seg
+        ring = []
+        for j in range(tseg):
+            b = TAU * j / tseg
+            x = (R + r * math.cos(b)) * math.cos(a)
+            y = (R + r * math.cos(b)) * math.sin(a)
+            z = r * math.sin(b)
+            ring.append(bm.verts.new((x, z, y)))  # jogo (x, y, z) com z do toro → profundidade
+        rings.append(ring)
+    for i in range(seg):
+        a, b2 = rings[i], rings[(i + 1) % n]
+        for j in range(tseg):
+            bm.faces.new((a[j], a[(j + 1) % tseg], b2[(j + 1) % tseg], b2[j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    o = _obj(name, bm, mat)
+    finish(o, 0, smooth=smooth)
+    return place(o, at, rot)
+
+
+def lathe(name, profile, mat, seg=24, at=(0, 0, 0), rot=(0, 0, 0), smooth=50, scale=None):
+    """Sólido de revolução à volta de y. `profile`: [(raio, y), …] de baixo para cima."""
+    bm = bmesh.new()
+    rings = []
+    for (r, y) in profile:
+        if r <= 1e-6:
+            rings.append([bm.verts.new((0, 0, y))])
+            continue
+        rings.append([bm.verts.new((r * math.cos(TAU * i / seg), r * math.sin(TAU * i / seg), y)) for i in range(seg)])
+    for a, b in zip(rings, rings[1:]):
+        if len(a) == 1 and len(b) == 1:
+            continue
+        if len(a) == 1:
+            for i in range(seg):
+                bm.faces.new((a[0], b[i], b[(i + 1) % seg]))
+        elif len(b) == 1:
+            for i in range(seg):
+                bm.faces.new((a[i], b[0], a[(i + 1) % seg]))
+        else:
+            for i in range(seg):
+                bm.faces.new((a[i], a[(i + 1) % seg], b[(i + 1) % seg], b[i]))
+    # Tampas planas onde o perfil não fecha.
+    if len(rings[0]) > 1:
+        bm.faces.new(list(reversed(rings[0])))
+    if len(rings[-1]) > 1:
+        bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    o = _obj(name, bm, mat)
+    finish(o, 0, smooth=smooth)
+    return place(o, at, rot, scale)
+
+
+def capsule(name, r, length, mat, seg=20, at=(0, 0, 0), rot=(0, 0, 0)):
+    """Cápsula ao longo de y (como CapsuleGeometry(r, length))."""
+    prof = []
+    n = 6
+    for i in range(n + 1):
+        a = -PI / 2 + (PI / 2) * i / n
+        prof.append((r * math.cos(a), -length / 2 + r * math.sin(a)))
+    for i in range(n + 1):
+        a = (PI / 2) * i / n
+        prof.append((r * math.cos(a), length / 2 + r * math.sin(a)))
+    prof[0] = (0, prof[0][1])
+    prof[-1] = (0, prof[-1][1])
+    return lathe(name, prof, mat, seg, at, rot, smooth=180)
+
+
+def prism(name, pts, depth, mat, at=(0, 0, 0), rot=(0, 0, 0), bevel=0.02, segs=2, smooth=35):
+    """Forma 2D `pts` [(x, y), …] no plano xy do jogo, com espessura `depth` em z (centrada)."""
+    bm = bmesh.new()
+    front = [bm.verts.new((x, depth / 2, y)) for (x, y) in pts]
+    back = [bm.verts.new((x, -depth / 2, y)) for (x, y) in pts]
+    bm.faces.new(front)
+    bm.faces.new(list(reversed(back)))
+    n = len(pts)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((front[i], back[i], back[j], front[j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    o = _obj(name, bm, mat)
+    finish(o, bevel, segs, smooth)
+    return place(o, at, rot)
+
+
+def plane(name, w, d, mat, at=(0, 0, 0), rot=(0, 0, 0), sub=0):
+    """Plano deitado (largura x, fundo z), virado para cima."""
+    bm = bmesh.new()
+    bmesh.ops.create_grid(bm, x_segments=sub + 1, y_segments=sub + 1, size=0.5)
+    bmesh.ops.scale(bm, vec=(w, d, 1), verts=bm.verts)
+    o = _obj(name, bm, mat)
+    return place(o, at, rot)
+
+
+def quad(name, w, h, mat, at=(0, 0, 0), rot=(0, 0, 0)):
+    """Plano de pé (como PlaneGeometry: largura x, altura y, virado para +z)."""
+    bm = bmesh.new()
+    vs = [bm.verts.new(V(x, y, 0)) for (x, y) in ((-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2))]
+    bm.faces.new(vs)
+    o = _obj(name, bm, mat)
+    return place(o, at, rot)
+
+
+def disc(name, r, mat, seg=32, at=(0, 0, 0), rot=(0, 0, 0)):
+    """Círculo deitado virado para cima (como CircleGeometry rodado −90° em x)."""
+    bm = bmesh.new()
+    bmesh.ops.create_circle(bm, cap_ends=True, cap_tris=True, segments=seg, radius=r)
+    o = _obj(name, bm, mat)
+    return place(o, at, rot)
+
+
+def ring(name, r0, r1, mat, seg=32, at=(0, 0, 0), rot=(0, 0, 0)):
+    """Anel deitado virado para cima (como RingGeometry rodado −90° em x)."""
+    bm = bmesh.new()
+    inner = [bm.verts.new((r0 * math.cos(TAU * i / seg), r0 * math.sin(TAU * i / seg), 0)) for i in range(seg)]
+    outer = [bm.verts.new((r1 * math.cos(TAU * i / seg), r1 * math.sin(TAU * i / seg), 0)) for i in range(seg)]
+    for i in range(seg):
+        j = (i + 1) % seg
+        bm.faces.new((inner[i], outer[i], outer[j], inner[j]))
+    o = _obj(name, bm, mat)
+    return place(o, at, rot)
+
+
+def tube(name, pts, r, mat, seg=10, at=(0, 0, 0), rot=(0, 0, 0), caps=True):
+    """Tubo ao longo dos pontos `pts` [(x, y, z), …] do jogo."""
+    bm = bmesh.new()
+    P = [Vector(V(*p)) for p in pts]
+    rings = []
+    for i, p in enumerate(P):
+        t = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized()
+        up = Vector((0, 0, 1)) if abs(t.z) < 0.9 else Vector((1, 0, 0))
+        n1 = t.cross(up).normalized()
+        n2 = t.cross(n1).normalized()
+        rings.append([bm.verts.new(p + (n1 * math.cos(TAU * k / seg) + n2 * math.sin(TAU * k / seg)) * r) for k in range(seg)])
+    for a, b in zip(rings, rings[1:]):
+        for k in range(seg):
+            bm.faces.new((a[k], a[(k + 1) % seg], b[(k + 1) % seg], b[k]))
+    if caps:
+        bm.faces.new(list(reversed(rings[0])))
+        bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    o = _obj(name, bm, mat)
+    finish(o, 0, smooth=60)
+    return place(o, at, rot)
+
+
+def deform(o, fn):
+    """Mexe nos vértices: fn(x, y, z) → (x, y, z), nas coordenadas do jogo (locais da peça)."""
+    for v in o.data.vertices:
+        x, y, z = v.co.x, v.co.z, -v.co.y
+        nx, ny, nz = fn(x, y, z)
+        v.co = Vector((nx, -nz, ny))
+    o.data.update()
+    return o
+
+
+def noise(o, amp, freq=3.0, seed=0, keep_bottom=False):
+    """Irregularidade suave (pedras, troncos, bolos feitos à mão)."""
+    import mathutils.noise as N
+    off = Vector((seed * 13.1, seed * 7.7, seed * 3.3))
+    minz = min(v.co.z for v in o.data.vertices) if keep_bottom else None
+    for v in o.data.vertices:
+        if keep_bottom and v.co.z <= minz + 1e-4:
+            continue
+        d = N.noise_vector(v.co * freq + off)
+        v.co += d * amp
+    o.data.update()
+    return o
+
+
+# ── Modelos ────────────────────────────────────────────
+
+_models = []
+
+
+class Model:
+    """Um modelo do jogo: raiz com o nome `name` e peças lá dentro."""
+
+    def __init__(self, name, **extras):
+        self.name = name
+        self.root = bpy.data.objects.new(name, None)
+        self.root.empty_display_size = 0.3
+        bpy.context.scene.collection.objects.link(self.root)
+        for k, v in extras.items():
+            self.root[k] = v
+        self.static = []
+        self.kept = []
+        _models.append(self)
+
+    def add(self, *objs, cast=True, receive=False):
+        """Peças paradas (juntam-se numa malha no fim)."""
+        for o in objs:
+            o['cast'] = 1 if cast else 0
+            o['receive'] = 1 if receive else 0
+            self.static.append(o)
+        return objs[0] if len(objs) == 1 else objs
+
+    def part(self, name, *objs, cast=True, receive=False, pivot=(0, 0, 0)):
+        """Peça que o código procura pelo nome (mexe, troca de cor, esconde…). `pivot`: origem (jogo)."""
+        for o in objs:
+            o['cast'] = 1 if cast else 0
+            o['receive'] = 1 if receive else 0
+        o = _join(list(objs), name)
+        o.name = name
+        o.data.name = name
+        o['part'] = name
+        # Origem no pivô (as peças foram desenhadas nas coordenadas do modelo).
+        pv = V(*pivot)
+        o.data.transform(Matrix.Translation(-pv))
+        o.matrix_world = Matrix.Translation(pv)
+        o['cast'] = objs[0]['cast']
+        o['receive'] = objs[0]['receive']
+        o.parent = self.root
+        self.kept.append(o)
+        return o
+
+    def group(self, name, pivot=(0, 0, 0)):
+        """Grupo vazio com nome (para pôr peças soltas dentro, ou só marcar um ponto)."""
+        e = bpy.data.objects.new(name, None)
+        e.empty_display_size = 0.1
+        e['part'] = name
+        bpy.context.scene.collection.objects.link(e)
+        e.matrix_world = Matrix.Translation(V(*pivot))
+        e.parent = self.root
+        return e
+
+    def close(self):
+        # Peças paradas: juntam-se por (sombra, recebe) — o jogo lê isto de cada nó.
+        buckets = {}
+        for o in self.static:
+            buckets.setdefault((o['cast'], o['receive']), []).append(o)
+        for i, ((cast, rec), objs) in enumerate(sorted(buckets.items())):
+            o = _join(objs, f'{self.name}_corpo{i or ""}')
+            o['cast'] = cast
+            o['receive'] = rec
+            o.parent = self.root
+        return self
+
+
+def _join(objs, name):
+    if len(objs) == 1:
+        o = objs[0]
+        o.name = name
+        bpy.context.view_layer.update()
+        mw = o.matrix_world.copy()
+        o.data.transform(mw)
+        o.matrix_world = Matrix.Identity(4)
+        return o
+    bpy.context.view_layer.update()
+    for o in objs:
+        o.data.transform(o.matrix_world)
+        o.matrix_world = Matrix.Identity(4)
+    target = objs[0]
+    with bpy.context.temp_override(active_object=target, selected_editable_objects=objs, selected_objects=objs, object=target):
+        bpy.ops.object.join()
+    target.name = name
+    return target
+
+
+def export(name):
+    """Grava o .blend (modelos lado a lado, para se verem) e o .glb do jogo."""
+    for m in _models:
+        m.close()
+    # Lado a lado no Blender, em filas (o jogo põe cada modelo na origem).
+    bpy.context.view_layer.update()
+    sizes = []
+    for m in _models:
+        pts = [d.matrix_world @ Vector(c) for d in m.root.children_recursive if d.type == 'MESH' for c in d.bound_box]
+        if pts:
+            sizes.append((min(p.x for p in pts), max(p.x for p in pts), min(p.y for p in pts), max(p.y for p in pts)))
+        else:
+            sizes.append((-0.5, 0.5, -0.5, 0.5))
+    total = sum(b - a for a, b, _, _ in sizes) + 0.6 * len(sizes)
+    row_w = max(max(b - a for a, b, _, _ in sizes), math.sqrt(total * 6))
+    x = y = row_d = 0.0
+    for m, (x0, x1, y0, y1) in zip(_models, sizes):
+        if x > 0 and x + (x1 - x0) > row_w:
+            x, y, row_d = 0.0, y + row_d + 0.8, 0.0
+        m.root.location = Vector((x - x0, y - y0, 0))
+        x += (x1 - x0) + 0.6
+        row_d = max(row_d, y1 - y0)
+    for o in bpy.data.objects:
+        if o.type == 'MESH':
+            o.data.validate()
+    os.makedirs(OUT, exist_ok=True)
+    blend = os.path.join(HERE, f'{name}.blend')
+    bpy.ops.wm.save_as_mainfile(filepath=blend, compress=True)
+    glb = os.path.join(OUT, f'{name}.glb')
+    bpy.ops.export_scene.gltf(
+        filepath=glb,
+        export_format='GLB',
+        export_extras=True,
+        export_yup=True,
+        export_apply=True,
+        export_materials='EXPORT',
+        export_image_format='NONE',
+        export_normals=True,
+        export_texcoords=False,
+        export_tangents=False,
+        export_animations=False,
+        export_cameras=False,
+        export_lights=False,
+    )
+    tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in bpy.data.objects if o.type == 'MESH')
+    print(f'[festa] {name}: {len(_models)} modelos, {tris} triângulos → {glb}')

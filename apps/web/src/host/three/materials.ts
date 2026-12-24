@@ -115,7 +115,8 @@ export function disposeObject(obj: THREE.Object3D): void {
   {
     const o = obj;
     if (o instanceof THREE.Mesh || o instanceof THREE.Sprite) {
-      o.geometry?.dispose();
+      // Geometria dos modelos do Blender (props.ts): partilhada por todas as cópias.
+      if (!o.geometry?.userData.shared) o.geometry?.dispose();
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       for (const m of mats) {
         if ([...cache.values()].includes(m as THREE.MeshToonMaterial)) continue;
