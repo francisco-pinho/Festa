@@ -36,11 +36,8 @@ export class NarratorPortrait {
 
     this.model = new CharacterModel(NARRATOR);
     this.model.faceYaw(0.25, true);
-    // Microfone na mão direita e laço ao pescoço.
+    // Microfone na mão direita.
     this.model.attach(model('narrador', 'microfone'), 'right');
-    const bow = model('narrador', 'laco');
-    bow.position.set(0, 1.48, 0.3);
-    this.model.root.add(bow);
     this.scene.add(this.model.root);
     // Enquadra da cintura para cima.
     this.camera.position.set(0.3, 1.85, 3.5);

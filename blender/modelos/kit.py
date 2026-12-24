@@ -601,7 +601,7 @@ def export(name):
         export_materials='EXPORT',
         export_image_format='NONE',
         export_normals=True,
-        export_texcoords=False,
+        export_texcoords=True,  # só as malhas com UV (ex.: placas do dado, onde o jogo põe o número)
         export_tangents=False,
         export_animations=False,
         export_cameras=False,
