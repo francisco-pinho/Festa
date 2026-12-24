@@ -33,19 +33,15 @@ for sx in (-1, 1):
     m.add(sphere('bochecha', 0.09, toon('#ffb3c8'), seg=8, rings=6, scale=(1.2, 0.7, 0.4), at=(sx * 0.42, 1.36, 0.6)), cast=False)
 m.add(sphere('boca', 0.16, INK, seg=12, rings=8, scale=(1, 1.3, 0.5), at=(0, 1.2, 0.72)), cast=False)
 
-# Parede (origem no chão, no meio; 12 x 5 x 0.4): tijolo, rodapé, cornija e candeeiros entre portas.
+# Parede (origem no chão, no meio; 12 x 5): três troços da masmorra da KayKit, com a frente a z < 0.2
+# (o vão das portas fica à frente dela), e tochas entre portas.
 m = Model('parede')
-m.add(box('parede', 12, 5, 0.4, surf('brick', '#4a3f5c', accent='#6b6275'), at=(0, 2.5, 0), bevel=0.02), receive=True)
-TRIM = surf('wood', '#2b2236', along='x')
-m.add(box('rodape', 12, 0.3, 0.12, TRIM, at=(0, 0.15, 0.24), bevel=0.02))
-m.add(box('cornija', 12.2, 0.25, 0.3, TRIM, at=(0, 4.9, 0.12), bevel=0.04))
-IRON = toon('#2b2236')
 FLAME = toon('#ffd27a', e='#ffb347', ei=1.2)
+for k in (-1, 0, 1):
+    m.add(kaykit('kaykit-dungeon/wall', fit=(4, 5, 0.62), at=(k * 4, 0, -0.12)), receive=True)
 for x in (-1.7, 1.7, -5.2, 5.2):
-    m.add(box('suporte', 0.08, 0.3, 0.3, IRON, at=(x, 2.9, 0.33), bevel=0.02))
-    m.add(cyl('prato', 0.14, 0.08, 0.06, IRON, seg=12, at=(x, 3.05, 0.45)))
-    m.add(cyl('vela', 0.05, 0.05, 0.22, toon('#f4ead2'), seg=8, at=(x, 3.19, 0.45)))
-    m.add(sphere('chama', 0.05, FLAME, seg=8, rings=6, scale=(1, 1.8, 1), at=(x, 3.37, 0.45)), cast=False)
+    m.add(kaykit('kaykit-dungeon/torch_mounted', at=(x, 2.9, 0.1), scale=0.8))
+    m.add(lathe('chama', [(0, 0), (0.08, 0.03), (0.1, 0.1), (0.06, 0.22), (0, 0.38)], FLAME, seg=10, smooth=180, at=(x, 3.18, 0.33)), cast=False)
 
 # Portal (origem no chão, no meio da porta, junto à parede): vão escuro, ombreiras, padieira e fecho.
 m = Model('portal')

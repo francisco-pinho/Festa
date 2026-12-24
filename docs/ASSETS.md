@@ -45,7 +45,8 @@ inteiros (~90 MB), não só os modelos usados, para se poderem usar mais sem vol
 - Cenários: carregam-se por tema em `apps/web/src/host/three/props.ts`
   (`THEME_PROPS`), assentam no chão e ganham a altura pedida; se algum faltar, fica de fora (o jogo continua).
 - Modelos nossos (tudo o que não é de um pack): feitos no Blender com scripts em `blender/modelos/`, gravados em
-  `apps/web/public/models/festa/`. Ver [BLENDER-MODELOS.md](BLENDER-MODELOS.md).
+  `apps/web/public/models/festa/`. Muitos juntam peças dos packs KayKit e do Kenney Pirate Kit (a geometria vai
+  no `.glb` do grupo, a textura é a do pack): estes packs têm de continuar cá. Ver [BLENDER-MODELOS.md](BLENDER-MODELOS.md).
 
 ## Para acrescentar um recurso
 

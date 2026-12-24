@@ -10,17 +10,22 @@ reset()
 OA, OB = 14, 8.5
 IA, IB = 7, 2.6
 
-# Parede de fora: 64 tábuas às cores, postes a cada 8 e corrimão azul por cima.
+# Parede de fora: almofadas da KayKit, vermelhas e brancas à vez, todas do mesmo comprimento.
 m = Model('parede')
-RED, WHITE = toon('#ff3b5c'), toon('#ffffff')
-for i in range(64):
-    t = i / 64 * TAU
-    ry = -math.atan2(math.sin(t) * OA, math.cos(t) * OB) + PI / 2
-    m.add(box('tabua', 1.5, 0.9, 0.25, RED if i % 2 else WHITE, at=(math.cos(t) * (OA + 0.2), 0.45, math.sin(t) * (OB + 0.2)), rot=(0, ry, 0), bevel=0.04), cast=False)
-    if i % 8 == 0:
-        m.add(box('poste', 0.22, 1.15, 0.36, toon('#2f7dff'), at=(math.cos(t) * (OA + 0.32), 0.57, math.sin(t) * (OB + 0.32)), rot=(0, ry, 0), bevel=0.04), cast=False)
-rail = [(math.cos(i / 96 * TAU) * (OA + 0.25), 0.95, math.sin(i / 96 * TAU) * (OB + 0.25)) for i in range(97)]
-m.add(tube('corrimao', rail, 0.07, toon('#2f7dff'), seg=8, caps=False), cast=False)
+WHITE = toon('#ffffff')
+N = 40
+fine = [(math.cos(k / 2000 * TAU) * (OA + 0.25), math.sin(k / 2000 * TAU) * (OB + 0.25)) for k in range(2001)]
+arc = [0]
+for p, q in zip(fine, fine[1:]):
+    arc.append(arc[-1] + math.dist(p, q))
+corners, k = [], 0
+for i in range(N + 1):
+    while k < 2000 and arc[k] < arc[-1] * i / N:
+        k += 1
+    corners.append(fine[k])
+for i, ((x0, z0), (x1, z1)) in enumerate(zip(corners, corners[1:])):
+    m.add(kaykit(f"kaykit-platformer/barrier_2x1x1{'_red' if i % 2 else ''}", fit=(math.hypot(x1 - x0, z1 - z0) + 0.08, 0.95, 0.5),
+                 at=((x0 + x1) / 2, 0, (z0 + z1) / 2), rot=(0, -math.atan2(z1 - z0, x1 - x0), 0)), cast=False)
 
 # Ilha de neve no meio (elipse IA x IB, 0.8 de altura): monte de neve com bordo arredondado,
 # montinhos e pedras à volta.

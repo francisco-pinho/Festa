@@ -27,12 +27,8 @@ m.add(box('capa', C + WALL + 0.02, 0.08, WALL + 0.06, toon('#efe6d0'), at=(0, 0.
 
 # Estrela da saída (de pé, centrada; o jogo roda-a em y).
 m = Model('estrela')
-pts = []
-for i in range(10):
-    a = PI / 2 + i / 10 * TAU
-    r = 0.18 if i % 2 else 0.42
-    pts.append((math.cos(a) * r, math.sin(a) * r))
-m.add(prism('estrela', pts, 0.12, toon('#ffd23f', e='#ffb21e', ei=0.4), bevel=0.02))
+STAR = toon('#ffd23f', e='#ffb21e', ei=0.4)
+m.add(kaykit('kaykit-platformer/star_yellow', scale=0.76, pick=lambda *_: STAR))
 
 # Bola (raio 0.3): cor da equipa e uma risca branca à volta.
 m = Model('bola')

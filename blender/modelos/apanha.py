@@ -10,21 +10,16 @@ reset()
 HALF = 12
 BAR_LEN = 7.5
 
-# Parede (origem no chão, no meio): tijolo com capa de pedra por cima.
+# Parede (origem no chão, no meio): balaustrada da KayKit, com colunas à vez.
 m = Model('parede')
 L = HALF * 2 + 2
-m.add(box('tijolo', L, 1, 0.6, surf('brick', '#c98b4f'), at=(0, 0.5, 0), bevel=0.02), receive=True)
-m.add(box('capa', L, 0.12, 0.72, surf('stone', '#b8b2a8'), at=(0, 1.06, 0), bevel=0.03))
+for k in range(7):
+    key, h, d = ('barrier', 1.12, 0.6) if k % 2 else ('barrier_column', 1.45, 0.8)
+    m.add(kaykit(f'kaykit-dungeon/{key}', fit=(L / 7, h, d), at=((k - 3) * L / 7, 0, 0)), receive=True)
 
-# Pilar (raio 1, 2.4 de alto): sapata, fuste a afunilar, anéis e capitel.
+# Pilar da KayKit (o fuste fica com ~1 de raio; 2.56 de alto).
 m = Model('pilar')
-STONE = surf('stone', '#9aa3ad')
-TRIM = surf('stone', '#7d8690')
-m.add(cyl('sapata', 1.18, 1.22, 0.24, TRIM, seg=20, at=(0, 0.12, 0), bevel=0.03))
-m.add(cyl('fuste', 1, 1.1, 2.4, STONE, seg=20, at=(0, 1.2, 0)), receive=True)
-m.add(cyl('anel', 1.06, 1.06, 0.1, TRIM, seg=20, at=(0, 0.9, 0)))
-m.add(cyl('anel', 1.03, 1.03, 0.1, TRIM, seg=20, at=(0, 1.8, 0)))
-m.add(cyl('capitel', 1.14, 1.02, 0.22, TRIM, seg=20, at=(0, 2.45, 0), bevel=0.03))
+m.add(kaykit('kaykit-dungeon/pillar', fit=(2.6, 2.56, 2.6)), receive=True)
 
 # Barra giratória: braço laranja com riscas de aviso, ponteira e rodinha no fim.
 m = Model('barra')

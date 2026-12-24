@@ -7,26 +7,20 @@ from kit import *  # noqa: E402,F403
 
 reset()
 
-# Pontão: troço de 1 m de largura (o jogo estica-o em x; as texturas são do mundo, não esticam).
-# Tábuas ao comprido (z), vigas à frente e atrás, e travessa por baixo.
+# Pontão: troço de 2 m de largura (o jogo repete-o em x e acerta a medida): tábuas da KayKit ao
+# comprido (z) em cima de dois troncos.
 m = Model('pontao')
-PLANKS = surf('planks', '#a8743f', along='z')
-DARKW = surf('wood', '#6e4524', along='x')
-m.add(box('tabuado', 1, 0.22, 3.2, PLANKS, at=(0, 0.04, 0), bevel=0.02), receive=True)
-for z in (-1.55, 1.55):
-    m.add(box('viga', 1, 0.3, 0.14, DARKW, at=(0, 0, z), bevel=0.03))
-m.add(box('travessa', 1, 0.12, 0.2, DARKW, at=(0, -0.2, 0), bevel=0.02))
+for k in range(5):
+    m.add(kaykit(f"kaykit-resources/Wood_Plank_{'ABACB'[k]}", fit=(0.385, 0.18, 3.2), at=((k - 2) * 0.4, -0.03, 0), rot=(0, PI * (k % 2), 0)), receive=True)
+for z in (-1.25, 1.25):
+    m.add(beam('kaykit-resources/Wood_Log_B', (-1, -0.17, z), (1, -0.17, z), 0.28))
 
-# Estaca (2.4 de altura, centrada): tronco com topo gasto e corda atada.
+# Estaca (2.4 de altura, centrada): tronco com corda atada.
 m = Model('estaca')
-WOOD = surf('wood', '#5b3a1e', along='y')
-post = cyl('estaca', 0.15, 0.15, 2.4, WOOD, seg=10, rings=4, bevel=0.03)
-noise(post, 0.012, freq=4, seed=2)
-m.add(post)
-m.add(cyl('topo', 0.13, 0.15, 0.06, surf('wood', '#7a5532', along='y'), seg=10, at=(0, 1.22, 0)), cast=False)
+m.add(beam('kaykit-resources/Wood_Log_B', (0, -1.2, 0), (0, 1.25, 0), 0.4))
 ROPE = toon('#d8c08a')
-for y in (0.95, 1.05):
-    m.add(torus('corda', 0.165, 0.03, ROPE, seg=16, tseg=6, at=(0, y, 0), rot=(PI / 2, 0, 0)), cast=False)
+for y in (0.88, 0.97):
+    m.add(torus('corda', 0.19, 0.035, ROPE, seg=16, tseg=6, at=(0, y, 0), rot=(PI / 2, 0, 0)), cast=False)
 
 # Cana de pesca (2.6 de comprido ao longo de y, centrada; ponta em +y): cabo de cortiça,
 # carreto, anéis-guia e ponteira.

@@ -16,7 +16,7 @@ rng = random.Random(7)
 # Parede: 1 m (o jogo estica em x; a textura de rocha é do mundo e não estica). Origem no chão,
 # frente da parede em z = 0 (no jogo fica em WALL_Z).
 m = Model('parede')
-m.add(box('parede', 1.0, H, 0.6, surf('rock', '#b9a48a'), at=(0, H / 2, -0.3), bevel=0.04), receive=True)
+m.add(box('parede', 1.0, H, 0.6, surf('rock', '#b9a48a', tex=True), at=(0, H / 2, -0.3), bevel=0.04), receive=True)
 m.add(box('rodape', 1.0, 0.4, 0.8, surf('stone', '#8d8478'), at=(0, 0.2, -0.3), bevel=0.05), receive=True)
 
 # Presas de uma pista (LANE de largura): cores variadas, formas de rocha achatadas contra a parede.
@@ -39,11 +39,7 @@ m.add(box('rebordo', 1.0, 0.12, 0.08, surf('wood', '#6b4a2e'), at=(0, 0.2, 0.66)
 
 # Bandeira do topo (origem no pé do mastro): mastro e pano amarelo ondulado.
 m = Model('bandeira')
-m.add(cyl('mastro', 0.03, 0.03, 1.2, toon('#ffffff'), seg=8, at=(0, 0.6, 0)))
-m.add(sphere('bola', 0.05, toon('#ffd23f'), seg=8, rings=6, at=(0, 1.22, 0)))
-cloth = box('pano', 0.5, 0.35, 0.04, toon('#ffd23f'), at=(0.25, 0.9, 0), bevel=0.01)
-deform(cloth, lambda x, y, z: (x, y, z + 0.04 * math.sin((x + 0.25) * 10)))
-m.add(cloth, cast=False)
+m.add(kaykit('kaykit-platformer/flag_A_yellow', scale=0.6, rot=(0, -PI / 2, 0)))
 
 # Pedra que cai (raio ~0.38), irregular. Material: slot a (o do jogo, com textura própria).
 m = Model('pedra')

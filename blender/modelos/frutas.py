@@ -11,13 +11,26 @@ LEAF = toon('#4fb548')
 
 # Frutas de desenho animado com cerca de 0,8 m, centradas na origem.
 
-# Maçã: corpo achatado com covinha em cima, pé e folha.
+
+
+def maca():
+    """Corpo achatado com covinha em cima, pé e folha."""
+    apple = sphere('maca', 0.36, toon('#e8333c'), seg=20, rings=14, scale=(1, 0.9, 1))
+    deform(apple, lambda x, y, z: (x, y - 0.07 * math.exp(-(x * x + z * z) / 0.012) * (1 if y > 0 else -0.6), z))
+    return [apple, cyl('pe', 0.03, 0.04, 0.2, STEM, seg=6, at=(0.02, 0.33, 0), rot=(0, 0, -0.2)),
+            sphere('folha', 0.1, LEAF, seg=8, rings=6, scale=(1.6, 0.35, 0.8), at=(0.13, 0.38, 0), rot=(0, 0, 0.35))]
+
+
+def laranja():
+    """Casca com poros (irregularidade leve), pé e folhinhas."""
+    orange = sphere('laranja', 0.36, toon('#ff9a1f'), seg=20, rings=14)
+    noise(orange, 0.008, freq=18, seed=4)
+    return [orange, sphere('pe', 0.05, toon('#3f9a3a'), seg=8, rings=6, scale=(1, 0.6, 1), at=(0, 0.35, 0))] + [
+        sphere('folha', 0.09, LEAF, seg=8, rings=6, scale=(1.5, 0.3, 0.7), at=(math.cos(a) * 0.1, 0.37, math.sin(a) * 0.1), rot=(0, -a, 0.3)) for a in (0.4, PI + 0.4)]
+
+
 m = Model('maca')
-apple = sphere('maca', 0.36, toon('#e8333c'), seg=20, rings=14, scale=(1, 0.9, 1))
-deform(apple, lambda x, y, z: (x, y - 0.07 * math.exp(-(x * x + z * z) / 0.012) * (1 if y > 0 else -0.6), z))
-m.add(apple)
-m.add(cyl('pe', 0.025, 0.035, 0.2, STEM, seg=6, at=(0.02, 0.33, 0), rot=(0, 0, -0.2)), cast=False)
-m.add(sphere('folha', 0.1, LEAF, seg=8, rings=6, scale=(1.6, 0.35, 0.8), at=(0.13, 0.38, 0), rot=(0, 0, 0.35)), cast=False)
+m.add(*maca())
 
 # Banana: gomo curvo e afilado, com pé e ponta escuros.
 m = Model('banana')
@@ -48,15 +61,8 @@ m.add(cyl('pe', 0.03, 0.045, 0.12, STEM, seg=6, at=(ey, 0.12 - ex + 0.04, 0), ro
 sx, sy = tip(-L / 2 / R0)
 m.add(sphere('ponta', 0.03, toon('#4a3020'), seg=6, rings=4, at=(sy, 0.12 - sx, 0)), cast=False)
 
-# Laranja: casca com poros (irregularidade leve), pé e folhinhas.
 m = Model('laranja')
-orange = sphere('laranja', 0.36, toon('#ff9a1f'), seg=20, rings=14)
-noise(orange, 0.008, freq=18, seed=4)
-m.add(orange)
-m.add(sphere('pe', 0.05, toon('#3f9a3a'), seg=8, rings=6, scale=(1, 0.6, 1), at=(0, 0.35, 0)), cast=False)
-for i in range(2):
-    a = PI * i + 0.4
-    m.add(sphere('folha', 0.09, LEAF, seg=8, rings=6, scale=(1.5, 0.3, 0.7), at=(math.cos(a) * 0.1, 0.37, math.sin(a) * 0.1), rot=(0, -a, 0.3)), cast=False)
+m.add(*laranja())
 
 # Cacho de uvas: bagos em filas, engaço e folha.
 m = Model('uvas')
@@ -71,26 +77,16 @@ for row, n in enumerate(rows):
 m.add(cyl('engaco', 0.025, 0.035, 0.22, STEM, seg=6, at=(0, 0.42, 0)), cast=False)
 m.add(sphere('folha', 0.14, toon('#3f9a3a'), seg=10, rings=6, scale=(1.4, 0.25, 1), at=(0.16, 0.45, 0), rot=(0, 0, 0.5)), cast=False)
 
-# Caixa da fruta (1.6 x 1 x 1.6, centrada): ripas com folgas, cantos, fruta a espreitar.
+# Caixa da fruta (1.6 x 1 x 1.6, centrada): caixa da KayKit cheia de maçãs e laranjas.
 m = Model('caixa')
-PL = surf('planks', '#b8743f')
-DARKW = surf('wood', '#8a5530')
-m.add(box('fundo', 1.5, 0.08, 1.5, PL, at=(0, -0.46, 0)), receive=True)
-for k in range(3):
-    y = -0.3 + k * 0.32
-    for s in (-1, 1):
-        m.add(box('ripa', 1.6, 0.24, 0.06, PL, at=(0, y, s * 0.77), bevel=0.02))
-        m.add(box('ripa', 0.06, 0.24, 1.48, PL, at=(s * 0.77, y, 0), bevel=0.02))
-for sx in (-1, 1):
-    for sz in (-1, 1):
-        m.add(box('canto', 0.12, 1, 0.12, DARKW, at=(sx * 0.76, 0, sz * 0.76), bevel=0.02))
-m.add(box('enchimento', 1.44, 0.7, 1.44, toon('#3a2a1a'), at=(0, -0.05, 0), bevel=0), cast=False)
-FR = [toon('#e8333c'), toon('#ff9a1f'), toon('#ffd84a')]
+m.add(kaykit('kaykit-restaurant/crate', fit=(1.6, 1, 1.6), at=(0, -0.5, 0)), receive=True)
+m.add(box('enchimento', 1.36, 0.6, 1.36, toon('#3a2a1a'), at=(0, -0.15, 0), bevel=0), cast=False)
 import random  # noqa: E402
 random.seed(5)
-for i in range(4):
-    for j in range(4):
-        x, z = -0.54 + i * 0.36, -0.54 + j * 0.36
-        m.add(sphere('fruta', 0.2, FR[(i + j * 2) % 3], seg=12, rings=8, at=(x + random.uniform(-0.04, 0.04), 0.38 + random.uniform(-0.04, 0.05), z)), cast=False)
+for i in range(3):
+    for j in range(3):
+        at = (-0.44 + i * 0.44 + random.uniform(-0.03, 0.03), 0.3 + random.uniform(-0.05, 0.05), -0.44 + j * 0.44 + random.uniform(-0.03, 0.03))
+        rot = (random.uniform(-0.4, 0.4), random.uniform(0, TAU), random.uniform(-0.4, 0.4))
+        m.add(*(move(o, at, rot, 0.68) for o in ((laranja if (i + j) % 2 else maca)())), cast=False)
 
 export('frutas')

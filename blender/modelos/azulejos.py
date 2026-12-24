@@ -14,10 +14,7 @@ HEX = 1.05
 # e um bloco de rocha por baixo que se vê quando cai.
 m = Model('azulejo')
 m.add(cyl('tampo', HEX * 0.96, HEX * 0.9, 0.5, team('a'), seg=6, rot=(0, PI / 6, 0), bevel=0.05, smooth=20), receive=True)
-ROCK = toon('#4a3a36')
-rock = cyl('rocha', HEX * 0.86, HEX * 0.35, 0.45, ROCK, seg=6, at=(0, -0.45, 0), rot=(0, PI / 6, 0), rings=3)
-noise(rock, 0.06, freq=2.5, seed=3)
-m.add(rock, cast=False)
+m.add(kaykit('kaykit-forest/Rock_3_E_Color1', fit=(HEX * 1.5, 0.75, HEX * 1.5), at=(0, -0.2, 0), rot=(PI, 0, 0)), cast=False)
 
 # Racha: risca escura em ziguezague com dois ramos (deitada, 1.68 de comprido).
 m = Model('racha')

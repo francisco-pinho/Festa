@@ -57,6 +57,16 @@ descarregou nenhum pack novo.
 - Lustre do castelo: cada chama continua a tremer sozinha (materiais próprios por chama); os
   cristais de cada grupo partilham um material.
 
+### Estilo KayKit (pedido depois: «no mesmo estilo das personagens»)
+
+- Peças dos packs em vez das nossas: dado, tabuleiro (lojas, pórtico, gruta, barco pirata…), sala, pódios,
+  torre do bombardeiro, ingredientes e mesa do hambúrguer, bandeiras, bombas, almofadas das pistas, muros e
+  pilares da apanhada, parede dos fantasmas, pontões, tábuas e troncos, bola de praia, sino do boxe, meta do trenó.
+- O resto (brinquedos, animais, desportos…) ficou com a mesma forma e a paleta de degradés da KayKit.
+- Trenó aberto em cima, com rebordo almofadado: a tripulação vê-se sentada lá dentro.
+- Campo da carapaça: muros azuis do lado azul e vermelhos do lado vermelho.
+- Carrinhos de choque: corrigidas as riscas pretas que atravessavam a pista nos lados.
+
 ## Desempenho (sem mudar o aspeto nem o funcionamento)
 
 Já ganho com os modelos do Blender: as peças paradas de cada modelo são uma só malha (antes cada

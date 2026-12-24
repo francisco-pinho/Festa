@@ -8,16 +8,14 @@ from kit import *  # noqa: E402,F403
 reset()
 
 # Tábua (0.92 × 0.14 × 1.5), centrada: madeira com pregos e as pontas gastas. Duas cores.
-for name, c in (('tabua_a', '#b8844f'), ('tabua_b', '#a8743f')):
+for name, pair in (('tabua_a', 'BA'), ('tabua_b', 'AC')):
     m = Model(name)
-    wood = surf('wood', c, along='z')
-    t = box('tabua', 0.92, 0.14, 1.5, wood, bevel=0.035)
-    noise(t, 0.008, 6.0, seed=len(name))
-    m.add(t, receive=True)
-    for sx in (-0.3, 0.3):
-        for sz in (-0.62, 0.62):
-            m.add(cyl('prego', 0.025, 0.025, 0.02, toon('#5b5f66'), seg=8, at=(sx, 0.075, sz)), cast=False)
-    m.add(box('travessa', 0.18, 0.08, 1.4, surf('wood', '#7a4a22', along='z'), at=(0, -0.1, 0), bevel=0.02))
+    for sx, k in zip((-1, 1), pair):
+        m.add(kaykit(f'kaykit-resources/Wood_Plank_{k}', fit=(0.45, 0.14, 1.5), at=(sx * 0.232, -0.07, 0)), receive=True)
+        for sz in (-0.55, 0.55):
+            m.add(cyl('prego', 0.03, 0.03, 0.02, toon('#5b5f66'), seg=8, at=(sx * 0.232, 0.075, sz)), cast=False)
+    for sz in (-0.55, 0.55):
+        m.add(box('travessa', 0.92, 0.08, 0.16, surf('wood', '#7a4a22', along='x'), at=(0, -0.1, sz), bevel=0.02))
 
 # Margem (0.3 × 0.25 × 9): rebordo de terra com pedras.
 m = Model('margem')
@@ -30,18 +28,12 @@ for i in range(14):
 
 # Poste da corda (origem no chão, 1.1 de altura) com corda enrolada no topo.
 m = Model('poste')
-p = cyl('poste', 0.07, 0.08, 1.1, surf('wood', '#7a4a22', along='y'), seg=10, at=(0, 0.55, 0), bevel=0.015)
-m.add(p)
-m.add(cone('topo', 0.075, 0.08, surf('wood', '#7a4a22', along='y'), seg=10, at=(0, 1.14, 0)))
+m.add(beam('kaykit-resources/Wood_Log_B', (0, 0, 0), (0, 1.15, 0), 0.2))
 for k in range(3):
-    m.add(torus('corda', 0.085, 0.018, toon('#c8a46a'), seg=16, tseg=6, at=(0, 0.88 + k * 0.035, 0), rot=(PI / 2, 0, 0)), cast=False)
+    m.add(torus('corda', 0.1, 0.022, toon('#c8a46a'), seg=16, tseg=6, at=(0, 0.84 + k * 0.042, 0), rot=(PI / 2, 0, 0)), cast=False)
 
-# Bandeira da meta: mastro branco (1.7) e pano ondulado na cor da equipa (slot a). Origem no chão.
+# Bandeira da meta (origem no chão): pano e base na cor da equipa (slot a), pano para +z.
 m = Model('bandeira')
-m.add(cyl('mastro', 0.04, 0.04, 1.7, toon('#ffffff'), seg=10, at=(0, 0.85, 0)))
-m.add(sphere('bola', 0.07, toon('#ffd23f'), seg=10, rings=6, at=(0, 1.74, 0)))
-cloth = box('pano', 0.03, 0.4, 0.6, team('a'), at=(0, 1.4, 0.3), bevel=0.01)
-deform(cloth, lambda x, y, z: (x + 0.05 * math.sin(z * 9), y, z))
-m.add(cloth, cast=False)
+m.add(kaykit('kaykit-platformer/flag_A_blue', scale=0.85, rot=(0, PI, 0), pick=lambda x, y, z, u, v: team('a') if v > 0.6 else None))
 
 export('ponte')

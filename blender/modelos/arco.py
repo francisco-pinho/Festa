@@ -9,25 +9,18 @@ reset()
 SHOOT_X, TARGET_X = -6, 6
 LANES = (-1.8, 1.8)
 
-# Seta (a apontar para -z, centrada na haste): haste, ponta de metal, penas na cor do jogador
-# (slot a) e entalhe.
+# Seta da KayKit (a apontar para -z, centrada na haste), penas na cor do jogador (slot a).
 m = Model('seta')
-WOOD = toon('#7a5230')
-m.add(cyl('haste', 0.03, 0.03, 1.1, WOOD, seg=6, rot=(PI / 2, 0, 0)), cast=False)
-m.add(cone('ponta', 0.08, 0.22, toon('#c9ccd4'), seg=4, at=(0, 0, -0.65), rot=(-PI / 2, 0, 0)), cast=False)
-m.add(cyl('casquilho', 0.04, 0.035, 0.06, toon('#8e939e'), seg=6, at=(0, 0, -0.55), rot=(PI / 2, 0, 0)), cast=False)
-for i in range(3):
-    a = TAU * i / 3
-    m.add(prism('pena', [(0, -0.13), (0, 0.13), (0.11, 0.08), (0.11, -0.1)], 0.012, team('a'), at=(0, 0, 0.44), rot=(PI / 2, a, 0), bevel=0), cast=False)
-m.add(cyl('entalhe', 0.04, 0.04, 0.05, toon('#1d1433'), seg=6, at=(0, 0, 0.56), rot=(PI / 2, 0, 0)), cast=False)
+m.add(kaykit('kaykit-adventurers/arrow_bow', at=(0, 0, -0.09), rot=(0, PI, 0), scale=(1.5, 1.5, 1.08), pick=lambda x, y, z, u, v: team('a') if u < 0.25 else None), cast=False)
 
-# Poste do alvo (origem no chão): poste de madeira com tripé de escoras.
+# Poste do alvo (origem no chão): tronco com tripé de escoras.
 m = Model('poste')
+LOG = 'kaykit-resources/Wood_Log_B'
 WOODY = surf('wood', '#7a5230', along='y')
-m.add(cyl('poste', 0.1, 0.1, 1.6, WOODY, seg=10, at=(0, 0.8, 0)))
+m.add(beam(LOG, (0, 0, 0), (0, 1.6, 0), 0.24))
 for i in range(3):
     a = TAU * i / 3 + PI / 6
-    m.add(tube('escora', [(math.cos(a) * 0.55, 0, math.sin(a) * 0.55), (0, 0.75, 0)], 0.05, WOODY, seg=6))
+    m.add(beam(LOG, (math.cos(a) * 0.55, 0, math.sin(a) * 0.55), (0, 0.8, 0), 0.14))
 
 # Pistas de terra (no lugar) com a linha de tiro e estacas com corda a separar.
 m = Model('pistas')
@@ -47,10 +40,8 @@ m.add(cyl('fardo', 0.7, 0.7, 1.3, team('a'), seg=18, rot=(PI / 2, 0, 0), bevel=0
 for z in (-0.35, 0.35):
     m.add(torus('cinta', 0.705, 0.025, toon('#8b5a2b'), seg=24, tseg=4, at=(0, 0, z)), cast=False)
 
-# Mastro das bandeirinhas (origem no chão, 5 de altura): base, mastro e bola.
+# Mastro das bandeirinhas (origem no chão, 5 de altura): o da KayKit, sem o pano.
 m = Model('mastro')
-m.add(cyl('mastro', 0.08, 0.1, 5, toon('#ffffff'), seg=10, at=(0, 2.5, 0)))
-m.add(cyl('base', 0.25, 0.3, 0.15, toon('#2b2236'), seg=12, at=(0, 0.075, 0), bevel=0.03))
-m.add(sphere('bola', 0.13, toon('#ffd23f'), seg=10, rings=8, at=(0, 5.05, 0)))
+m.add(kaykit('kaykit-platformer/flag_C_yellow', scale=(1.2, 5.05 / 4.06, 1.2), pick=lambda x, y, z, u, v: False if v > 0.6 and y > 0.5 else None))
 
 export('arco')

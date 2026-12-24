@@ -37,18 +37,18 @@ for i in range(3):
 
 # Barreira à volta da pista (2 × HX por 2 × HZ): borracha amarela com riscas pretas e postes.
 m = Model('barreira')
-RAIL = surf('rubber', '#ffd23f')
+# Almofadas da KayKit, amarelas e vermelhas à vez.
 for w, d, x, z in ((HX * 2 + 1.4, 0.4, 0, HZ + 0.5), (HX * 2 + 1.4, 0.4, 0, -HZ - 0.5), (0.4, HZ * 2 + 1, HX + 0.5, 0), (0.4, HZ * 2 + 1, -HX - 0.5, 0)):
-    m.add(box('borda', w, 0.6, d, RAIL, at=(x, 0.3, z), bevel=0.12))
     along_x = w > d
-    n = int((w if along_x else d) / 1.2)
+    size = w if along_x else d
+    n = round(size / 2) // 2 * 2 + 1
     for k in range(n):
-        t = -0.5 + (k + 0.5) / n
-        px, pz = (x + t * w, z) if along_x else (x, z + t * d)
-        m.add(box('risca', 0.3 if along_x else d + 0.02, 0.62, d + 0.02 if along_x else 0.3, toon('#1b1b24'), at=(px, 0.3, pz), bevel=0.05), cast=False)
+        t = (k - (n - 1) / 2) * size / n
+        m.add(kaykit(f"kaykit-platformer/barrier_2x1x1_{'red' if k % 2 else 'yellow'}", fit=(size / n, 0.62, 0.5),
+                     at=(x + t, 0, z) if along_x else (x, 0, z + t), rot=(0, 0 if along_x else PI / 2, 0)))
 for sx in (-1, 1):
     for sz in (-1, 1):
-        m.add(cyl('poste', 0.3, 0.32, 0.9, toon('#ff3b5c'), seg=16, at=(sx * (HX + 0.5), 0.45, sz * (HZ + 0.5)), bevel=0.06))
-        m.add(sphere('topo', 0.2, toon('#ffffff', e='#ffffff', ei=0.3), seg=12, rings=8, at=(sx * (HX + 0.5), 0.95, sz * (HZ + 0.5))), cast=False)
+        m.add(kaykit('kaykit-platformer/pillar_1x1x1', fit=(0.8, 0.95, 0.8), at=(sx * (HX + 0.5), 0, sz * (HZ + 0.5))))
+        m.add(sphere('topo', 0.24, toon('#ffffff', e='#ffffff', ei=0.3), seg=16, rings=10, at=(sx * (HX + 0.5), 1.05, sz * (HZ + 0.5))), cast=False)
 
 export('carrinhos')

@@ -56,11 +56,13 @@ class FishingRun extends RowMinigame {
     const n = this.row.length;
     const width = n * 2.6 + 2;
     // Pontão de madeira com estacas
-    // Tábuas ao comprido (do cais para a água), com juntas e pregos.
-    const deck = model('pesca', 'pontao');
-    deck.scale.x = width;
-    deck.position.set(0, -0.15, 1.2);
-    this.scene.add(deck);
+    const parts = Math.round(width / 2); // troços de 2 m
+    for (let i = 0; i < parts; i++) {
+      const deck = model('pesca', 'pontao');
+      deck.scale.x = width / (parts * 2);
+      deck.position.set(((i + 0.5) / parts - 0.5) * width, -0.15, 1.2);
+      this.scene.add(deck);
+    }
     for (const sx of [-1, 1])
       for (const z of [-0.3, 2.7]) {
         const post = model('pesca', 'estaca');

@@ -41,9 +41,8 @@ m.add(box('pulpito', 1.4, 0.4, 1.1, surf('planks', '#8a5a2b'), at=(0, FLOOR + 0.
 m.add(box('degrau', 0.8, 0.2, 0.3, surf('planks', '#8a5a2b'), at=(0, FLOOR + 0.1, -1.9), bevel=0.02), receive=True)
 m.add(box('friso', 1.42, 0.06, 1.12, toon('#ffd23f'), at=(0, FLOOR + 0.37, -2.6), bevel=0.01), cast=False)
 
-# Mastro de madeira (origem no chão, 4 de altura) com bola em cima.
+# Mastro (origem no chão, 4 de altura): o da KayKit, sem o pano.
 m = Model('mastro')
-m.add(cyl('mastro', 0.08, 0.1, 4, surf('wood', '#6b4524', along='y'), seg=10, at=(0, 2, 0)))
-m.add(sphere('bola', 0.12, toon('#ffd23f'), seg=10, rings=8, at=(0, 4.05, 0)))
+m.add(kaykit('kaykit-platformer/flag_C_red', scale=(1.1, 4.17 / 4.06, 1.1), pick=lambda x, y, z, u, v: False if v > 0.6 and y > 0.5 else None))
 
 export('duelo')

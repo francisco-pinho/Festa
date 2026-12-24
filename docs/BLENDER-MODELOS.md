@@ -1,5 +1,8 @@
 # Modelos no Blender
 
+Os objetos têm o estilo dos packs KayKit (o das personagens): onde um pack tem a peça, o script usa-a
+(`kaykit()`); o resto é modelado com a mesma paleta de degradés.
+
 Todos os objetos do jogo que não vêm de um pack (KayKit, Kenney, a TV do Sketchfab, ver
 [ASSETS.md](ASSETS.md)) são modelados no **Blender** com scripts Python, em `blender/modelos/`.
 Cada script é um grupo (um minijogo, um desporto, um tema de tabuleiro…) e gera dois ficheiros:
@@ -30,6 +33,17 @@ Para ver um modelo sem abrir o Blender (imagem PNG):
 - **Materiais**: cada material leva a receita do material do jogo e o jogo cria o mesmo que usava
   antes (o aspeto cartoon fica igual): `toon(cor, e=brilho, ei=intensidade)`, `surf(tipo, cor)`
   (texturas de `three/surfaces.ts`: madeira, pedra, tijolo…), `basic`, `std`.
+- **Peças dos packs**: `kaykit('kaykit-city/bench', at, rot, scale)` traz um modelo de
+  `apps/web/public/models/` com a textura dele. `fit=(largura, altura, fundo)` estica-o para essas
+  medidas (`None` segue as outras) e põe a origem no centro da base; `pick(x, y, z, u, v)` diz, face a
+  face, outro material (`team('a')`, um `toon` com brilho…), `None` para deixar ou `False` para tirar;
+  `skip` deixa nós de fora; `mat` troca o material todo (`keep_uv=True` guarda as UV do pack).
+  `beam(chave, p0, p1, largura, altura)` estica uma tábua ou um tronco entre dois pontos; `move` muda uma
+  peça já posta.
+- **Paleta** (`paleta.py`, `paleta.json`, `festa/paleta.png`): as cores lisas (`toon`, e `surf` de madeira,
+  metal, tinta, borracha, pedra, barro e tecido) saem de uma só imagem com degradés verticais, como nas
+  personagens; uma cor próxima de uma da KayKit usa a da KayKit. `surf(..., tex=True)` fica com a textura
+  (superfícies muito grandes). O `paleta.json` é de todos os grupos: gerar **um de cada vez**.
 - **Slots** (`team('a')`, `team('b')`, `team('p1')`…): o jogo troca esse material pelo que passar em
   `model(grupo, nome, { a: material })` (cor da equipa, do jogador, um material que pisca…).
 - **Peças**: `m.add(...)` junta as peças paradas numa só malha (menos chamadas de desenho);
@@ -92,14 +106,14 @@ Para ver um modelo sem abrir o Blender (imagem PNG):
 | `menu` | `minigames/MemoryMenu.ts` | fatia de pizza, gelado, donut e bandeja |
 | `moedas` | `minigames/CoinShower.ts` | a grande (roxa, «3») da Chuva de Moedas (minigames/CoinShower.ts), a normal (dourada, estrela), a faísca do rastilho e o aro de pedra da ilha |
 | `morteiro` | `minigames/MortarMayhem.ts` | base de pedra, ladrilho e obus |
-| `narrador` | `audio/NarratorPortrait.ts` | microfone de mão (origem onde a mão o agarra) e laço amarelo ao pescoço (origem no nó) |
+| `narrador` | `audio/NarratorPortrait.ts` | microfone de mão (origem onde a mão o agarra) |
 | `neve` | `minigames/Snowballs.ts` | bolas (grande e pequena, com contorno), margens de neve e montanhas do fundo (no lugar) |
 | `notas` | `minigames/CatchyTunes.ts` | colcheias (boa, grande, má) e o teclado à volta do palco |
 | `olhar` | `minigames/LookAway.ts` | seta com contorno e estrado do solitário |
 | `ovelhas` | `minigames/CountSheep.ts` | ovelha branca e preta (pernas «perna» mexem) |
 | `paredao` | `minigames/WallHole.ts` | chão de azulejo com o xadrez (no lugar, numa só peça) |
 | `pesar` | `minigames/WeighBags.ts` | balança (origem no chão, no centro do prato) e saco (1 de largura e de alto, origem no fundo; o jogo estica-o à medida que enche) |
-| `pesca` | `minigames/Fishing.ts` | pontão, estaca, cana de pesca e boia |
+| `pesca` | `minigames/Fishing.ts` | pontão (troço de 2 m, o jogo repete-o), estaca, cana de pesca e boia |
 | `picos` | `minigames/SpookySpikes.ts` | espigão, calha (1 m em x, o jogo estica), barra de fantasmas (1 m em x) e poste |
 | `pinball` | `minigames/Pinball.ts` | mesa, bumpers, raquete, tampa e bola |
 | `pingos` | `minigames/BigDripper.ts` | balde, cano com bicas, suporte e gota |

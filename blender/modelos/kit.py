@@ -364,6 +364,24 @@ def place(o, at=(0, 0, 0), rot=(0, 0, 0), scale=None):
     return o
 
 
+def move(o, at=(0, 0, 0), rot=(0, 0, 0), scale=(1, 1, 1)):
+    """Muda uma peça já posta (por cima do que ela tinha): escala, roda e desloca, nas medidas do jogo."""
+    r3 = Matrix.Rotation(rot[0], 4, 'X') @ Matrix.Rotation(rot[1], 4, 'Y') @ Matrix.Rotation(rot[2], 4, 'Z')
+    k = (scale, scale, scale) if isinstance(scale, (int, float)) else scale
+    o.matrix_world = C @ Matrix.Translation(Vector(at)) @ r3 @ Matrix.Diagonal((*k, 1)) @ CI @ o.matrix_world
+    return o
+
+
+def beam(key, p0, p1, w, h=None, mat=None):
+    """Tábua ou tronco de um pack (comprido em z) esticado de `p0` a `p1`, com `w` de largura e `h` de altura."""
+    a, d = Vector(p0), Vector(p1) - Vector(p0)
+    h = w if h is None else h
+    o = kaykit(key, mat, at=(0, -h / 2, 0), fit=(w, h, d.length))
+    r3 = Vector((0, 0, 1)).rotation_difference(d.normalized()).to_matrix().to_4x4()
+    o.matrix_world = C @ Matrix.Translation(a + d / 2) @ r3 @ CI @ o.matrix_world
+    return o
+
+
 def box(name, w, h, d, mat, at=(0, 0, 0), rot=(0, 0, 0), bevel=0.03, segs=2, smooth=35):
     """Caixa (largura x, altura y, fundo z), centrada, cantos boleados."""
     bm = bmesh.new()

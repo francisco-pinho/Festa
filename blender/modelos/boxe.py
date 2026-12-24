@@ -53,14 +53,7 @@ for h in range(3):
 
 # Sino (origem no centro da cúpula; o jogo abana-o em z).
 m = Model('sino')
-dome = [(0.28 * math.cos(PI / 2 * i / 8), 0.28 * math.sin(PI / 2 * i / 8)) for i in range(9)]
-dome[-1] = (0, dome[-1][1])
-m.add(lathe('cupula', dome, toon('#ffd23f', e='#7a5a00', ei=0.4), seg=20, smooth=80))
-m.add(torus('aro', 0.28, 0.02, toon('#d9a520'), seg=20, tseg=6, rot=(PI / 2, 0, 0)))
-m.add(cyl('pe', 0.05, 0.12, 0.25, toon('#6b4423'), seg=12, at=(0, -0.12, 0)))
-m.add(sphere('botao', 0.05, toon('#d9a520'), seg=10, rings=6, at=(0, 0.3, 0)))
-m.add(cyl('martelo_cabo', 0.015, 0.015, 0.3, toon('#6b4423'), seg=6, at=(0.35, -0.2, 0.1), rot=(0, 0, PI / 2)))
-m.add(cyl('martelo', 0.04, 0.04, 0.1, toon('#3a3f47'), seg=8, at=(0.48, -0.2, 0.1)))
+m.add(kaykit('kaykit-holiday/bell', scale=0.52, at=(0, 0.02, 0)))
 
 # Bancadas: quatro filas de degraus em cada lado (o público senta-se em d = RING + 2.6 + fila·1.1).
 m = Model('bancadas')

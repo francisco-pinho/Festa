@@ -8,14 +8,9 @@ from kit import *  # noqa: E402,F403
 reset()
 NET_H = 2.6
 
-# Bola de vólei (raio 0.4): gomos brancos com duas faixas (amarela e azul) que se cruzam.
+# Bola de praia da KayKit (raio 0.4).
 m = Model('bola')
-m.add(sphere('bola', 0.4, toon('#ffffff'), seg=28, rings=18))
-m.add(torus('faixa', 0.4, 0.06, toon('#ffd23f'), seg=36, tseg=8), cast=False)
-m.add(torus('faixa2', 0.4, 0.06, toon('#3fa7ff'), seg=36, tseg=8, rot=(0, PI / 2, 0)), cast=False)
-# Costuras dos gomos.
-for a in (PI / 4, -PI / 4):
-    m.add(torus('costura', 0.402, 0.008, toon('#c9ccd4'), seg=36, tseg=4, rot=(PI / 2, a, 0)), cast=False)
+m.add(kaykit('kaykit-platformer/ball_blue', scale=0.4))
 
 # Poste da rede (origem no chão): tubo pintado, base pesada e esticador.
 m = Model('poste')

@@ -22,15 +22,13 @@ for s in (-1, 1):
         m.add(box('linha', 2.5, 0.03, 0.12, LINE, at=(s * (HX - 1.25), 0.02, z * (GOAL + 1)), bevel=0), cast=False)
 m.add(ring('circulo', 1.9, 2.05, LINE, seg=48, at=(0, 0.03, 0)), cast=False)
 m.add(disc('centro', 0.15, LINE, seg=12, at=(0, 0.03, 0)), cast=False)
-WALL = surf('paint', '#e9e2c9')
-CAP = toon('#2f7dff')
-for side in (-1, 1):
+# Muros almofadados da KayKit: azuis no meio campo dos azuis, vermelhos no dos vermelhos.
+for side, cor in ((-1, 'blue'), (1, 'red')):
+    pad = f'kaykit-platformer/barrier_4x1x1_{cor}'
     for gz in (-1, 1):
-        zc = gz * (GOAL + (HZ - GOAL) / 2)
-        m.add(box('muro', 0.4, 0.8, HZ - GOAL, WALL, at=(side * (HX + 0.2), 0.4, zc), bevel=0.04))
-        m.add(box('remate', 0.48, 0.08, HZ - GOAL, CAP, at=(side * (HX + 0.2), 0.82, zc), bevel=0.02), cast=False)
-    m.add(box('muro', HX * 2 + 0.8, 0.8, 0.4, WALL, at=(0, 0.4, side * (HZ + 0.2)), bevel=0.04))
-    m.add(box('remate', HX * 2 + 0.88, 0.08, 0.48, CAP, at=(0, 0.82, side * (HZ + 0.2)), bevel=0.02), cast=False)
+        m.add(kaykit(pad, fit=(HZ - GOAL, 0.86, 0.5), at=(side * (HX + 0.25), 0, gz * (GOAL + (HZ - GOAL) / 2)), rot=(0, PI / 2, 0)))
+        for k in range(3):
+            m.add(kaykit(pad, fit=((HX + 0.5) / 3, 0.86, 0.5), at=(side * (k + 0.5) * (HX + 0.5) / 3, 0, gz * (HZ + 0.25))))
     # Baliza: postes, trave, barras de trás e rede (caixa aberta à frente, transparente).
     POST = toon('#ffffff')
     gx = side * HX

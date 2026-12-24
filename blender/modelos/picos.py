@@ -29,14 +29,9 @@ m.add(box('nevoa', 1, 0.5, 0.4, toon('#d9d2ff', e='#6b4bd1', ei=0.35, op=0.75), 
 for sy in (-1, 1):
     m.add(box('faixa', 1, 0.06, 0.42, toon('#efe9ff', e='#8a6bff', ei=0.5, op=0.85), at=(0, 1.75 + sy * 0.2, 0), bevel=0), cast=False)
 
-# Poste (origem no chão; 2.1 de alto): sapata, fuste, braçadeira e lanterna no topo.
+# Poste (origem no chão; pilar de 2.1) com uma abóbora acesa em cima, da KayKit.
 m = Model('poste')
-POST = toon('#3a2f48')
-m.add(box('sapata', 0.36, 0.14, 0.36, DARK, at=(0, 0.07, 0), bevel=0.03))
-m.add(cyl('fuste', 0.1, 0.12, 2.1, POST, seg=10, at=(0, 1.05, 0)))
-m.add(cyl('bracadeira', 0.14, 0.14, 0.12, DARK, seg=10, at=(0, 1.75, 0), bevel=0.02))
-m.add(cyl('cabeca', 0.16, 0.12, 0.1, DARK, seg=10, at=(0, 2.15, 0), bevel=0.02))
-m.add(sphere('luz', 0.11, toon('#c9b8ff', e='#8a6bff', ei=1.2), seg=12, rings=8, at=(0, 2.3, 0)), cast=False)
-m.add(cone('chapeu', 0.17, 0.14, DARK, seg=10, at=(0, 2.46, 0)))
+m.add(kaykit('kaykit-halloween/pillar', fit=(0.44, 2.1, 0.44)))
+m.add(kaykit('kaykit-halloween/pumpkin_orange_jackolantern', fit=(0.56, 0.5, 0.52), at=(0, 2.05, 0)))
 
 export('picos')
