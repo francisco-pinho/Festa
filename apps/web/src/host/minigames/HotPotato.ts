@@ -6,7 +6,8 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { disposeObject, mesh, textSprite, toon, toonUnique } from '../three/materials';
+import { disposeObject, mesh, textSprite, toonUnique } from '../three/materials';
+import { kit, model } from '../three/props';
 import { ArenaMinigame, type Actor } from './ArenaMinigame';
 import { ringDecor } from './scenery';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
@@ -23,7 +24,7 @@ class HotPotatoRun extends ArenaMinigame {
   private fuse = 0;
   private passCooldown = 0;
   private readonly bomb: THREE.Group;
-  private readonly spark: THREE.Mesh;
+  private readonly spark: THREE.Object3D;
   private readonly bodyMat: THREE.MeshToonMaterial;
   /** Anel no chão à volta de quem tem a bomba: até onde chega o passe. */
   private readonly reach: THREE.Mesh;
@@ -39,14 +40,9 @@ class HotPotatoRun extends ArenaMinigame {
     floor.position.y = -0.5;
     this.scene.add(floor);
     ringDecor(this.scene, ctx.rng, R + 6, 24, { ground: '#000', theme: ctx.theme });
-    this.bomb = new THREE.Group();
     this.bodyMat = toonUnique('#22202b', { emissive: '#ff2a2a', emissiveIntensity: 0 });
-    const body = mesh(new THREE.SphereGeometry(0.45, 18, 14), this.bodyMat);
-    const cap = mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.2, 10), toon('#6b6f78'));
-    cap.position.y = 0.45;
-    this.spark = mesh(new THREE.SphereGeometry(0.12, 8, 6), toonUnique('#ffb347', { emissive: '#ff7a1a', emissiveIntensity: 2 }), { cast: false });
-    this.spark.position.y = 0.62;
-    this.bomb.add(body, cap, this.spark);
+    this.bomb = model('batata', 'bomba', { a: this.bodyMat });
+    this.spark = this.bomb.getObjectByName('faisca')!;
     this.scene.add(this.bomb);
     const rg = new THREE.RingGeometry(PASS - 0.12, PASS, 40);
     rg.rotateX(-Math.PI / 2);
@@ -224,5 +220,6 @@ export const HotPotato: MinigameDef = {
     { id: 'a', label: 'Arranque' },
     { id: 'b', label: 'Passar' },
   ],
+  props: [kit('batata')],
   create: (ctx) => new HotPotatoRun(ctx),
 };

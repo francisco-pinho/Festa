@@ -7,7 +7,8 @@
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
 import type { ButtonId } from '@festa/shared';
-import { disposeObject, mesh, textSprite, toon, toonUnique } from '../three/materials';
+import { disposeObject, textSprite } from '../three/materials';
+import { kit, model } from '../three/props';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { surface } from '../three/surfaces';
@@ -37,24 +38,7 @@ interface Player {
 
 /** Fantasma de lençol: cabeça redonda, saia ondulada, olhos e boca. */
 function ghostModel(): THREE.Group {
-  const g = new THREE.Group();
-  const sheet = toonUnique('#f4f1ff', { emissive: '#8a7aff', emissiveIntensity: 0.25 });
-  const head = mesh(new THREE.SphereGeometry(0.75, 18, 14, 0, Math.PI * 2, 0, Math.PI / 2), sheet);
-  head.position.y = 1.5;
-  const body = mesh(new THREE.CylinderGeometry(0.75, 0.9, 1.5, 18, 1, true), sheet);
-  body.position.y = 0.75;
-  g.add(head, body);
-  for (const sx of [-1, 1]) {
-    const eye = mesh(new THREE.SphereGeometry(0.12, 8, 6), toon('#1b1033'), { cast: false });
-    eye.scale.y = 1.5;
-    eye.position.set(sx * 0.26, 1.6, 0.66);
-    g.add(eye);
-  }
-  const mouth = mesh(new THREE.SphereGeometry(0.16, 10, 8), toon('#1b1033'), { cast: false });
-  mouth.scale.set(1, 1.3, 0.5);
-  mouth.position.set(0, 1.2, 0.72);
-  g.add(mouth);
-  return g;
+  return model('fantasmas', 'fantasma');
 }
 
 class GhostHallRun extends RowMinigame {
@@ -125,33 +109,27 @@ class GhostHallRun extends RowMinigame {
     }
     this.room++;
     const colors = PALETTES[(this.room - 1) % PALETTES.length]!;
-    const wall = mesh(new THREE.BoxGeometry(12, 5, 0.4), surface('brick', '#4a3f5c', { accent: '#6b6275' }), { receive: true });
-    wall.position.set(0, 2.5, WALL_Z);
+    const wall = model('fantasmas', 'parede');
+    wall.position.set(0, 0, WALL_Z);
     this.hall.add(wall);
     const ghosts = this.room >= 4 ? 2 : 1;
     const ghostly = this.ctx.rng.shuffle([0, 1, 2]).slice(0, ghosts);
     this.doors = DOOR_X.map((x, i) => {
-      // Vão escuro atrás da porta.
-      const hole = mesh(new THREE.BoxGeometry(1.9, 3, 0.1), toon('#120c1f'), { cast: false });
-      hole.position.set(x, 1.5, WALL_Z + 0.16);
-      const frame = mesh(new THREE.BoxGeometry(2.2, 3.3, 0.3), surface('wood', '#2b2236', { along: 'y' }));
-      frame.position.set(x, 1.65, WALL_Z + 0.1);
+      // Vão escuro atrás da porta, com ombreiras e padieira.
+      const frame = model('fantasmas', 'portal');
+      frame.position.set(x, 0, WALL_Z);
       const num = textSprite(['◀', '▲', '▶'][i]!, { height: 0.6, color: '#ffffff', stroke: '#1d1433', inWorld: true });
       num.position.set(x, 3.8, WALL_Z + 0.4);
       // A porta roda à volta da dobradiça (lado esquerdo).
       const pivot = new THREE.Group();
       pivot.position.set(x - 0.92, 0, WALL_Z + 0.32);
       // `local`: a porta abre, as tábuas vão com ela.
-      const panel = mesh(new THREE.BoxGeometry(1.84, 2.95, 0.12), surface('planks', colors[i]!, { local: true, along: 'y' }));
-      panel.position.set(0.92, 1.5, 0);
-      const knob = mesh(new THREE.SphereGeometry(0.09, 10, 8), toon('#ffd23f'));
-      knob.position.set(1.6, 1.4, 0.1);
-      pivot.add(panel, knob);
+      pivot.add(model('fantasmas', 'porta', { a: surface('planks', colors[i]!, { local: true, along: 'y' }) }));
       const ghost = ghostModel();
       ghost.position.set(x, 0, WALL_Z + 0.2);
       ghost.scale.setScalar(0.01);
       ghost.visible = false;
-      this.hall.add(hole, frame, num, pivot, ghost);
+      this.hall.add(frame, num, pivot, ghost);
       return { pivot, ghost, ghostly: ghostly.includes(i) };
     });
     // Pista: uma porta abana. Normalmente é a do fantasma… mas às vezes engana.
@@ -350,5 +328,6 @@ export const GhostHall: MinigameDef = {
   controls: '✚ ◀ ▲ ▶ escolher a porta',
   stick: 'dpad',
   buttons: [],
+  props: [kit('fantasmas')],
   create: (ctx) => new GhostHallRun(ctx),
 };

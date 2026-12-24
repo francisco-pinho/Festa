@@ -6,10 +6,9 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { mesh, toon } from '../three/materials';
+import { kit, model } from '../three/props';
 import { DuelMinigame, type Duelist } from './DuelMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
-import { surface } from '../three/surfaces';
 
 const START = -14;
 const FINISH = 14;
@@ -41,38 +40,17 @@ class FlagRaceRun extends DuelMinigame {
 
   constructor(ctx: MinigameContext) {
     super(ctx, { ground: '#44903a', scenery: { radius: 17, count: 34 } });
-    // Pista: duas faixas vermelhas com linhas brancas, partida e meta.
-    for (const z of LANE_Z) {
-      const lane = mesh(new THREE.BoxGeometry(FINISH - START + 4, 0.04, 2.2), surface('tartan', '#c8503a'), { cast: false, receive: true });
-      lane.position.set((START + FINISH) / 2, 0.02, z);
-      this.scene.add(lane);
+    // Pista: duas faixas vermelhas com linhas brancas, partida e meta; barreiras e bandeira na meta.
+    this.scene.add(model('bandeira', 'pista'));
+    for (const z of LANE_Z)
       for (const x of HURDLES) {
-        const bar = mesh(new THREE.BoxGeometry(0.1, 0.12, 1.8), toon('#ffffff'));
-        bar.position.set(x, 0.55, z);
-        this.scene.add(bar);
-        for (const sz of [-0.85, 0.85]) {
-          const leg = mesh(new THREE.BoxGeometry(0.08, 0.55, 0.08), toon('#2b2236'));
-          leg.position.set(x, 0.28, z + sz);
-          this.scene.add(leg);
-        }
+        const hurdle = model('bandeira', 'barreira');
+        hurdle.position.set(x, 0, z);
+        this.scene.add(hurdle);
       }
-    }
-    for (const z of [-2.45, 0, 2.45]) {
-      const line = mesh(new THREE.BoxGeometry(FINISH - START + 4, 0.05, 0.08), toon('#ffffff'), { cast: false });
-      line.position.set((START + FINISH) / 2, 0.03, z);
-      this.scene.add(line);
-    }
-    for (const x of [START, FINISH]) {
-      const mark = mesh(new THREE.BoxGeometry(0.25, 0.05, 4.9), toon(x === FINISH ? '#1b1033' : '#ffffff'), { cast: false });
-      mark.position.set(x, 0.04, 0);
-      this.scene.add(mark);
-    }
-    // Bandeira na meta.
-    const pole = mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.2, 8), toon('#e8e8e8'));
-    pole.position.set(FINISH + 0.8, 1.6, 0);
-    const cloth = mesh(new THREE.BoxGeometry(0.05, 0.8, 1.2), toon('#ffd23f'), { cast: false });
-    cloth.position.set(FINISH + 0.8, 2.75, 0.6);
-    this.scene.add(pole, cloth);
+    const flag = model('bandeira', 'bandeira');
+    flag.position.set(FINISH + 0.8, 0, 0);
+    this.scene.add(flag);
     this.duelists.forEach((d, i) => {
       const z = LANE_Z[i]!;
       d.model.root.position.set(START, 0, z);
@@ -202,5 +180,6 @@ export const FlagRace: MinigameDef = {
     { id: 'a', label: 'A' },
     { id: 'b', label: 'B' },
   ],
+  props: [kit('bandeira')],
   create: (ctx) => new FlagRaceRun(ctx),
 };

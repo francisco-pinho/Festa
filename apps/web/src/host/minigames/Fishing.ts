@@ -6,12 +6,12 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { disposeObject, mesh, textSprite, toon, toonUnique } from '../three/materials';
+import { disposeObject, textSprite } from '../three/materials';
+import { kit, model } from '../three/props';
 import { Water } from '../stages/environment';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { rankBy, teamWinners } from './rank';
-import { surface } from '../three/surfaces';
 
 const PRIZES = [
   { emoji: '🧰', name: 'Baú!', points: 5, chance: 0.18 },
@@ -29,7 +29,7 @@ interface Angler {
   /** Toques falsos (s) antes da mordidela a sério. */
   fakes: number[];
   points: number;
-  bobber: THREE.Mesh;
+  bobber: THREE.Object3D;
   line: THREE.Line;
   tip: THREE.Vector3;
   home: THREE.Vector3;
@@ -57,12 +57,13 @@ class FishingRun extends RowMinigame {
     const width = n * 2.6 + 2;
     // Pontão de madeira com estacas
     // Tábuas ao comprido (do cais para a água), com juntas e pregos.
-    const deck = mesh(new THREE.BoxGeometry(width, 0.3, 3.2), surface('planks', '#a8743f', { along: 'z' }), { receive: true });
+    const deck = model('pesca', 'pontao');
+    deck.scale.x = width;
     deck.position.set(0, -0.15, 1.2);
     this.scene.add(deck);
     for (const sx of [-1, 1])
       for (const z of [-0.3, 2.7]) {
-        const post = mesh(new THREE.CylinderGeometry(0.15, 0.15, 2.4, 8), surface('wood', '#5b3a1e', { along: 'y' }));
+        const post = model('pesca', 'estaca');
         post.position.set((sx * width) / 2, -0.9, z);
         this.scene.add(post);
       }
@@ -72,15 +73,12 @@ class FishingRun extends RowMinigame {
       r.model.setAnim('sit');
       r.model.restAnim = 'sit';
       // Cana de pesca
-      const rod = mesh(new THREE.CylinderGeometry(0.03, 0.05, 2.6, 6), toon('#3a2a1a'), { cast: false });
+      const rod = model('pesca', 'cana');
       rod.position.set(r.x + 0.35, 1.4, -0.1);
       rod.rotation.x = -0.9;
       this.scene.add(rod);
       const tip = new THREE.Vector3(r.x + 0.35, 1.4 + Math.cos(0.9) * 1.3, -0.1 - Math.sin(0.9) * 1.3);
-      const bobber = mesh(new THREE.SphereGeometry(0.16, 12, 10), toonUnique('#ff3b5c', { emissive: '#ff3b5c', emissiveIntensity: 0.3 }), { cast: false });
-      const cap = mesh(new THREE.SphereGeometry(0.1, 10, 8), toon('#ffffff'), { cast: false });
-      cap.position.y = 0.12;
-      bobber.add(cap);
+      const bobber = model('pesca', 'boia');
       const home = new THREE.Vector3(r.x + 0.35, 0.6, -1);
       bobber.position.copy(home);
       this.scene.add(bobber);
@@ -251,5 +249,6 @@ export const Fishing: MinigameDef = {
   controls: 'Ⓐ Lançar / Puxar',
   stick: false,
   buttons: [{ id: 'a', label: 'Lançar/Puxar' }],
+  props: [kit('pesca')],
   create: (ctx) => new FishingRun(ctx),
 };

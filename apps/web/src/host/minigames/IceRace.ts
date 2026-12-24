@@ -5,12 +5,12 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { mesh, toon, toonUnique } from '../three/materials';
+import { mesh } from '../three/materials';
 import { ArenaMinigame, type Actor } from './ArenaMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { rankBy } from './rank';
 import { themeScenery } from './scenery';
-import { PROPS, pickProp } from '../three/props';
+import { PROPS, kit, model, pickProp } from '../three/props';
 import { surface } from '../three/surfaces';
 
 /** Elipses da pista: parede de fora, ilha do meio e a linha central (para os bots). */
@@ -61,45 +61,18 @@ class IceRaceRun extends ArenaMinigame {
     ice.position.y = 0.01;
     ice.receiveShadow = true;
     this.scene.add(ice);
-    const island = mesh(new THREE.CylinderGeometry(1, 1, 0.8, 48), surface('snow', '#ffffff'));
-    island.scale.set(IN.a, 1, IN.b);
-    island.position.y = 0.4;
-    this.scene.add(island);
+    this.scene.add(model('gelo', 'ilha'));
     // Pinheiros na ilha do meio
     for (let i = 0; i < 6; i++) {
-      // Pinheiro da KayKit em cima da ilha (0.8 de altura); senão o feito à mão.
-      const model = pickProp(PROPS.pines, i / 6, { height: 2.6 });
-      if (model) {
-        model.position.set(-5 + i * 2, 0.8, (i % 2 ? 0.7 : -0.7));
-        model.rotation.y = i * 1.3;
-        this.scene.add(model);
-        continue;
-      }
-      const tree = new THREE.Group();
-      const trunk = mesh(new THREE.CylinderGeometry(0.15, 0.2, 0.8), toon('#7a4f28'));
-      trunk.position.y = 1.2;
-      const top = mesh(new THREE.ConeGeometry(0.9, 2, 8), toon('#2f8a5a'));
-      top.position.y = 2.4;
-      tree.add(trunk, top);
-      tree.position.set(-5 + i * 2, 0, (i % 2 ? 0.7 : -0.7));
-      this.scene.add(tree);
+      // Pinheiro da KayKit em cima da ilha (0.8 de altura).
+      const pine = pickProp(PROPS.pines, i / 6, { height: 2.6 });
+      if (!pine) continue;
+      pine.position.set(-5 + i * 2, 0.8, (i % 2 ? 0.7 : -0.7));
+      pine.rotation.y = i * 1.3;
+      this.scene.add(pine);
     }
-    // Parede de fora (tábuas às cores)
-    for (let i = 0; i < 64; i++) {
-      const t = (i / 64) * Math.PI * 2;
-      const board = mesh(new THREE.BoxGeometry(1.5, 0.9, 0.25), toonUnique(i % 2 ? '#ff3b5c' : '#ffffff'), { cast: false });
-      board.position.set(Math.cos(t) * (OUT.a + 0.2), 0.45, Math.sin(t) * (OUT.b + 0.2));
-      board.rotation.y = -Math.atan2(Math.sin(t) * OUT.a, Math.cos(t) * OUT.b) + Math.PI / 2;
-      this.scene.add(board);
-    }
-    // Meta (xadrez) no lado de cá, entre a ilha e a parede.
-    for (let k = 0; k < 12; k++) {
-      for (let j = 0; j < 2; j++) {
-        const sq = mesh(new THREE.BoxGeometry(0.5, 0.02, 0.5), toon((k + j) % 2 ? '#1d1433' : '#ffffff'), { cast: false });
-        sq.position.set(-0.25 + j * 0.5, 0.03, IN.b + 0.3 + k * ((OUT.b - IN.b - 0.4) / 12));
-        this.scene.add(sq);
-      }
-    }
+    // Parede de fora (tábuas às cores) e meta (xadrez) no lado de cá, entre a ilha e a parede.
+    this.scene.add(model('gelo', 'parede'), model('gelo', 'meta'));
     // Cenário com o tema do mapa à volta (com chão por baixo).
     themeScenery(this.scene, ctx.rng, ctx.theme, OUT.a + 1, { water: false });
     this.spawnActors(3, () => ({ speed: 8.5, radius: 0.55 }));
@@ -225,5 +198,6 @@ export const IceRace: MinigameDef = {
   controls: '🕹️ Patinar · Ⓐ Impulso',
   stick: true,
   buttons: [{ id: 'a', label: 'Impulso' }],
+  props: [kit('gelo')],
   create: (ctx) => new IceRaceRun(ctx),
 };

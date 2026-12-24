@@ -7,11 +7,11 @@
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
 import type { ButtonId } from '@festa/shared';
-import { disposeObject, mesh, textSprite, toon } from '../three/materials';
+import { disposeObject, textSprite } from '../three/materials';
+import { kit, model } from '../three/props';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { rankBy } from './rank';
-import { surface } from '../three/surfaces';
 
 type Fruit = 'apple' | 'banana' | 'orange' | 'grapes';
 const FRUITS: Fruit[] = ['apple', 'banana', 'orange', 'grapes'];
@@ -29,43 +29,10 @@ const ANSWER = 6;
 const SPACING = 2.4;
 
 /** Fruta de desenho animado com cerca de 0,8 m, centrada na origem. */
+const FRUIT_MODEL: Record<Fruit, string> = { apple: 'maca', banana: 'banana', orange: 'laranja', grapes: 'uvas' };
+
 function fruitModel(f: Fruit): THREE.Group {
-  const g = new THREE.Group();
-  const stem = (y: number) => {
-    const s = mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.18, 6), toon('#6b3a1f'), { cast: false });
-    s.position.y = y;
-    return s;
-  };
-  if (f === 'apple') {
-    const body = mesh(new THREE.SphereGeometry(0.36, 16, 12), toon('#e8333c'));
-    body.scale.y = 0.9;
-    const leaf = mesh(new THREE.SphereGeometry(0.1, 8, 6), toon('#4fb548'), { cast: false });
-    leaf.scale.set(1.6, 0.4, 0.8);
-    leaf.position.set(0.12, 0.38, 0);
-    g.add(body, stem(0.36), leaf);
-  } else if (f === 'banana') {
-    const body = mesh(new THREE.TorusGeometry(0.42, 0.11, 8, 16, Math.PI * 0.75), toon('#ffd84a'));
-    body.rotation.z = Math.PI * 0.62;
-    body.position.y = -0.25;
-    g.add(body);
-  } else if (f === 'orange') {
-    const body = mesh(new THREE.SphereGeometry(0.36, 16, 12), toon('#ff9a1f'));
-    const top = mesh(new THREE.SphereGeometry(0.07, 8, 6), toon('#3f9a3a'), { cast: false });
-    top.position.y = 0.35;
-    g.add(body, top);
-  } else {
-    const purple = toon('#7a3fd1');
-    const rows = [3, 3, 2, 1];
-    rows.forEach((n, row) => {
-      for (let i = 0; i < n; i++) {
-        const grape = mesh(new THREE.SphereGeometry(0.12, 10, 8), purple);
-        grape.position.set((i - (n - 1) / 2) * 0.2, 0.25 - row * 0.19, (row % 2) * 0.06);
-        g.add(grape);
-      }
-    });
-    g.add(stem(0.42));
-  }
-  return g;
+  return model('frutas', FRUIT_MODEL[f]);
 }
 
 interface Flyer {
@@ -122,7 +89,7 @@ class FruitFocusRun extends RowMinigame {
     this.scene.add(this.legend);
     // Fruteira ao fundo, de onde saltam as frutas.
     for (const sx of [-1, 1]) {
-      const crate = mesh(new THREE.BoxGeometry(1.6, 1, 1.6), surface('planks', '#b8743f'));
+      const crate = model('frutas', 'caixa');
       crate.position.set(sx * 11, 0.5, -3);
       this.scene.add(crate);
     }
@@ -338,6 +305,7 @@ export const FruitFocus: MinigameDef = {
   controls: '✚ Seta da fruta',
   stick: 'dpad',
   buttons: [],
+  props: [kit('frutas')],
   create: (ctx) => new FruitFocusRun(ctx),
 };
 

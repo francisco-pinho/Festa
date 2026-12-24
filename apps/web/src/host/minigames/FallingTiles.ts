@@ -6,7 +6,7 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { mesh, toonUnique } from '../three/materials';
+import { kit, model } from '../three/props';
 import { ArenaMinigame, type Actor } from './ArenaMinigame';
 import { teamWinners } from './rank';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
@@ -20,7 +20,7 @@ const JUMP = 0.6;
 interface Tile {
   x: number;
   z: number;
-  mesh: THREE.Mesh;
+  mesh: THREE.Object3D;
   mat: THREE.MeshStandardMaterial;
   /** Já tem a racha (alguém passou por cima uma vez). */
   cracked: boolean;
@@ -39,8 +39,6 @@ class FallingTilesRun extends ArenaMinigame {
   private readonly goal = new Map<string, { x: number; z: number; t: number }>();
   /** Azulejo onde cada um estava (entrar noutro conta como uma passagem). */
   private readonly onTile = new Map<string, Tile>();
-  private readonly crackGeo = new THREE.BoxGeometry(HEX * 1.6, 0.04, 0.09);
-  private readonly crackMat = toonUnique('#3a2a22');
 
   constructor(ctx: MinigameContext) {
     super(ctx);
@@ -48,7 +46,6 @@ class FallingTilesRun extends ArenaMinigame {
     (this.water.mesh.material as THREE.MeshStandardMaterial).color.set('#ff5a1f');
     (this.water.mesh.material as THREE.MeshStandardMaterial).emissive = new THREE.Color('#b32400');
     // Grelha de hexágonos (colunas desencontradas) dentro de um círculo.
-    const geo = new THREE.CylinderGeometry(HEX * 0.96, HEX * 0.9, 0.5, 6);
     const w = HEX * Math.sqrt(3);
     const colors = ['#9ad0ff', '#b8f0c8', '#ffe39a', '#ffb3c1'];
     for (let row = -9; row <= 9; row++)
@@ -58,7 +55,7 @@ class FallingTilesRun extends ArenaMinigame {
         if (Math.hypot(x, z) > RADIUS) continue;
         // `local`: a peça treme e cai, o padrão vai com ela.
         const mat = surface('tiles', colors[(Math.abs(row) + Math.abs(col)) % colors.length]!, { local: true, rough: 0.5 });
-        const m = mesh(geo, mat, { receive: true });
+        const m = model('azulejos', 'azulejo', { a: mat });
         m.rotation.y = Math.PI / 6;
         m.position.set(x, -0.25, z);
         this.scene.add(m);
@@ -169,7 +166,7 @@ class FallingTilesRun extends ArenaMinigame {
   /** Primeira passagem: risca escura no meio do azulejo. */
   private crackTile(t: Tile): void {
     t.cracked = true;
-    const line = new THREE.Mesh(this.crackGeo, this.crackMat);
+    const line = model('azulejos', 'racha');
     line.position.y = 0.26;
     line.rotation.y = this.ctx.rng.next() * Math.PI;
     t.mesh.add(line);
@@ -209,5 +206,6 @@ export const FallingTiles: MinigameDef = {
   controls: '🕹️ Mover · Ⓐ Saltar',
   stick: true,
   buttons: [{ id: 'a', label: 'Saltar' }],
+  props: [kit('azulejos')],
   create: (ctx) => new FallingTilesRun(ctx),
 };

@@ -5,7 +5,7 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { disposeObject, mesh, textSprite, toon } from '../three/materials';
+import { disposeObject, mesh, textSprite } from '../three/materials';
 import { pickProp, prop } from '../three/props';
 import { ArenaMinigame, type Actor } from './ArenaMinigame';
 import { ringDecor } from './scenery';
@@ -38,8 +38,9 @@ class HammerRun extends ArenaMinigame {
     floor.position.y = -0.5;
     this.scene.add(floor);
     for (const o of OBSTACLES) {
-      const crate = pickProp(['kaykit-dungeon/box_large', 'kaykit-dungeon/barrel_large', 'kaykit-medieval/crate_A_big'], ctx.rng.next(), { width: o.r * 2 }) ?? mesh(new THREE.BoxGeometry(o.r * 1.6, 1.4, o.r * 1.6), toon('#a8743f'));
-      crate.position.set(o.x, crate instanceof THREE.Mesh ? 0.7 : 0, o.z);
+      const crate = pickProp(['kaykit-dungeon/box_large', 'kaykit-dungeon/barrel_large', 'kaykit-medieval/crate_A_big'], ctx.rng.next(), { width: o.r * 2 });
+      if (!crate) continue;
+      crate.position.set(o.x, 0, o.z);
       this.scene.add(crate);
     }
     ringDecor(this.scene, ctx.rng, HALF + 5, 24, { ground: '#000', theme: ctx.theme });
@@ -47,17 +48,9 @@ class HammerRun extends ArenaMinigame {
     this.giant = this.actors.find((a) => a.seat.team === 'blue');
     // Martelo
     this.hammer = new THREE.Group();
-    // Maço da KayKit do tamanho do martelo feito à mão (cabo 2,2 + cabeça); senão o feito à mão.
+    // Maço da KayKit (cabo 2,2 + cabeça).
     const mallet = prop(MALLET, { height: 2.75 });
     if (mallet) this.hammer.add(mallet);
-    else {
-      const handle = mesh(new THREE.CylinderGeometry(0.1, 0.1, 2.2, 8), toon('#8b5a2b'));
-      handle.position.y = 1.1;
-      const head = mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.1, 16), toon('#ff3b5c'));
-      head.rotation.z = Math.PI / 2;
-      head.position.y = 2.2;
-      this.hammer.add(handle, head);
-    }
     if (this.giant) {
       this.giant.pos.set(0, 0, -7);
       this.giant.model.root.scale.setScalar(1.7);
