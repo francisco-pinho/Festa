@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { createRng, getSpace, type Board, type ShopKind, type Space } from '@festa/game';
-import { canvasTexture, mesh, textSprite, toon, toonUnique } from '../three/materials';
+import { batchStatic, canvasTexture, mesh, textSprite, toon, toonUnique } from '../three/materials';
 import { grassTexture } from '../three/groundDetail';
 import { damp } from '../three/tweens';
 import { Clouds, Water, setupSky } from './environment';
@@ -71,6 +71,8 @@ export function createBoardTheme(board: Board, scene: THREE.Scene): BoardTheme {
   // Relva em 3D por cima dos relvados (depois do cenário, para não nascer debaixo dos adereços).
   // Na ilha a relva é mais cerrada (é quase toda relvado).
   addGrassField(board, theme.group, theme.bounds, board.theme === 'island' ? 13000 : undefined);
+  // Peças paradas repetidas (muralhas, escadas, travessas, riscas…): uma malha por material.
+  batchStatic(theme.group);
   return theme;
 }
 
@@ -746,15 +748,18 @@ function rails(board: Board, curve: THREE.Curve<THREE.Vector3>, color: string, g
     const tube = mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), steps * 2, 0.07, 6), toon(color));
     group.add(tube);
   }
+  const sleeperGeo = new THREE.BoxGeometry(1.2, 0.08, 0.25);
   curve.getSpacedPoints(steps).forEach((p, i, arr) => {
     const next = arr[Math.min(arr.length - 1, i + 1)]!;
-    const sleeper = mesh(new THREE.BoxGeometry(1.2, 0.08, 0.25), toon('#5a3a1e'), { cast: false });
+    const sleeper = mesh(sleeperGeo, toon('#5a3a1e'), { cast: false });
     sleeper.position.copy(p).add(new THREE.Vector3(0, -0.35, 0));
     sleeper.rotation.y = Math.atan2(next.x - p.x, next.z - p.z);
+    sleeper.userData.batch = 'carris';
     group.add(sleeper);
     if (i % 3 === 0 && p.y > 1.5 && segs.every(([ax, az, bx, bz]) => distToSegment(p.x, p.z, ax, az, bx, bz) > 1.5)) {
       const post = mesh(new THREE.CylinderGeometry(0.12, 0.12, p.y), toon('#8a8f99'));
       post.position.set(p.x, p.y / 2 - 0.3, p.z);
+      post.userData.batch = 'carris';
       group.add(post);
     }
   });
@@ -906,6 +911,10 @@ export function volcanoPit(board: Board) {
   const b = boundsOf(board.spaces);
   return { cx: (b.minX + b.maxX) / 2, cz: (b.minZ + b.maxZ) / 2, rx: (b.maxX - b.minX) / 2 + 18, rz: (b.maxZ - b.minZ) / 2 + 18 };
 }
+
+/** Pedra da erupção (raio 1, cada uma com a sua escala): uma geometria para todas. */
+const ERUPTION_ROCK = new THREE.DodecahedronGeometry(1, 0);
+ERUPTION_ROCK.userData.shared = true;
 
 class VolcanoTheme implements BoardTheme {
   readonly group = new THREE.Group();
@@ -1102,7 +1111,8 @@ class VolcanoTheme implements BoardTheme {
     this.fallTex.offset.y += dt * 0.12;
     this.riverTex.offset.x += dt * 0.02;
     if (this.erupting && Math.random() < dt * 14) {
-      const m = mesh(new THREE.DodecahedronGeometry(0.4 + Math.random() * 0.4, 0), this.glow);
+      const m = mesh(ERUPTION_ROCK, this.glow);
+      m.scale.setScalar(0.4 + Math.random() * 0.4);
       m.position.set(0, 17, 0); // boca do vulcão
       this.group.add(m);
       const a = Math.random() * Math.PI * 2;
@@ -1115,7 +1125,6 @@ class VolcanoTheme implements BoardTheme {
       r.mesh.rotation.x += dt * 4;
       if (r.mesh.position.y < 0) {
         this.group.remove(r.mesh);
-        r.mesh.geometry.dispose();
         this.rocks.splice(i, 1);
       }
     }
@@ -1819,13 +1828,15 @@ class CityTheme implements BoardTheme {
     addPathStrips(board, this.group, () => ({ width: 4.2, height: 0.06, color: '#8d8aa0', y: 0.0 }));
     addPathStrips(board, this.group, () => ({ width: 2.8, height: 0.08, color: '#26232f', y: 0.02 }));
     // Riscas no meio das estradas
+    const dashGeo = new THREE.BoxGeometry(0.12, 0.02, 0.7);
     for (const [ax, az, bx, bz] of segmentsOf(board)) {
       const len = Math.hypot(bx - ax, bz - az);
       for (let d = 0.6; d < len - 0.6; d += 1.6) {
         const f = d / len;
-        const dash = mesh(new THREE.BoxGeometry(0.12, 0.02, 0.7), toon('#ffd23f'), { cast: false });
+        const dash = mesh(dashGeo, toon('#ffd23f'), { cast: false });
         dash.position.set(ax + (bx - ax) * f, 0.07, az + (bz - az) * f);
         dash.rotation.y = Math.atan2(bx - ax, bz - az);
+        dash.userData.batch = 'riscas';
         this.group.add(dash);
       }
     }

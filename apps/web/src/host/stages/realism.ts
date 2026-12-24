@@ -129,13 +129,15 @@ export function addGrassField(board: Board, group: THREE.Group, bounds: { minX: 
   const mats: THREE.Matrix4[] = [];
   const colors: THREE.Color[] = [];
   const tries = max * 2;
+  const targets = [...grounds, ...blockers];
+  const from = new THREE.Vector3();
   for (let i = 0; i < tries && mats.length < max; i++) {
     // Pontos em grupos (manchas mais densas e zonas mais ralas, como relva a sério).
     const x = bounds.minX - pad + r() * w;
     const z = bounds.minZ - pad + r() * d;
     if (sparse(x, z, r) || nearPath(board, segs, x, z)) continue;
-    ray.set(new THREE.Vector3(x, 30, z), down);
-    const hit = ray.intersectObjects([...grounds, ...blockers], false)[0];
+    ray.set(from.set(x, 30, z), down);
+    const hit = ray.intersectObjects(targets, false)[0];
     if (!hit || !grounds.includes(hit.object as THREE.Mesh)) continue;
     if (hit.face && hit.face.normal.y < 0.7) continue; // só em cima (não nas paredes do relvado)
     addTuft(mats, colors, hit.point, ((hit.object as THREE.Mesh).material as THREE.MeshStandardMaterial).color, r);

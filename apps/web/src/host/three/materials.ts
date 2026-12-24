@@ -1,5 +1,6 @@
 /** Materiais com aspeto "cartoon" (toon shading) partilhados por todo o jogo. */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { drawIcon, splitRich } from '../../common/icons';
 
 let gradient: THREE.DataTexture | null = null;
@@ -16,15 +17,23 @@ function toonGradient(): THREE.DataTexture {
 }
 
 const cache = new Map<string, THREE.MeshToonMaterial>();
+/** Os mesmos materiais, para o disposeObject saber depressa que não os pode libertar. */
+const cached = new Set<THREE.Material>();
+/** Atalho pela cor tal como foi pedida ('#ffd23f', 0xffd23f…), sem converter de cada vez. */
+const byInput = new Map<string | number, THREE.MeshToonMaterial>();
 
 /** Material toon (partilhado por cor — não alterar o material devolvido). */
 export function toon(color: THREE.ColorRepresentation): THREE.MeshToonMaterial {
+  const quick = typeof color === 'object' ? undefined : byInput.get(color);
+  if (quick) return quick;
   const key = new THREE.Color(color).getHexString();
   let m = cache.get(key);
   if (!m) {
     m = new THREE.MeshToonMaterial({ color, gradientMap: toonGradient() });
     cache.set(key, m);
+    cached.add(m);
   }
+  if (typeof color !== 'object') byInput.set(color, m);
   return m;
 }
 
@@ -42,6 +51,49 @@ export function mesh(
   m.castShadow = opts.cast ?? true;
   m.receiveShadow = opts.receive ?? false;
   return m;
+}
+
+/**
+ * Junta malhas paradas com o mesmo material numa só (uma chamada de desenho em vez de muitas; o
+ * aspeto fica igual). Cada malha conta com a posição que tem no grupo onde a malha junta vai ficar
+ * (não as pôr dentro de outros grupos). As sombras são as da primeira.
+ */
+export function mergeMeshes(meshes: THREE.Mesh[]): THREE.Object3D | null {
+  const first = meshes[0];
+  if (!first) return null;
+  const geos = meshes.map((m) => {
+    m.updateMatrix();
+    return m.geometry.clone().applyMatrix4(m.matrix);
+  });
+  const geo = mergeGeometries(geos);
+  for (const g of geos) g.dispose();
+  // Geometrias que não dão para juntar (atributos diferentes): ficam como estavam.
+  if (!geo) return new THREE.Group().add(...meshes);
+  for (const m of meshes) m.geometry.dispose();
+  return mesh(geo, first.material, { cast: first.castShadow, receive: first.receiveShadow });
+}
+
+/**
+ * Junta as malhas marcadas com `userData.batch` (filhas diretas de `root`) numa malha por marca e
+ * material. Só para cenário parado, e depois de tudo o que ainda as procura (ex.: a relva, que
+ * lança raios contra elas: com uma malha enorme cada raio testava as peças todas).
+ */
+export function batchStatic(root: THREE.Object3D): void {
+  const groups = new Map<string, THREE.Mesh[]>();
+  for (const o of root.children) {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || !m.userData.batch || Array.isArray(m.material) || !m.visible) continue;
+    const key = `${m.userData.batch}|${m.material.uuid}|${m.castShadow}|${m.receiveShadow}`;
+    let list = groups.get(key);
+    if (!list) groups.set(key, (list = []));
+    list.push(m);
+  }
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    root.remove(...list);
+    const merged = mergeMeshes(list);
+    if (merged) root.add(merged);
+  }
 }
 
 /** Textura desenhada num canvas (texto, símbolos das casas, faces dos dados…). */
@@ -119,7 +171,7 @@ export function disposeObject(obj: THREE.Object3D): void {
       if (!o.geometry?.userData.shared) o.geometry?.dispose();
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       for (const m of mats) {
-        if ([...cache.values()].includes(m as THREE.MeshToonMaterial)) continue;
+        if (cached.has(m)) continue;
         // Superfícies partilhadas (three/surfaces.ts): servem para os próximos cenários.
         if (m.userData.shared) continue;
         (m as THREE.MeshBasicMaterial).map?.dispose();

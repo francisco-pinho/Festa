@@ -1467,11 +1467,14 @@ export class BoardStage implements Stage {
     if (import.meta.env.DEV && (moved || hidden)) console.info(`Cenário arrumado: ${moved} empurrões, ${hidden} escondidos`);
     root.updateMatrixWorld(true);
     this.occluderBoxes = this.occluders.map((o) => new THREE.Box3().setFromObject(o));
+    // Encolhidas um pouco (as copas não são caixas cheias): feitas uma vez, não a cada verificação.
+    this.occluderInner = this.occluderBoxes.map((b) => b.clone().expandByScalar(-0.25));
   }
 
   // ── Cenário à frente das personagens ───────────────────
   private occluders: THREE.Object3D[] = [];
   private occluderBoxes: THREE.Box3[] = [];
+  private occluderInner: THREE.Box3[] = [];
   /** Opacidade atual de cada objeto do cenário que está (ou esteve) à frente de alguém. */
   private readonly fading = new Map<THREE.Object3D, number>();
   private occlusionTimer = 0;
@@ -1496,11 +1499,9 @@ export class BoardStage implements Stage {
           const dist = this.camera.position.distanceTo(head);
           ray.origin.copy(this.camera.position);
           ray.direction.copy(head).sub(this.camera.position).normalize();
-          this.occluderBoxes.forEach((box, i) => {
+          this.occluderInner.forEach((b, i) => {
             const o = this.occluders[i]!;
             if (!o.visible || this.occluding.has(o)) return;
-            // Encolhe um pouco a caixa (as copas não são caixas cheias).
-            const b = box.clone().expandByScalar(-0.25);
             if (ray.intersectBox(b, hit) && hit.distanceTo(this.camera.position) < dist - 0.6) this.occluding.add(o);
           });
         }

@@ -1083,6 +1083,7 @@ function castle(k: Kit): void {
   const merlonMat = stoneMat('#8a8072', 1, 1);
 
   // Muralhas com ameias à volta de cada andar (com aberturas onde passam escadas e caminhos).
+  // Peças marcadas com `batch`: juntam-se no fim numa malha por material (batchStatic, em boardThemes).
   const torches: THREE.Vector3[] = [];
   for (const f of floors) {
     const low = f.y === 0;
@@ -1115,11 +1116,13 @@ function castle(k: Kit): void {
         const w = mesh(new THREE.BoxGeometry(0.55, wallH, piece + 0.02), wallMat, { receive: true });
         w.position.set(x, f.y + wallH / 2, z);
         w.rotation.y = yaw;
+        w.userData.batch = 'muralha';
         group.add(w);
         if (i % 2 === 0) {
           const m = mesh(new THREE.BoxGeometry(0.6, 0.55, piece * 0.5), merlonMat);
           m.position.set(x, f.y + wallH + 0.27, z);
           m.rotation.y = yaw;
+          m.userData.batch = 'muralha';
           group.add(m);
         }
         if (!low && i % 5 === 2 && i < n - 1 && ei % 2 === 0) torches.push(new THREE.Vector3(x, f.y + wallH + 0.1, z));
@@ -1169,6 +1172,7 @@ function castle(k: Kit): void {
       const blk = mesh(new THREE.BoxGeometry(3.1, Math.max(0.2, top), len / n + 0.02), i % 2 ? stepMat : baseMat, { receive: true });
       blk.position.set(a.x + dx * t, Math.max(0.2, top) / 2, a.z + dz * t);
       blk.rotation.y = yaw;
+      blk.userData.batch = 'escadas';
       group.add(blk);
     }
     // Parapeitos dos lados.
@@ -1179,6 +1183,7 @@ function castle(k: Kit): void {
       const rail = mesh(new THREE.BoxGeometry(0.3, 0.6, pa.distanceTo(pb)), merlonMat);
       rail.position.copy(mid);
       rail.lookAt(pb);
+      rail.userData.batch = 'escadas';
       group.add(rail);
     }
   }
@@ -1479,6 +1484,7 @@ function city(k: Kit): void {
     degree.set(b.id, (degree.get(b.id) ?? 0) + 1);
   }
   const zebra = toon('#f2f2f2');
+  const zebraGeo = new THREE.BoxGeometry(0.34, 0.02, 0.9);
   for (const { a, b } of k.segs3) {
     for (const [n, o] of [[a, b], [b, a]] as const) {
       if ((degree.get(n.id) ?? 0) < 3) continue;
@@ -1490,9 +1496,10 @@ function city(k: Kit): void {
       const uz = dz / len;
       const at = 2.1;
       for (let j = -2; j <= 2; j++) {
-        const st = mesh(new THREE.BoxGeometry(0.34, 0.02, 0.9), zebra, { cast: false });
+        const st = mesh(zebraGeo, zebra, { cast: false });
         st.position.set(n.x + ux * at - uz * j * 0.55, 0.075, n.z + uz * at + ux * j * 0.55);
         st.rotation.y = Math.atan2(dx, dz);
+        st.userData.batch = 'passadeiras';
         group.add(st);
       }
     }
