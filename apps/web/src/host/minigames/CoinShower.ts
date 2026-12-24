@@ -6,9 +6,9 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { mesh, toon, toonUnique, disposeObject, textSprite } from '../three/materials';
-import { coinMaterials, glowTexture } from '../three/coinArt';
-import { prop } from '../three/props';
+import { mesh, disposeObject, textSprite } from '../three/materials';
+import { glowTexture } from '../three/coinArt';
+import { kit, model, prop } from '../three/props';
 import { ArenaMinigame, type Actor } from './ArenaMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { rankBy, teamWinners } from './rank';
@@ -41,11 +41,6 @@ class CoinShowerRun extends ArenaMinigame {
   private readonly items: Falling[] = [];
   private readonly score = new Map<string, number>();
   private spawnTimer = 0;
-  private readonly coinGeo = new THREE.CylinderGeometry(0.4, 0.4, 0.12, 20);
-  /** Moeda normal: dourada com uma estrela em relevo; borda serrilhada. */
-  private readonly coinMat = coinMaterials(false);
-  /** Moeda grande (vale 3): roxa com aro dourado e um «3». */
-  private readonly bigMat = coinMaterials(true);
   private readonly glowTex = glowTexture();
   /** A ilha (chão, aro e marcas no chão): inclina-se na 2.ª ronda. */
   private readonly platform = new THREE.Group();
@@ -66,8 +61,7 @@ class CoinShowerRun extends ArenaMinigame {
     const ground = mesh(groundGeo, themeSlab(ctx.theme, groundGeo, { local: true }), { cast: false, receive: true });
     ground.position.y = -4;
     const rimColor = ctx.theme === 'volcano' ? '#3a2a26' : ctx.theme === 'city' || ctx.theme === 'castle' ? '#8a8478' : '#f2d58b';
-    const rim = mesh(new THREE.TorusGeometry(ARENA_R + 0.6, 0.35, 8, 64), surface('stone', rimColor, { local: true }));
-    rim.rotation.x = Math.PI / 2;
+    const rim = model('moedas', 'aro', { a: surface('stone', rimColor, { local: true }) });
     this.platform.add(ground, rim);
     this.scene.add(this.platform);
     // Cenário com o tema do mapa à volta (com chão por baixo): mais adereços; os altos ficam longe da câmara.
@@ -215,35 +209,23 @@ class CoinShowerRun extends ArenaMinigame {
     let obj: THREE.Object3D;
     if (kind === 'bomb') {
       const g = new THREE.Group();
-      const spark = mesh(new THREE.SphereGeometry(0.12, 8, 6), toonUnique('#ffb020', { emissive: '#ff6a00', emissiveIntensity: 1 }));
-      spark.position.y = 0.8;
-      // Bomba da KayKit (bola de raio ~0.55 centrada na origem, como a feita à mão), com a faísca no rastilho.
+      const spark = model('moedas', 'faisca');
+      spark.position.y = 0.88;
+      // Bomba da KayKit (bola de raio ~0.55 centrada na origem), com a faísca no rastilho.
       const bomb = prop('kaykit-platformer/bomb', { height: 1.4 });
       if (bomb) {
         bomb.position.y = -0.55;
-        spark.position.y = 0.88;
-        g.add(bomb, spark);
-      } else {
-        const ball = mesh(new THREE.SphereGeometry(0.55, 16, 12), toon('#2b2b38'));
-        const fuse = mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.35), toon('#c9a26b'));
-        fuse.position.y = 0.6;
-        g.add(ball, fuse, spark);
+        g.add(bomb);
       }
+      g.add(spark);
       obj = g;
     } else {
       const big = kind === 'big';
       const holder = new THREE.Group();
-      // Moeda normal: a da KayKit (disco de pé, centrada na origem como a feita à mão). A grande (roxa, «3») fica desenhada.
-      const model = big ? null : prop('kaykit-prototype/Coin_A', { width: 0.8 });
-      if (model) {
-        model.position.y = -0.4;
-        holder.add(model);
-      } else {
-        const coin = new THREE.Mesh(this.coinGeo, big ? this.bigMat : this.coinMat);
-        coin.castShadow = true;
-        coin.rotation.x = Math.PI / 2;
-        holder.add(coin);
-      }
+      // Moeda normal: a da KayKit (disco de pé, centrada na origem). A grande (roxa, «3») é a do Blender.
+      const coin = big ? null : prop('kaykit-prototype/Coin_A', { width: 0.8 });
+      if (coin) coin.position.y = -0.4;
+      holder.add(coin ?? model('moedas', big ? 'moeda_grande' : 'moeda'));
       if (big) {
         holder.scale.setScalar(1.8);
         // Aura e um feixe de luz até ao chão: vê-se logo que é a especial.
@@ -451,8 +433,7 @@ class CoinShowerRun extends ArenaMinigame {
       l.s.material.dispose();
     }
     this.labels.clear();
-    this.coinGeo.dispose();
-    for (const m of [...this.coinMat, ...this.bigMat]) m.dispose();
+
     this.glowTex.dispose();
     super.dispose();
   }
@@ -473,6 +454,6 @@ export const CoinShower: MinigameDef = {
     { id: 'a', label: 'Dash' },
     { id: 'b', label: 'Saltar' },
   ],
-  props: ['kaykit-platformer/bomb', 'kaykit-prototype/Coin_A'],
+  props: [kit('moedas'), 'kaykit-platformer/bomb', 'kaykit-prototype/Coin_A'],
   create: (ctx) => new CoinShowerRun(ctx),
 };

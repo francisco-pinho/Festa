@@ -6,8 +6,8 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { mesh, textSprite, toon, toonUnique, disposeObject } from '../three/materials';
-import { prop } from '../three/props';
+import { textSprite, toon, toonUnique, disposeObject } from '../three/materials';
+import { kit, model, prop } from '../three/props';
 import { ArenaMinigame, type Actor } from './ArenaMinigame';
 import { teamWinners } from './rank';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
@@ -25,7 +25,7 @@ const COLORS = [
 ];
 
 interface Tile {
-  mesh: THREE.Mesh;
+  mesh: THREE.Object3D;
   mat: THREE.MeshStandardMaterial;
   color: number;
   /** 0 = no sítio, 1 = caído. */
@@ -36,7 +36,7 @@ interface Tile {
 
 /** Pedaço de um azulejo partido. */
 interface Shard {
-  mesh: THREE.Mesh;
+  mesh: THREE.Object3D;
   vel: THREE.Vector3;
   spin: THREE.Vector3;
 }
@@ -53,7 +53,8 @@ class ColorFloorRun extends ArenaMinigame {
   private window = 4;
   private round = 0;
   private sign: THREE.Sprite | null = null;
-  private readonly bar: THREE.Mesh;
+  private readonly bar: THREE.Object3D;
+  private readonly barMat = toonUnique('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.4 });
   /** Quem estava em jogo antes da última queda (se caírem todos, empatam entre si). */
   private lastAlive: Actor[] = [];
   /** Saltos (Ⓑ): tempo que falta no ar. Como no Fall Guys: Ⓐ mergulha, Ⓑ salta. */
@@ -61,7 +62,6 @@ class ColorFloorRun extends ArenaMinigame {
   /** Bots: quanto tempo ainda «pensam» antes de reagir à cor. */
   private readonly botDelay = new Map<string, number>();
   private readonly shards: Shard[] = [];
-  private readonly shardGeo = new THREE.BoxGeometry(TILE / 3 - 0.06, 0.45, TILE / 3 - 0.06);
   private readonly boats: { g: THREE.Group; phase: number; y: number }[] = [];
 
   constructor(ctx: MinigameContext) {
@@ -70,7 +70,7 @@ class ColorFloorRun extends ArenaMinigame {
       for (let j = 0; j < N; j++) {
         // Azulejo a sério (juntas, brilho); `local`: cai e parte-se, o padrão vai com ele.
         const mat = surface('tiles', '#ffffff', { local: true, rough: 0.5 });
-        const m = mesh(new THREE.BoxGeometry(TILE - 0.08, 0.5, TILE - 0.08), mat, { receive: true });
+        const m = model('cores', 'azulejo', { a: mat });
         m.position.set(-HALF + TILE / 2 + i * TILE, -0.25, -HALF + TILE / 2 + j * TILE);
         this.scene.add(m);
         this.tiles.push({ mesh: m, mat, color: 0, drop: 0, broken: false });
@@ -78,7 +78,7 @@ class ColorFloorRun extends ArenaMinigame {
     this.buildPier();
     this.buildSea(ctx);
     this.recolor();
-    this.bar = mesh(new THREE.BoxGeometry(8, 0.35, 0.2), toonUnique('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.4 }), { cast: false });
+    this.bar = model('cores', 'barra', { a: this.barMat });
     this.bar.position.set(0, 3.2, -HALF - 1);
     this.scene.add(this.bar);
     this.spawnActors(3.5);
@@ -91,87 +91,14 @@ class ColorFloorRun extends ArenaMinigame {
     this.newRound();
   }
 
-  /** Estacas de madeira nos cruzamentos, vigas por baixo das juntas e tábuas de bordo à volta. */
+  /** Estacas de madeira nos cruzamentos, vigas por baixo das juntas e tábuas de bordo à volta (para N × TILE). */
   private buildPier(): void {
-    const wood = surface('wood', WOOD);
-    const dark = surface('wood', '#5c3d22');
-    const darkZ = surface('wood', '#5c3d22', { along: 'z' });
-    const postWood = surface('wood', WOOD, { along: 'y' });
-    const postDark = surface('wood', '#5c3d22', { along: 'y' });
-    const postGeo = new THREE.CylinderGeometry(0.2, 0.24, 6, 8);
-    for (let i = 0; i <= N; i++)
-      for (let j = 0; j <= N; j++) {
-        const edge = i === 0 || j === 0 || i === N || j === N;
-        if (!edge && (i + j) % 2) continue;
-        const corner = (i === 0 || i === N) && (j === 0 || j === N);
-        const p = mesh(postGeo, (i + j) % 2 ? postWood : postDark, { cast: false });
-        // Nos cantos a estaca sobe acima do chão (cabeço de amarração).
-        p.position.set(-HALF + i * TILE, corner ? -2.6 : -3.4, -HALF + j * TILE);
-        this.scene.add(p);
-        if (corner) {
-          const rope = mesh(new THREE.TorusGeometry(0.25, 0.06, 6, 14), toon('#cdb38a'), { cast: false });
-          rope.rotation.x = Math.PI / 2;
-          rope.position.set(p.position.x, 0.1, p.position.z);
-          this.scene.add(rope);
-        }
-      }
-    // Vigas por baixo das juntas dos azulejos (nos dois sentidos).
-    for (let k = 0; k <= N; k++) {
-      const a = mesh(new THREE.BoxGeometry(N * TILE + 0.4, 0.3, 0.26), wood, { cast: false });
-      a.position.set(0, -0.68, -HALF + k * TILE);
-      const b = mesh(new THREE.BoxGeometry(0.26, 0.3, N * TILE + 0.4), darkZ, { cast: false });
-      b.position.set(-HALF + k * TILE, -0.98, 0);
-      this.scene.add(a, b);
-    }
-    // Tábuas de bordo à volta do cais.
-    const plankMat = surface('wood', '#9a6b3c');
-    const plankMatZ = surface('wood', '#9a6b3c', { along: 'z' });
-    for (const s of [-1, 1]) {
-      const px = mesh(new THREE.BoxGeometry(N * TILE + 1.2, 0.18, 0.5), plankMat, { receive: true });
-      px.position.set(0, -0.05, s * (HALF + 0.25));
-      const pz = mesh(new THREE.BoxGeometry(0.5, 0.18, N * TILE + 1.2), plankMatZ, { receive: true });
-      pz.position.set(s * (HALF + 0.25), -0.05, 0);
-      this.scene.add(px, pz);
-    }
-    // Travessas em diagonal entre as estacas da frente e de trás (contraventamento).
-    const tilt = Math.atan2(1.4, TILE * 2);
-    for (const s of [-1, 1])
-      for (let k = 0; k < N; k += 2) {
-        const brace = mesh(new THREE.BoxGeometry(Math.hypot(TILE * 2, 1.4), 0.16, 0.12), dark, { cast: false });
-        brace.position.set(-HALF + (k + 1) * TILE, -1.75, s * (HALF + 0.1));
-        brace.rotation.z = (k / 2) % 2 ? tilt : -tilt;
-        this.scene.add(brace);
-      }
+    this.scene.add(model('cores', 'cais'));
   }
 
-  /** Barco feito à mão (alternativa ao modelo): casco, convés e cabine (a motor) ou mastro e vela. */
-  private buildBoat(g: THREE.Group, color: string, i: number): void {
-    // Casco: meio cilindro deitado (fundo redondo), com convés de madeira por cima.
-    const hull = mesh(new THREE.CylinderGeometry(1, 1, 5, 12, 1, false, Math.PI / 2, Math.PI), toon(color), { cast: false });
-    hull.rotation.z = Math.PI / 2;
-    hull.scale.set(1, 1, 0.9);
-    const deck = mesh(new THREE.BoxGeometry(5, 0.12, 1.8), toon('#b88a55'), { cast: false });
-    deck.position.y = 0.02;
-    g.add(hull, deck);
-    if (i % 3 === 2) {
-      // Barco a motor: cabine.
-      const cab = mesh(new THREE.BoxGeometry(1.6, 1, 1.3), toon('#f4f4f4'), { cast: false });
-      cab.position.set(-0.4, 0.55, 0);
-      const roof = mesh(new THREE.BoxGeometry(1.9, 0.12, 1.5), toon(color), { cast: false });
-      roof.position.set(-0.4, 1.1, 0);
-      g.add(cab, roof);
-    } else {
-      // Veleiro: mastro e vela triangular.
-      const mast = mesh(new THREE.CylinderGeometry(0.06, 0.08, 5, 6), toon('#5c3d22'), { cast: false });
-      mast.position.set(0.3, 2.5, 0);
-      const shape = new THREE.Shape();
-      shape.moveTo(0, 0);
-      shape.lineTo(-2.2, 0);
-      shape.lineTo(0, 4.3);
-      const sail = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshToonMaterial({ color: i % 2 ? '#ffffff' : '#ffe0b0', side: THREE.DoubleSide }));
-      sail.position.set(0.22, 0.45, 0);
-      g.add(mast, sail);
-    }
+  /** Barco a motor (blender/modelos/cores.py): casco, convés, cabine e telhado na cor do casco. */
+  private buildBoat(g: THREE.Group, color: string): void {
+    g.add(model('cores', 'barco_motor', { a: toon(color) }));
   }
 
   /** Mar aberto (sempre água a sério, mesmo no vulcão) com barcos a balançar ao fundo. */
@@ -191,7 +118,7 @@ class ColorFloorRun extends ArenaMinigame {
         ship.position.y = -0.6;
         g.add(ship);
       } else {
-        this.buildBoat(g, color, i);
+        this.buildBoat(g, color);
       }
       // Ao fundo e dos lados (nunca entre a câmara e o cais).
       const ang = Math.PI * (1.08 + (i / 6) * 0.84) + (ctx.rng.next() - 0.5) * 0.15;
@@ -204,10 +131,10 @@ class ColorFloorRun extends ArenaMinigame {
     }
     // Ilhotas lá longe no horizonte.
     for (let i = 0; i < 4; i++) {
-      const isle = mesh(new THREE.SphereGeometry(1, 14, 8), toon(i % 2 ? '#4e8f4a' : '#6aa35a'), { cast: false });
+      const isle = model('cores', 'ilhota', { a: toon(i % 2 ? '#4e8f4a' : '#6aa35a') });
       isle.scale.set(14 + i * 4, 4 + (i % 3) * 2, 9);
       isle.position.set(-70 + i * 45, WATER_Y - 1, -110 - (i % 2) * 20);
-      const sand = mesh(new THREE.CylinderGeometry(1, 1, 0.4, 16), toon('#e8d6a0'), { cast: false });
+      const sand = model('cores', 'praia');
       sand.scale.set(isle.scale.x * 1.08, 1, isle.scale.z * 1.15);
       sand.position.set(isle.position.x, WATER_Y + 0.05, isle.position.z);
       this.scene.add(sand, isle);
@@ -222,11 +149,10 @@ class ColorFloorRun extends ArenaMinigame {
     const r = () => this.ctx.rng.next() - 0.5;
     for (let i = 0; i < 3; i++)
       for (let j = 0; j < 3; j++) {
-        const m = new THREE.Mesh(this.shardGeo, t.mat);
+        const m = model('cores', 'pedaco', { a: t.mat });
         const ox = (i - 1) * (TILE / 3);
         const oz = (j - 1) * (TILE / 3);
         m.position.set(c.x + ox, c.y, c.z + oz);
-        m.castShadow = true;
         this.scene.add(m);
         this.shards.push({
           mesh: m,
@@ -265,8 +191,8 @@ class ColorFloorRun extends ArenaMinigame {
     this.sign = textSprite(`● ${c.name}!`, { height: 1.8, color: c.hex, stroke: '#1d1433' });
     this.sign.position.set(0, 4.6, -HALF - 1);
     this.scene.add(this.sign);
-    (this.bar.material as THREE.MeshToonMaterial).color.set(c.hex);
-    (this.bar.material as THREE.MeshToonMaterial).emissive.set(c.hex);
+    this.barMat.color.set(c.hex);
+    this.barMat.emissive.set(c.hex);
     sound.play('beep');
     for (const a of this.actors) {
       this.botDelay.set(a.seat.id, 0.35 + (1 - this.ctx.botSkill) * 1.1 * this.ctx.rng.next());
@@ -443,6 +369,6 @@ export const ColorFloor: MinigameDef = {
     { id: 'a', label: 'Mergulho' },
     { id: 'b', label: 'Saltar' },
   ],
-  props: ['kenney-pirate/ship-small'],
+  props: [kit('cores'), 'kenney-pirate/ship-small'],
   create: (ctx) => new ColorFloorRun(ctx),
 };

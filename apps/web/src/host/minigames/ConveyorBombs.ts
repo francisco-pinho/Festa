@@ -6,13 +6,12 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { disposeObject, mesh, textSprite, toon, toonUnique } from '../three/materials';
+import { disposeObject, textSprite, toonUnique } from '../three/materials';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { rankBy } from './rank';
 import { explode } from '../three/explosion';
-import { prop } from '../three/props';
-import { surface } from '../three/surfaces';
+import { kit, model, prop } from '../three/props';
 
 const BOMB = 'kaykit-platformer/bomb';
 
@@ -22,8 +21,8 @@ const LIVES = 3;
 interface Lane {
   r: Rower;
   dir: 1 | -1; // 1 = a descer (para o jogador), −1 = a subir
-  belt: THREE.Mesh;
-  stripes: THREE.Mesh[];
+  belt: THREE.Object3D;
+  stripes: THREE.Object3D[];
   lives: number;
   hearts: THREE.Sprite | null;
   cool: number;
@@ -33,7 +32,7 @@ interface Bomb {
   lane: number;
   s: number; // 0 = topo, LEN = junto ao jogador
   obj: THREE.Group;
-  fuse: THREE.Mesh;
+  fuseMat: THREE.MeshToonMaterial;
   /** A saltar de uma passadeira para outra. */
   hop: { from: number; to: number; t: number } | null;
 }
@@ -51,19 +50,15 @@ class ConveyorRun extends RowMinigame {
     for (const r of this.row) {
       r.model.root.position.z = 1.6;
       r.model.faceYaw(Math.PI, true);
-      const belt = mesh(new THREE.BoxGeometry(1.6, 0.3, LEN), surface('rubber', '#3a3150', { along: 'z' }), { receive: true });
-      belt.position.set(r.x, 0.4, 1 - LEN / 2);
-      const stripes: THREE.Mesh[] = [];
+      // Passadeira com rebordos e pés (blender/modelos/esteiras.py).
+      const belt = model('esteiras', 'passadeira');
+      belt.position.set(r.x, 0, 1 - LEN / 2);
+      const stripes: THREE.Object3D[] = [];
       for (let i = 0; i < 9; i++) {
-        const st = mesh(new THREE.BoxGeometry(1.5, 0.02, 0.18), toon('#ffd23f'), { cast: false });
+        const st = model('esteiras', 'risca');
         st.position.set(r.x, 0.56, 1 - (i / 9) * LEN);
         this.scene.add(st);
         stripes.push(st);
-      }
-      for (const side of [-1, 1]) {
-        const rail = mesh(new THREE.BoxGeometry(0.12, 0.5, LEN), surface('metal', '#9aa3ad', { along: 'z' }));
-        rail.position.set(r.x + side * 0.86, 0.6, 1 - LEN / 2);
-        this.scene.add(rail);
       }
       this.scene.add(belt);
       const lane: Lane = { r, dir: 1, belt, stripes, lives: LIVES, hearts: null, cool: 0 };
@@ -72,7 +67,8 @@ class ConveyorRun extends RowMinigame {
     }
     // Calha lá em cima, onde as bombas mudam de passadeira.
     const n = this.lanes.length;
-    const top = mesh(new THREE.BoxGeometry(n * 2.8 + 1.5, 0.5, 1.2), surface('paint', '#ff6b7a'));
+    const top = model('esteiras', 'calha');
+    top.scale.x = n * 2.8 + 1.5;
     top.position.set(0, 0.9, 1 - LEN - 0.6);
     this.scene.add(top);
     this.camera.position.set(0, 9, 9.5);
@@ -116,15 +112,18 @@ class ConveyorRun extends RowMinigame {
   private spawn(lane: number): void {
     const obj = new THREE.Group();
     // Bomba da KayKit (corpo com 0.42 de raio, centrado como a esfera); a faísca fica na ponta do rastilho.
-    const model = prop(BOMB, { width: 0.84 });
-    if (model) model.children[0]!.position.y -= 0.42;
-    const ball = model ?? mesh(new THREE.SphereGeometry(0.42, 16, 12), toon('#26232f'));
-    const fuse = mesh(new THREE.SphereGeometry(0.1, 8, 6), toonUnique('#ffb020', { emissive: '#ff6a00', emissiveIntensity: 1.2 }), { cast: false });
-    fuse.position.y = model ? 0.64 : 0.5;
-    obj.add(ball, fuse);
+    const ball = prop(BOMB, { width: 0.84 });
+    if (ball) {
+      ball.children[0]!.position.y -= 0.42;
+      obj.add(ball);
+    }
+    const fuseMat = toonUnique('#ffb020', { emissive: '#ff6a00', emissiveIntensity: 1.2 });
+    const fuse = model('esteiras', 'faisca', { a: fuseMat });
+    fuse.position.y = 0.64;
+    obj.add(fuse);
     obj.position.set(this.lanes[lane]!.r.x, 1, this.laneZ(0));
     this.scene.add(obj);
-    this.bombs.push({ lane, s: 0, obj, fuse, hop: null });
+    this.bombs.push({ lane, s: 0, obj, fuseMat, hop: null });
   }
 
   private aliveLanes(except?: number): number[] {
@@ -174,7 +173,7 @@ class ConveyorRun extends RowMinigame {
     // Bombas a andar
     for (const b of [...this.bombs]) {
       const fl = Math.sin(this.elapsed * 20 + b.lane) > 0;
-      (b.fuse.material as THREE.MeshToonMaterial).emissiveIntensity = fl ? 1.6 : 0.4;
+      b.fuseMat.emissiveIntensity = fl ? 1.6 : 0.4;
       if (b.hop) {
         // Salta pela calha de cima para outra passadeira.
         b.hop.t += dt / 0.6;
@@ -251,6 +250,6 @@ export const ConveyorBombs: MinigameDef = {
   controls: 'Ⓐ Inverter a passadeira',
   stick: false,
   buttons: [{ id: 'a', label: 'Inverter' }],
-  props: [BOMB],
+  props: [kit('esteiras'), BOMB],
   create: (ctx) => new ConveyorRun(ctx),
 };
