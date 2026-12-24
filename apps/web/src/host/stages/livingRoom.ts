@@ -2,8 +2,9 @@
  * Sala de estar do ecrã inicial: parquet e paredes de papel com lambrim. Na parede de trás, o
  * sofá cinzento com três quadros em fila por cima, uma estante alta e a lareira de pedra
  * acesa (com faúlhas); à frente, a mesa de centro, duas cadeiras-ovo, um monte de almofadas e um
- * puff, plantas e a televisão de tubo onde passa o menu dos jogos. Os modelos são da KayKit (e a TV
- * do Sketchfab, ver docs/ASSETS.md); sem eles, a sala usa versões feitas à mão.
+ * puff, plantas e a televisão de tubo onde passa o menu dos jogos. Os modelos são da KayKit (a TV
+ * do Sketchfab, ver docs/ASSETS.md); a lareira, o quadro do QR e o móvel da TV são do Blender
+ * (blender/modelos/sala.py). Sem a TV, fica uma TV plana feita à mão (o menu tem de passar nalgum lado).
  *
  * Cabem 10 jogadores, cada um no seu sítio e a fazer alguma coisa: três no sofá, dois nas
  * cadeiras-ovo, dois no chão, um à estante, um a aquecer as mãos à lareira e um a beber.
@@ -12,7 +13,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { CharacterAnim } from '../three/CharacterModel';
 import { canvasTexture, mesh, toon, toonUnique } from '../three/materials';
-import { PROPS, kit, prop } from '../three/props';
+import { PROPS, kit, model, prop } from '../three/props';
 import { CrtScreen } from './crtScreen';
 
 /** Lugares por ordem de chegada: posição, para onde olha e o que está a fazer. */
@@ -34,10 +35,12 @@ export const ROOM_SEATS: { x: number; z: number; yaw: number; y?: number; anim: 
   { x: 6.0, z: -3.5, yaw: -1.0, y: 0, anim: 'fiddle' },
 ];
 
-/** Modelos usados na sala (carregar antes de a montar; sem eles usa as versões feitas à mão). */
+/** Modelos usados na sala (carregar antes de a montar). */
 export const ROOM_PROPS: readonly string[] = [
-  // Única peça que não é da KayKit: a TV de tubo (o menu dos jogos passa no vidro dela).
+  // A TV de tubo (o menu dos jogos passa no vidro dela).
   'crt-tv/crt-tv',
+  // Do Blender: lareira, quadro do QR e móvel da TV.
+  kit('sala'),
   // KayKit (CC0): mobília, quadros, plantas, tapetes, estantes, caneca e pufes.
   'kaykit-furniture/couch_pillows',
   'kaykit-furniture/armchair_pillows',
@@ -346,47 +349,6 @@ function buildDrawnWalls(g: THREE.Group): void {
   for (const sx of [-1, 1]) wall(20, 'z', new THREE.Vector3(sx * 13.8, 0, -1), -sx);
 }
 
-/** Tecido (trama fina), para o sofá, cadeirões e almofadas. */
-function fabric(color: string): THREE.MeshToonMaterial {
-  const base = new THREE.Color(color);
-  const t = canvasTexture(64, (ctx, s) => {
-    ctx.fillStyle = base.getStyle();
-    ctx.fillRect(0, 0, s, s);
-    for (let i = 0; i < s; i += 2) {
-      ctx.fillStyle = `rgba(0,0,0,${i % 4 ? 0.05 : 0.09})`;
-      ctx.fillRect(i, 0, 1, s);
-      ctx.fillStyle = `rgba(255,255,255,${i % 4 ? 0.03 : 0.06})`;
-      ctx.fillRect(0, i, s, 1);
-    }
-  });
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(3, 3);
-  return toonUnique('#ffffff', { map: t });
-}
-
-/** Tijolo da lareira. */
-function bricks(): THREE.CanvasTexture {
-  const r = rand(21);
-  const t = canvasTexture(256, (ctx, s) => {
-    ctx.fillStyle = '#d8cbb8';
-    ctx.fillRect(0, 0, s, s);
-    const rows = 10;
-    const h = s / rows;
-    const w = s / 4;
-    for (let row = 0; row < rows; row++) {
-      const off = row % 2 ? w / 2 : 0;
-      for (let c = -1; c < 5; c++) {
-        const k = 0.8 + r() * 0.3;
-        ctx.fillStyle = `rgb(${Math.round(176 * k)},${Math.round(92 * k)},${Math.round(66 * k)})`;
-        ctx.fillRect(c * w + off + 2, row * h + 2, w - 4, h - 4);
-      }
-    }
-  });
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(1.5, 1.5);
-  return t;
-}
-
 function soft(): THREE.CanvasTexture {
   return canvasTexture(64, (ctx, s) => {
     const g = ctx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
@@ -395,45 +357,6 @@ function soft(): THREE.CanvasTexture {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, s, s);
   });
-}
-
-/** Planta num vaso: folhas compridas em leque, a sair do meio (como uma costela-de-adão). */
-function pottedPlant(x: number, z: number, seed: number): THREE.Group {
-  const r = rand(seed);
-  const g = new THREE.Group();
-  const pot = mesh(new THREE.CylinderGeometry(0.5, 0.38, 0.85, 16), toon('#c96a45'));
-  pot.position.y = 0.42;
-  const rim = mesh(new THREE.TorusGeometry(0.5, 0.06, 6, 18), toon('#b35a38'));
-  rim.rotation.x = Math.PI / 2;
-  rim.position.y = 0.85;
-  const soil = mesh(new THREE.CircleGeometry(0.46, 16), toon('#4a3020'), { cast: false });
-  soil.rotation.x = -Math.PI / 2;
-  soil.position.y = 0.8;
-  g.add(pot, rim, soil);
-  const leafGeo = new THREE.SphereGeometry(0.3, 10, 6);
-  leafGeo.scale(0.55, 0.06, 1);
-  leafGeo.translate(0, 0, 0.28);
-  const greens = ['#3f9d4a', '#4cad55', '#2f8a40'];
-  const n = 9;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + r() * 0.4;
-    const len = 0.9 + r() * 0.7;
-    const stem = mesh(new THREE.CylinderGeometry(0.02, 0.03, len, 5), toon('#2f7a3a'), { cast: false });
-    const tilt = 0.35 + r() * 0.45;
-    const pivot = new THREE.Group();
-    pivot.position.y = 0.82;
-    pivot.rotation.set(0, a, 0);
-    stem.position.set(0, (len / 2) * Math.cos(tilt), (len / 2) * Math.sin(tilt));
-    stem.rotation.x = tilt;
-    const leaf = mesh(leafGeo, toon(greens[i % 3]!));
-    leaf.position.set(0, len * Math.cos(tilt), len * Math.sin(tilt));
-    leaf.rotation.x = tilt - 0.9;
-    leaf.scale.setScalar(1.6 + r() * 0.8);
-    pivot.add(stem, leaf);
-    g.add(pivot);
-  }
-  g.position.set(x, 0, z);
-  return g;
 }
 
 const rbox = (w: number, h: number, d: number, r = 0.18) => new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2, h / 2, d / 2) * 0.98);
@@ -494,56 +417,6 @@ function fitSeat(seat: (typeof ROOM_SEATS)[number], model: THREE.Object3D, sink 
   seat.y = y - sink;
 }
 
-/** Sofá azul feito à mão (quando o modelo do sofá não carrega). */
-function buildSofa(g: THREE.Group): void {
-  const sofaMat = fabric('#3f6fb0');
-  const sofaDark = fabric('#2f5690');
-  const sofa = new THREE.Group();
-  const sbase = mesh(rbox(7.6, 0.55, 2.2, 0.2), sofaDark, { receive: true });
-  sbase.position.y = 0.42;
-  const sback = mesh(rbox(7.6, 1.7, 0.75, 0.32), sofaMat, { receive: true });
-  sback.position.set(0, 1.35, -0.78);
-  sofa.add(sbase, sback);
-  for (const sx of [-1, 1]) {
-    const arm = mesh(rbox(0.75, 1.05, 2.2, 0.32), sofaMat);
-    arm.position.set(sx * 3.75, 0.85, 0);
-    sofa.add(arm);
-  }
-  for (let i = -1; i <= 1; i++) {
-    const cushion = mesh(rbox(2.25, 0.32, 1.6, 0.14), sofaMat, { receive: true });
-    cushion.position.set(i * 2.32, 0.82, 0.2);
-    const backCush = mesh(rbox(2.2, 1, 0.45, 0.2), sofaMat);
-    backCush.position.set(i * 2.32, 1.45, -0.32);
-    backCush.rotation.x = -0.12;
-    sofa.add(cushion, backCush);
-  }
-  for (const [x, c, rz] of [[-3.1, '#f2c14e', 0.3], [3.1, '#e86a5a', -0.3]] as const) {
-    const pil = mesh(rbox(0.9, 0.85, 0.3, 0.14), fabric(c));
-    pil.position.set(x, 1.35, 0.05);
-    pil.rotation.set(-0.2, 0, rz);
-    sofa.add(pil);
-  }
-  // Manta às riscas pendurada no braço.
-  const throwTex = canvasTexture(64, (ctx, s) => {
-    for (let i = 0; i < 8; i++) {
-      ctx.fillStyle = i % 2 ? '#f6e7c8' : '#4a8f6a';
-      ctx.fillRect(0, (i * s) / 8, s, s / 8);
-    }
-  });
-  const blanket = mesh(new THREE.BoxGeometry(0.85, 1.3, 0.06), toonUnique('#ffffff', { map: throwTex }), { cast: false });
-  blanket.position.set(-3.75, 1.05, 0.75);
-  blanket.rotation.x = -0.2;
-  sofa.add(blanket);
-  for (const sx of [-1, 1])
-    for (const sz of [-1, 1]) {
-      const leg = mesh(new THREE.CylinderGeometry(0.08, 0.06, 0.2, 8), toon('#3a2a1a'));
-      leg.position.set(sx * 3.6, 0.1, sz * 0.9);
-      sofa.add(leg);
-    }
-  sofa.position.set(0, 0, -6.35);
-  g.add(sofa);
-}
-
 // ── Sala ──────────────────────────────────────────────────
 
 export function buildLivingRoom(scene: THREE.Scene): LivingRoom {
@@ -597,7 +470,7 @@ export function buildLivingRoom(scene: THREE.Scene): LivingRoom {
     // Valores absolutos: a sala é montada de novo a cada lobby e o fitSeat mexe nestes lugares.
     [0, -1.25, 1.25].forEach((x, i) => Object.assign(ROOM_SEATS[i]!, { x, z: front - 0.45, yaw: 0 }));
     sofaSeats.push(graySofa, graySofa, graySofa);
-  } else buildSofa(g);
+  }
   const sofaFront = graySofa ? ROOM_SEATS[0]!.z + 0.45 : -5.6;
 
   // ── Por cima do sofá, em fila e ao centro: dois quadros e um espelho (KayKit Mixed Bag 2) ──
@@ -611,18 +484,7 @@ export function buildLivingRoom(scene: THREE.Scene): LivingRoom {
   // ── Mesa de centro (KayKit «table_low») em cima de um tapete às riscas, com chocolate quente e livros ──
   const TABLE_Z = sofaFront + 2.0;
   const table = prop('kaykit-furniture/table_low', { width: 3.0 });
-  if (table) place(g, table, 0, 0, TABLE_Z);
-  else {
-    const top = mesh(rbox(3.0, 0.18, 1.5, 0.06), toon('#8a5a34'));
-    top.position.set(0, 0.6, TABLE_Z);
-    g.add(top);
-    for (const sx of [-1, 1])
-      for (const sz of [-1, 1]) {
-        const leg = mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.55, 8), toon('#5e3a1e'));
-        leg.position.set(sx * 1.3, 0.27, TABLE_Z + sz * 0.6);
-        g.add(leg);
-      }
-  }
+  place(g, table, 0, 0, TABLE_Z);
   const tableTop = table ? new THREE.Box3().setFromObject(table).max.y : 0.69;
   // Nas pontas, para o quadro do QR (ao meio) não os tapar.
   place(g, prop('kaykit-holiday/hot_chocolate_decorated', { height: 0.3 }), -1.1, tableTop, TABLE_Z + 0.1, 0.4);
@@ -632,16 +494,12 @@ export function buildLivingRoom(scene: THREE.Scene): LivingRoom {
   // O topo fica à altura do tampo + 1.3; não tapa o sofá (só o tampo da mesa ao meio).
   const qr = new THREE.Group();
   const QR_SIZE = 1.9;
-  const qrFrame = mesh(rbox(QR_SIZE, QR_SIZE, 0.1, 0.06), toon('#8a5a34'));
-  qrFrame.position.y = QR_SIZE / 2;
   // Sem luz nem sombras: o QR fica branco e preto puros, para a câmara do telemóvel o ler.
   const qrMat = new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false });
   const qrFace = new THREE.Mesh(new THREE.PlaneGeometry(QR_SIZE - 0.2, QR_SIZE - 0.2), qrMat);
   qrFace.position.set(0, QR_SIZE / 2, 0.055);
-  const strut = mesh(new THREE.BoxGeometry(0.08, QR_SIZE * 0.85, 0.05), toon('#6b4426'));
-  strut.position.set(0, QR_SIZE * 0.4, -0.22);
-  strut.rotation.x = -0.35;
-  qr.add(qrFrame, qrFace, strut);
+  // Moldura e apoio do Blender (1.9 x 1.9, o QR entre as ripas).
+  qr.add(model('sala', 'quadro_qr'), qrFace);
   qr.rotation.x = -0.18; // um pouco inclinado para trás
   qr.visible = false; // até chegar o QR
   place(g, qr, 0, 0, TABLE_Z + 1.2);
@@ -653,109 +511,38 @@ export function buildLivingRoom(scene: THREE.Scene): LivingRoom {
     const seat = ROOM_SEATS[sx < 0 ? 3 : 4]!;
     Object.assign(seat, { x: sx * 3.5, z: TABLE_Z + 0.2, yaw: -sx * 1.05 });
     const model = prop('kaykit-furniture/armchair_pillows', { height: 1.75 });
-    if (model) {
-      // Alarga para ≈ 1.7 de largura (as personagens têm a cabeça e os braços largos).
-      const cb = new THREE.Box3().setFromObject(model);
-      const k = 1.7 / Math.max(0.01, cb.max.x - cb.min.x);
-      model.scale.set(k, 1, k);
-      model.position.set(seat.x, 0, seat.z);
-      model.rotation.y = seat.yaw;
-      g.add(model);
-      chairSeats.push(model);
+    if (!model) {
+      chairSeats.push(null);
       continue;
     }
-    chairSeats.push(null);
-    const chair = new THREE.Group();
-    const cm = fabric('#d9774b');
-    const cd = fabric('#b95d36');
-    const cseat = mesh(rbox(1.7, 0.45, 1.6, 0.2), cd, { receive: true });
-    cseat.position.y = 0.32;
-    const cush = mesh(rbox(1.2, 0.2, 1.3, 0.1), cm);
-    cush.position.set(0, 0.62, 0.1);
-    const cback = mesh(rbox(1.7, 1.5, 0.45, 0.2), cm);
-    cback.position.set(0, 1.0, -0.6);
-    chair.add(cseat, cush, cback);
-    for (const ax of [-1, 1]) {
-      const arm = mesh(rbox(0.3, 0.8, 1.6, 0.15), cm);
-      arm.position.set(ax * 0.75, 0.6, 0);
-      chair.add(arm);
-    }
-    chair.position.set(seat.x, 0, seat.z);
-    chair.rotation.y = seat.yaw;
-    g.add(chair);
-    chairSeats[chairSeats.length - 1] = chair;
+    // Alarga para ≈ 1.7 de largura (as personagens têm a cabeça e os braços largos).
+    const cb = new THREE.Box3().setFromObject(model);
+    const k = 1.7 / Math.max(0.01, cb.max.x - cb.min.x);
+    model.scale.set(k, 1, k);
+    model.position.set(seat.x, 0, seat.z);
+    model.rotation.y = seat.yaw;
+    g.add(model);
+    chairSeats.push(model);
   }
 
   // ── No chão, à frente da mesa: dois pufes (KayKit Holiday «footstool»), em cima de um tapete oval ──
-  // Sem os modelos, uma almofada amarela e um puff verde feitos à mão.
   const seat5 = Object.assign(ROOM_SEATS[5]!, { x: -1.7, z: TABLE_Z + 2.6, yaw: 0.3 });
   const seat6 = Object.assign(ROOM_SEATS[6]!, { x: 2.1, z: TABLE_Z + 2.6, yaw: -0.3 });
-  let pile: THREE.Object3D | null = prop('kaykit-holiday/footstool_red', { width: 1.5 });
-  if (pile) place(g, pile, seat5.x, 0, seat5.z, seat5.yaw);
-  else {
-    pile = mesh(rbox(1.5, 0.3, 1.5, 0.14), fabric('#f2c14e'), { receive: true });
-    pile.position.set(seat5.x, 0.15, seat5.z);
-    pile.rotation.y = seat5.yaw;
-    g.add(pile);
-  }
-  let bean: THREE.Object3D | null = prop('kaykit-holiday/footstool_green', { width: 1.5 });
-  if (bean) place(g, bean, seat6.x, 0, seat6.z, seat6.yaw);
-  else {
-    bean = mesh(new THREE.SphereGeometry(0.85, 20, 14), fabric('#4cad7a'));
-    bean.scale.set(1, 0.5, 1);
-    bean.position.set(seat6.x, 0.36, seat6.z);
-    g.add(bean);
-  }
+  const pile = place(g, prop('kaykit-holiday/footstool_red', { width: 1.5 }), seat5.x, 0, seat5.z, seat5.yaw);
+  const bean = place(g, prop('kaykit-holiday/footstool_green', { width: 1.5 }), seat6.x, 0, seat6.z, seat6.yaw);
 
   // ── Lareira acesa, com faúlhas (à direita, na parede de trás) ──
-  // A KayKit não tem lareira: é a de tijolo feita à mão.
+  // A KayKit não tem lareira: é a de tijolo do Blender, com as chamas (chama_0..6) a tremer.
   const FIRE_X = 7.3;
-  const fire = new THREE.Group();
-  const stone = null as THREE.Group | null;
-  /** Boca do lume (centro, tamanho e face da frente) e tampo, no referencial da lareira. */
-  const mouth = { y: 1.1, w: 2.4, h: 2, z: 0.3 };
-  let fireZ = -8.4;
-  if (stone) {
-    fire.add(stone);
-    const box = new THREE.Box3().setFromObject(stone);
-    const W = box.max.x - box.min.x;
-    const H = box.max.y;
-    const D = box.max.z - box.min.z;
-    // No modelo: a boca vai de 18% a 54% da altura e ocupa 34% da largura; a face fica 22% atrás da frente.
-    Object.assign(mouth, { y: 0.36 * H, w: 0.34 * W, h: 0.36 * H, z: box.max.z - 0.22 * D });
-    fireZ = WALL_Z - box.min.z;
-  } else {
-    const brick = toonUnique('#ffffff', { map: bricks() });
-    const body = mesh(new THREE.BoxGeometry(4.2, 4.6, 1.2), brick, { receive: true });
-    body.position.y = 2.3;
-    const chimney = mesh(new THREE.BoxGeometry(2.6, 4.4, 0.9), brick);
-    chimney.position.set(0, 6.8, -0.15);
-    const mantel = mesh(rbox(4.9, 0.3, 1.6, 0.08), toon('#6b4524'));
-    mantel.position.set(0, 3.3, 0.15);
-    const hearth = mesh(new THREE.BoxGeometry(4.6, 0.18, 1.2), toon('#8f8a80'), { receive: true });
-    hearth.position.set(0, 0.09, 1.1);
-    const arch = mesh(new THREE.TorusGeometry(1.2, 0.18, 6, 16, Math.PI), brick);
-    arch.position.set(0, 2.05, 0.62);
-    fire.add(body, chimney, mantel, hearth, arch);
-  }
-  const hole = mesh(new THREE.BoxGeometry(mouth.w, mouth.h, stone ? 0.06 : 0.7), toon('#1a1210'), { cast: false });
-  hole.position.set(0, mouth.y, stone ? mouth.z + 0.03 : mouth.z);
-  fire.add(hole);
-  // Chamas (encolhem com a boca do lume).
+  const fireZ = -8.4;
+  const fire = model('sala', 'lareira');
+  /** Boca do lume (centro e tamanho), no referencial da lareira. */
+  const mouth = { y: 1.1, w: 2.4, h: 2 };
   const k = mouth.w / 2.4;
   const floorY = mouth.y - mouth.h / 2;
-  const flameZ = stone ? mouth.z + 0.22 : 0.45;
-  const flames: THREE.Mesh[] = [];
-  const flameColors = ['#ff6a1a', '#ffa41b', '#ffd23f'];
-  for (let i = 0; i < 7; i++) {
-    const fh = (1.05 - (i % 3) * 0.25) * k;
-    const f = mesh(new THREE.ConeGeometry((0.3 - (i % 3) * 0.06) * k, fh, 8), toonUnique(flameColors[i % 3]!, { emissive: flameColors[i % 3]!, emissiveIntensity: 1.5 }), { cast: false });
-    f.geometry.translate(0, fh / 2, 0);
-    f.position.set((-0.75 + i * 0.25) * k, floorY + 0.05 * k, flameZ + (i % 2) * 0.1 * k);
-    f.userData.x = f.position.x;
-    fire.add(f);
-    flames.push(f);
-  }
+  const flameZ = 0.45;
+  const flames = Array.from({ length: 7 }, (_, i) => fire.getObjectByName(`chama_${i}`)!);
+  for (const f of flames) f.userData.x = f.position.x;
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft(), color: '#ff9a3c', transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
   glow.scale.set(3.2 * k, 2.4 * k, 1);
   glow.position.set(0, mouth.y - 0.1, flameZ + 0.45);
@@ -791,9 +578,9 @@ export function buildLivingRoom(scene: THREE.Scene): LivingRoom {
   const sofaAxisZ = graySofa ? new THREE.Box3().setFromObject(graySofa).getCenter(new THREE.Vector3()).z : sofaFront - 0.6;
   place(g, prop('kaykit-furniture/lamp_standing', { height: 2.6 }), ROOM_SEATS[3]!.x, 0, sofaAxisZ, 0);
 
-  // ── Plantas nos cantos (catos em vaso da KayKit; sem eles, feitas à mão) ──
+  // ── Plantas nos cantos (catos em vaso da KayKit) ──
   for (const [px, pz, seed] of [[-6.0, -8.0, 3], [10.0, -8.0, 7], [-5.6, -3.0, 11]] as const)
-    place(g, prop(seed === 7 ? 'kaykit-furniture/cactus_medium_B' : 'kaykit-furniture/cactus_medium_A', { height: 1.2 }), px, 0, pz, seed) ?? g.add(pottedPlant(px, pz, seed));
+    place(g, prop(seed === 7 ? 'kaykit-furniture/cactus_medium_B' : 'kaykit-furniture/cactus_medium_A', { height: 1.2 }), px, 0, pz, seed);
 
   // ── Lugares sentados: rabo no assento e costas no encosto, sem entrar nos modelos ──
   g.updateMatrixWorld(true);
@@ -802,8 +589,8 @@ export function buildLivingRoom(scene: THREE.Scene): LivingRoom {
   if (graySofa) ROOM_SEATS[2]!.z += 0.5;
   // Cadeirões: 0.2 mais baixo.
   chairSeats.forEach((m, i) => m && fitSeat(ROOM_SEATS[3 + i]!, m, 0.2));
-  fitSeat(seat5, pile, 0, 1);
-  fitSeat(seat6, bean, 0.06, 1);
+  if (pile) fitSeat(seat5, pile, 0, 1);
+  if (bean) fitSeat(seat6, bean, 0.06, 1);
 
   // ── Televisão de tubo num móvel baixo, no canto da frente (virada para o sofá) ──
   // Desligada até o VIP carregar em Ⓨ; aí liga e o menu dos jogos passa no vidro dela.
@@ -814,8 +601,6 @@ export function buildLivingRoom(scene: THREE.Scene): LivingRoom {
     const CAB_FRONT = 0.6;
     /** Centro e tamanho do vidro (no referencial do móvel). */
     const glass = { center: new THREE.Vector3(0, TV.y, 0.12), w: 2.0, h: 1.13 };
-    /** Largura do móvel (um pouco mais larga do que a TV). */
-    const CAB_W = 2.6;
     let depth = 1.2;
     // Modelo «CRT TV» (Timothy Ahene, Sketchfab, Free Standard). Vem virado para trás.
     const crt = prop('crt-tv/crt-tv', { height: 1.7 });
@@ -832,16 +617,13 @@ export function buildLivingRoom(scene: THREE.Scene): LivingRoom {
       });
       tvg.add(crt);
     }
-    const cab = mesh(rbox(CAB_W, CAB_TOP, depth, 0.06), toon('#6b4524'), { receive: true });
-    cab.position.set(0, CAB_TOP / 2, CAB_FRONT - depth / 2);
-    for (const dx of [-CAB_W / 4, CAB_W / 4]) {
-      const door = mesh(rbox(CAB_W / 2 - 0.15, CAB_TOP - 0.25, 0.05, 0.03), toon('#7a5230'), { cast: false });
-      door.position.set(dx, CAB_TOP / 2, CAB_FRONT);
-      const knob = mesh(new THREE.SphereGeometry(0.05, 8, 6), toon('#d9a441'), { cast: false });
-      knob.position.set(dx * 0.35, CAB_TOP / 2, CAB_FRONT + 0.05);
-      tvg.add(door, knob);
-    }
-    tvg.add(cab);
+    // Móvel do Blender (2.6 de largura, tampo em CAB_TOP): o corpo estica até ao fundo da TV.
+    const cab = model('sala', 'movel_tv');
+    cab.position.z = CAB_FRONT;
+    cab.scale.z = depth;
+    const doors = model('sala', 'movel_tv_portas');
+    doors.position.z = CAB_FRONT;
+    tvg.add(cab, doors);
     if (screenMesh) {
       const sm = screenMesh;
       const box = new THREE.Box3().setFromObject(sm);
