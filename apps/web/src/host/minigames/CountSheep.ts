@@ -7,18 +7,17 @@
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
 import type { ButtonId } from '@festa/shared';
-import { disposeObject, mesh, textSprite, toon } from '../three/materials';
+import { disposeObject, textSprite } from '../three/materials';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
-import { prop } from '../three/props';
+import { kit, model, prop } from '../three/props';
 
 const FENCE = 'kaykit-medieval/fence_wood_straight';
 import { rankBy } from './rank';
-import { surface } from '../three/surfaces';
 
 interface Sheep {
   group: THREE.Group;
-  legs: THREE.Mesh[];
+  legs: THREE.Object3D[];
   white: boolean;
   x: number;
   z: number;
@@ -29,32 +28,10 @@ interface Sheep {
 const WATCH = 16;
 const ANSWER = 8;
 
-function makeSheep(white: boolean): { group: THREE.Group; legs: THREE.Mesh[] } {
-  const g = new THREE.Group();
-  const wool = toon(white ? '#f7f5ef' : '#2b2733');
-  const skin = toon(white ? '#3a3340' : '#151218');
-  const body = mesh(new THREE.SphereGeometry(0.65, 14, 10), wool);
-  body.scale.set(1.25, 0.9, 0.9);
-  body.position.y = 0.9;
-  // Lã fofa (bolinhas)
-  for (let i = 0; i < 6; i++) {
-    const puff = mesh(new THREE.SphereGeometry(0.32, 10, 8), wool);
-    const a = (i / 6) * Math.PI * 2;
-    puff.position.set(Math.cos(a) * 0.55, 1.15 + Math.sin(i * 1.7) * 0.08, Math.sin(a) * 0.4);
-    g.add(puff);
-  }
-  const head = mesh(new THREE.SphereGeometry(0.28, 12, 10), skin);
-  head.scale.set(1, 1.1, 0.95);
-  head.position.set(0.85, 1.05, 0);
-  const legs: THREE.Mesh[] = [];
-  for (const [lx, lz] of [[0.45, 0.3], [0.45, -0.3], [-0.45, 0.3], [-0.45, -0.3]] as const) {
-    const leg = mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.6, 6), skin);
-    leg.position.set(lx, 0.3, lz);
-    g.add(leg);
-    legs.push(leg);
-  }
-  g.add(body, head);
-  return { group: g, legs };
+function makeSheep(white: boolean): { group: THREE.Group; legs: THREE.Object3D[] } {
+  // Ovelha de blender/modelos/ovelhas.py; as quatro pernas («perna») mexem ao andar.
+  const group = model('ovelhas', white ? 'ovelha_branca' : 'ovelha_preta');
+  return { group, legs: group.children.filter((c) => c.name === 'perna') };
 }
 
 class CountSheepRun extends RowMinigame {
@@ -79,7 +56,7 @@ class CountSheepRun extends RowMinigame {
       r.model.faceYaw(Math.PI, true);
       this.guess.set(r.seat.id, 0);
     }
-    // Cerca ao fundo (troços da KayKit esticados para cobrir os 26 m; senão estacas e corrimão).
+    // Cerca ao fundo (troços da KayKit esticados para cobrir os 26 m).
     const first = prop(FENCE, { height: 1.1 });
     if (first) {
       const len = new THREE.Box3().setFromObject(first).getSize(new THREE.Vector3()).z;
@@ -91,15 +68,6 @@ class CountSheepRun extends RowMinigame {
         f.position.set(-13 + ((i + 0.5) * 26) / n, 0, -7.5);
         this.scene.add(f);
       }
-    } else {
-      for (let i = -8; i <= 8; i++) {
-        const post = mesh(new THREE.BoxGeometry(0.15, 1.1, 0.15), surface('wood', '#a8743f', { along: 'y' }));
-        post.position.set(i * 1.6, 0.55, -7.5);
-        this.scene.add(post);
-      }
-      const rail = mesh(new THREE.BoxGeometry(26, 0.12, 0.08), surface('wood', '#a8743f'), { cast: false });
-      rail.position.set(0, 0.85, -7.5);
-      this.scene.add(rail);
     }
     // Plano das ovelhas: quantas, quando, a que velocidade (grupos e pausas para confundir).
     const rng = ctx.rng;
@@ -251,6 +219,6 @@ export const CountSheep: MinigameDef = {
   controls: '✚ ▲▼ mudar o número · Ⓐ confirmar',
   stick: 'dpad',
   buttons: [{ id: 'a', label: 'Confirmar' }],
-  props: [FENCE],
+  props: [kit('ovelhas'), FENCE],
   create: (ctx) => new CountSheepRun(ctx),
 };

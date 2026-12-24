@@ -6,12 +6,12 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { mesh, toon, toonUnique } from '../three/materials';
+import { mesh } from '../three/materials';
 import { ArenaMinigame, type Actor } from './ArenaMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { themeScenery, themeSlab } from './scenery';
 import { rankBy } from './rank';
-import { surface } from '../three/surfaces';
+import { kit, model } from '../three/props';
 
 const R = 9;
 const SPEED = 7;
@@ -20,25 +20,13 @@ const KING_SPEED = 5.9;
 const SAFE = 1;
 
 function crownModel(): THREE.Group {
-  const g = new THREE.Group();
-  const gold = toonUnique('#ffd23f', { side: THREE.DoubleSide, emissive: '#7a5200', emissiveIntensity: 0.25 });
-  const band = mesh(new THREE.CylinderGeometry(0.34, 0.3, 0.26, 20, 1, true), gold);
-  g.add(band);
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2;
-    const tip = mesh(new THREE.ConeGeometry(0.08, 0.26, 6), gold);
-    tip.position.set(Math.cos(a) * 0.31, 0.24, Math.sin(a) * 0.31);
-    const gem = mesh(new THREE.SphereGeometry(0.05, 8, 6), toon(i % 2 ? '#2f7dff' : '#ff3b5c'), { cast: false });
-    gem.position.set(Math.cos(a) * 0.33, 0, Math.sin(a) * 0.33);
-    g.add(tip, gem);
-  }
-  return g;
+  return model('coroa', 'coroa');
 }
 
 class CrownCaptureRun extends ArenaMinigame {
   protected readonly duration = 40;
   private readonly crown = crownModel();
-  private readonly pedestal: THREE.Mesh;
+  private readonly pedestal: THREE.Object3D;
   private king: Actor | null = null;
   private safe = 0;
   private readonly held = new Map<string, number>();
@@ -50,11 +38,8 @@ class CrownCaptureRun extends ArenaMinigame {
     const floor = mesh(floorGeo, themeSlab(ctx.theme, floorGeo), { receive: true, cast: false });
     floor.position.y = -0.5;
     this.scene.add(floor);
-    const rim = mesh(new THREE.TorusGeometry(R + 0.4, 0.2, 8, 64), surface('metal', '#c9a24a', { metal: 0.8 }), { cast: false });
-    rim.rotation.x = Math.PI / 2;
-    this.scene.add(rim);
-    this.pedestal = mesh(new THREE.CylinderGeometry(0.55, 0.7, 0.4, 20), surface('stone', '#8a6bd1'));
-    this.pedestal.position.y = 0.2;
+    this.scene.add(model('coroa', 'aro'));
+    this.pedestal = model('coroa', 'pedestal');
     this.scene.add(this.pedestal);
     themeScenery(this.scene, ctx.rng, ctx.theme, R + 1.5);
     this.crown.position.set(0, 1.1, 0);
@@ -207,5 +192,6 @@ export const CrownCapture: MinigameDef = {
   controls: '🕹️ Correr · Ⓐ Arranque (roubar)',
   stick: true,
   buttons: [{ id: 'a', label: 'Arranque' }],
+  props: [kit('coroa')],
   create: (ctx) => new CrownCaptureRun(ctx),
 };

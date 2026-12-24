@@ -8,11 +8,11 @@ import { sound } from '../audio/Sound';
 import * as THREE from 'three';
 import type { ButtonId } from '@festa/shared';
 import { getCharacter } from '@festa/game';
-import { mesh, textSprite, toon } from '../three/materials';
+import { textSprite, toon } from '../three/materials';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { rankBy } from './rank';
-import { surface } from '../three/surfaces';
+import { kit, model } from '../three/props';
 
 const COLS = 4;
 const ROWS = 3;
@@ -35,43 +35,12 @@ interface Item {
   present: boolean;
 }
 
+/** Modelos de blender/modelos/diferencas.py (a cor do brinquedo vai no slot a). */
+const TOY_MODEL: Record<Toy, string> = { ball: 'bola', cube: 'cubo', cone: 'cone', can: 'lata', ring: 'anel', duck: 'pato', gem: 'joia' };
+
 function toyModel(it: Item): THREE.Object3D {
-  const g = new THREE.Group();
-  if (!it.present) return g;
-  const mat = toon(it.color);
-  let m: THREE.Mesh;
-  switch (it.toy) {
-    case 'ball':
-      m = mesh(new THREE.SphereGeometry(0.3, 16, 12), mat);
-      break;
-    case 'cube':
-      m = mesh(new THREE.BoxGeometry(0.48, 0.48, 0.48), mat);
-      m.rotation.set(0.3, 0.6, 0);
-      break;
-    case 'cone':
-      m = mesh(new THREE.ConeGeometry(0.3, 0.6, 14), mat);
-      break;
-    case 'can':
-      m = mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.55, 14), mat);
-      break;
-    case 'ring':
-      m = mesh(new THREE.TorusGeometry(0.25, 0.09, 10, 20), mat);
-      break;
-    case 'duck': {
-      m = mesh(new THREE.SphereGeometry(0.26, 14, 10), mat);
-      m.scale.set(1.2, 0.9, 0.9);
-      const head = mesh(new THREE.SphereGeometry(0.15, 12, 10), mat);
-      head.position.set(0.22, 0.25, 0);
-      const beak = mesh(new THREE.ConeGeometry(0.06, 0.14, 8), toon('#ff8a3a'));
-      beak.rotation.z = -Math.PI / 2;
-      beak.position.set(0.4, 0.24, 0);
-      g.add(head, beak);
-      break;
-    }
-    default:
-      m = mesh(new THREE.OctahedronGeometry(0.32, 0), mat);
-  }
-  g.add(m);
+  if (!it.present) return new THREE.Group();
+  const g = model('diferencas', TOY_MODEL[it.toy], { a: toon(it.color) });
   g.scale.setScalar(it.size);
   return g;
 }
@@ -120,14 +89,10 @@ class DifferencesRun extends RowMinigame {
       [1, right],
     ] as const) {
       const cx = side * PANEL_X;
-      const back = mesh(new THREE.BoxGeometry(COLS * CELL_X + 0.4, ROWS * CELL_Y + 0.4, 0.2), surface('planks', '#8a6a4a'), { receive: true });
-      back.position.set(cx, PANEL_Y, PANEL_Z - 0.4);
-      this.scene.add(back);
-      for (let r = 0; r <= ROWS; r++) {
-        const shelf = mesh(new THREE.BoxGeometry(COLS * CELL_X + 0.4, 0.08, 0.6), surface('wood', '#b8844f'));
-        shelf.position.set(cx, PANEL_Y - (ROWS * CELL_Y) / 2 + r * CELL_Y - 0.02, PANEL_Z - 0.1);
-        this.scene.add(shelf);
-      }
+      // Estante com COLS × ROWS casas (fundo, prateleiras e laterais).
+      const shelf = model('diferencas', 'estante');
+      shelf.position.set(cx, PANEL_Y, PANEL_Z - 0.3);
+      this.scene.add(shelf);
       items.forEach((it, i) => {
         const t = toyModel(it);
         const p = this.cellPos(side, i);
@@ -135,7 +100,7 @@ class DifferencesRun extends RowMinigame {
         this.scene.add(t);
       });
     }
-    const legs = mesh(new THREE.BoxGeometry(PANEL_X * 2 + COLS * CELL_X, 0.2, 0.2), surface('wood', '#6b4a2a'));
+    const legs = model('diferencas', 'travessa');
     legs.position.set(0, PANEL_Y - (ROWS * CELL_Y) / 2 - 0.3, PANEL_Z - 0.3);
     this.scene.add(legs);
     const tagL = textSprite('Original', { height: 0.45, color: '#ffffff', stroke: '#1d1433' });
@@ -146,20 +111,11 @@ class DifferencesRun extends RowMinigame {
     // Uma moldura por jogador, com a cor e a inicial dele.
     this.players = this.row.map((r, i) => {
       const color = getCharacter(r.seat.characterId).color;
-      const cursor = new THREE.Group();
+      // Quatro tamanhos de moldura (moldura_0 … moldura_3), para não ficarem por cima umas das outras.
+      const cursor = model('diferencas', `moldura_${i % 4}`, { a: toon(color) });
       const inset = 0.04 + (i % 4) * 0.07;
       const w = CELL_X - inset * 2;
       const h = CELL_Y - inset * 2;
-      for (const [bw, bh, x, y] of [
-        [w, 0.07, 0, h / 2],
-        [w, 0.07, 0, -h / 2],
-        [0.07, h, -w / 2, 0],
-        [0.07, h, w / 2, 0],
-      ] as const) {
-        const bar = mesh(new THREE.BoxGeometry(bw, bh, 0.05), toon(color), { cast: false });
-        bar.position.set(x, y, 0);
-        cursor.add(bar);
-      }
       const initial = textSprite(r.seat.name.slice(0, 1).toUpperCase(), { height: 0.28, color, stroke: '#1d1433' });
       initial.position.set(-w / 2 + 0.15 + (i % 3) * 0.25, h / 2 - 0.14, 0.05);
       cursor.add(initial);
@@ -208,7 +164,7 @@ class DifferencesRun extends RowMinigame {
       // Círculo da cor de quem encontrou, nas duas prateleiras.
       for (const side of [-1, 1] as const) {
         const pos = this.cellPos(side, i);
-        const ring = mesh(new THREE.TorusGeometry(0.5, 0.06, 8, 28), toon(p.color), { cast: false });
+        const ring = model('diferencas', 'circulo', { a: toon(p.color) });
         ring.position.set(pos.x, pos.y, PANEL_Z + 0.45);
         this.scene.add(ring);
       }
@@ -290,5 +246,6 @@ export const Differences: MinigameDef = {
   controls: '✚ Mexer a moldura · Ⓐ É aqui!',
   stick: 'dpad',
   buttons: [{ id: 'a', label: 'É aqui!' }],
+  props: [kit('diferencas')],
   create: (ctx) => new DifferencesRun(ctx),
 };
