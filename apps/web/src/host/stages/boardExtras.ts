@@ -18,7 +18,7 @@
 import * as THREE from 'three';
 import { createRng, getSpace, type Board, type Rng, type Space } from '@festa/game';
 import { canvasTexture, FONT, mesh, toon, toonUnique } from '../three/materials';
-import { PROPS, hasProp, pickProp, prop } from '../three/props';
+import { PROPS, hasProp, model, pickProp, prop } from '../three/props';
 import { waterNormalMap } from './environment';
 import { CASTLE_TOWER, boundsOf, castleFloors, castleHallBounds, volcanoPit, interactiveSpaces, distToSegment, segmentsOf, tunnelCurve } from './boardThemes';
 import { bunting, swayBunting } from '../minigames/scenery';
@@ -319,16 +319,12 @@ class Puffs {
 function birds(k: Kit, o: { count: number; cx: number; cz: number; r: [number, number]; h: [number, number]; color: string; size: number; speed: number; flap: number }): void {
   const list: { g: THREE.Group; wl: THREE.Object3D; wr: THREE.Object3D; a: number; r: number; h: number; sp: number; ph: number }[] = [];
   const mat = toon(o.color);
-  const wingGeo = new THREE.BoxGeometry(o.size, 0.04, o.size * 0.38);
-  wingGeo.translate(o.size / 2, 0, 0);
   for (let i = 0; i < o.count; i++) {
-    const g = new THREE.Group();
-    const body = mesh(new THREE.SphereGeometry(o.size * 0.22, 8, 6), mat, { cast: false });
-    body.scale.set(0.8, 0.7, 1.8);
-    const wl = new THREE.Mesh(wingGeo, mat);
-    const wr = new THREE.Mesh(wingGeo, mat);
-    wr.rotation.y = Math.PI;
-    g.add(body, wl, wr);
+    // Pássaro do Blender (tamanho 1) com as asas 'asa_e' (+x) e 'asa_d' (−x).
+    const g = model('extras', 'passaro', { a: mat });
+    g.scale.setScalar(o.size);
+    const wl = g.getObjectByName('asa_e')!;
+    const wr = g.getObjectByName('asa_d')!;
     k.group.add(g);
     list.push({ g, wl, wr, a: k.rng.next() * 6.3, r: lerp(o.r[0], o.r[1], k.rng.next()), h: lerp(o.h[0], o.h[1], k.rng.next()), sp: (0.7 + k.rng.next() * 0.6) * (k.rng.next() < 0.5 ? -1 : 1), ph: k.rng.next() * 6 });
   }
@@ -349,11 +345,9 @@ function birds(k: Kit, o: { count: number; cx: number; cz: number; r: [number, n
 /** Chama pequena (archote, tocha, candeeiro) que tremeluz. */
 function flame(k: Kit, scale = 1): THREE.Group {
   const g = new THREE.Group();
-  const outer = mesh(new THREE.ConeGeometry(0.16 * scale, 0.5 * scale, 8), toonUnique('#ff8a1a', { emissive: '#ff6a00', emissiveIntensity: 1.6 }), { cast: false });
-  outer.position.y = 0.25 * scale;
-  const inner = mesh(new THREE.ConeGeometry(0.08 * scale, 0.3 * scale, 6), toonUnique('#ffe680', { emissive: '#ffd23f', emissiveIntensity: 2 }), { cast: false });
-  inner.position.y = 0.17 * scale;
-  g.add(outer, inner);
+  const f = model('extras', 'chama_pequena');
+  f.scale.setScalar(scale);
+  g.add(f);
   const ph = k.rng.next() * 10;
   k.updaters.push((_dt, time) => {
     const f = 1 + Math.sin(time * 13 + ph) * 0.12 + Math.sin(time * 23 + ph * 2) * 0.08;
@@ -563,14 +557,10 @@ function island(k: Kit): void {
     for (let i = 0; i < 7; i++) {
       const ang = rng.next() * Math.PI * 2;
       const rr = r * (0.3 + rng.next() * 0.55);
-      const pad = mesh(new THREE.CircleGeometry(0.5 + rng.next() * 0.25, 16, 0.4, Math.PI * 2 - 0.5), toon('#4fa83d'), { cast: false });
-      pad.rotation.x = -Math.PI / 2;
+      // Folha do Blender de raio 0,6 (alguns com flor), à medida.
+      const pad = model('extras', i % 2 === 0 ? 'nenufar_flor' : 'nenufar');
+      pad.scale.setScalar((0.5 + rng.next() * 0.25) / 0.6);
       pad.position.set(Math.cos(ang) * rr, 0.16, Math.sin(ang) * rr);
-      if (i % 2 === 0) {
-        const fl = mesh(new THREE.SphereGeometry(0.16, 8, 6), toon('#ff8fc8'), { cast: false });
-        fl.position.z = 0.1;
-        pad.add(fl);
-      }
       pads.push(pad);
       pond.add(pad);
     }
@@ -588,18 +578,12 @@ function island(k: Kit): void {
     // Fica na borda de trás da lagoa (não passa para lá da zona livre).
     cliff.position.set(0, 0, -r * 0.72);
     for (let i = 0; i < 5; i++) {
-      // Rochas altas da KayKit Forest; sem elas, pedras feitas à mão.
+      // Rochas altas da KayKit Forest.
       const kitRock = pickProp(PROPS.tallRocks, rng.next(), { height: 3 + (i % 2) * 1 + (i === 2 ? 1.3 : 0) });
-      if (kitRock) {
-        kitRock.position.set((i - 2) * 1.6, 0, -0.6 - rng.next() * 0.4);
-        kitRock.rotation.y = rng.next() * 6;
-        cliff.add(kitRock);
-        continue;
-      }
-      const rockM = mesh(bumpy(new THREE.DodecahedronGeometry(1.5 + rng.next() * 0.6, 1), 0.2, 1.2, i), toon(i % 2 ? '#8b8d86' : '#9d9a8d'), { receive: true });
-      rockM.position.set((i - 2) * 1.6, 1.2 + (i % 2) * 1 + (i === 2 ? 1.3 : 0), -0.6 - rng.next() * 0.4);
-      rockM.scale.set(1, 1.3, 0.9);
-      cliff.add(rockM);
+      if (!kitRock) continue;
+      kitRock.position.set((i - 2) * 1.6, 0, -0.6 - rng.next() * 0.4);
+      kitRock.rotation.y = rng.next() * 6;
+      cliff.add(kitRock);
     }
     // Erva e fetos em cima da falésia.
     for (let i = 0; i < 4; i++) {
@@ -668,44 +652,15 @@ function island(k: Kit): void {
   if (village.length) {
     const vb = boundsOf(village);
     const huts = k.spots({ n: 6, area: { minX: vb.minX - 9, maxX: vb.maxX + 9, minZ: vb.minZ - 9, maxZ: vb.maxZ + 9 }, min: 2.8, sep: 6, max: 4, inside: onGrass(4), step: 1 });
-    const bamboo = canvasTexture(64, (ctx, s) => {
-      for (let i = 0; i < 8; i++) {
-        ctx.fillStyle = i % 2 ? '#c9a15c' : '#b48a47';
-        ctx.fillRect((i * s) / 8, 0, s / 8, s);
-        ctx.fillStyle = 'rgba(80,50,20,0.5)';
-        ctx.fillRect((i * s) / 8, s * 0.3, s / 8, 3);
-        ctx.fillRect((i * s) / 8, s * 0.75, s / 8, 3);
-      }
-    });
-    bamboo.wrapS = THREE.RepeatWrapping;
-    bamboo.repeat.set(4, 1);
     for (const h of huts) {
       k.clearDeco(h.x, h.z, 2.6);
       k.claim(h.x, h.z, 2.6);
-      // Casas da KayKit Medieval; sem elas, cabanas de bambu feitas à mão.
+      // Casas da KayKit Medieval.
       const house = pickProp(PROPS.islandHuts, rng.next(), { width: 3.6 });
-      if (house) {
-        house.position.set(h.x, 0, h.z);
-        house.rotation.y = faceNearestPath(k, h.x, h.z);
-        group.add(house);
-        continue;
-      }
-      const hut = new THREE.Group();
-      const wall = mesh(new THREE.CylinderGeometry(1.25, 1.35, 1.7, 14), toonUnique('#ffffff', { map: bamboo }), { receive: true });
-      wall.position.y = 0.85;
-      const roof1 = mesh(bumpy(new THREE.ConeGeometry(2.05, 1.3, 14, 2), 0.06, 4, h.x, false), toon('#d9b866'));
-      roof1.position.y = 2.25;
-      const roof2 = mesh(new THREE.ConeGeometry(1.2, 0.9, 12), toon('#c9a354'));
-      roof2.position.y = 3;
-      const door = mesh(new THREE.BoxGeometry(0.7, 1.15, 0.1), toon('#4a2f18'), { cast: false });
-      door.position.set(0, 0.58, 1.3);
-      const mat = mesh(new THREE.CircleGeometry(0.6, 16), toon('#b5452f'), { cast: false });
-      mat.rotation.x = -Math.PI / 2;
-      mat.position.set(0, 0.03, 1.9);
-      hut.add(wall, roof1, roof2, door, mat);
-      hut.position.set(h.x, 0, h.z);
-      hut.rotation.y = faceNearestPath(k, h.x, h.z);
-      group.add(hut);
+      if (!house) continue;
+      house.position.set(h.x, 0, h.z);
+      house.rotation.y = faceNearestPath(k, h.x, h.z);
+      group.add(house);
     }
   }
 
@@ -718,35 +673,9 @@ function island(k: Kit): void {
     if (k.clearance(x, z) < 2) continue;
     if (i % 4) continue;
     placed++;
-    const g = new THREE.Group();
-    const pole = mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 6), toon('#ffffff'));
-    pole.position.y = 1.2;
+    // Chapéu de sol do Blender com toalha e espreguiçadeira (os «umbrella» da KayKit são de mão).
     const col = towels[placed % towels.length]!;
-    const canopyTex = canvasTexture(64, (ctx, s) => {
-      for (let j = 0; j < 8; j++) {
-        ctx.fillStyle = j % 2 ? '#ffffff' : col;
-        ctx.beginPath();
-        ctx.moveTo(s / 2, s / 2);
-        ctx.arc(s / 2, s / 2, s / 2, (j / 8) * Math.PI * 2, ((j + 1) / 8) * Math.PI * 2);
-        ctx.fill();
-      }
-    });
-    const canopy = mesh(new THREE.ConeGeometry(1.4, 0.55, 8, 1, true), new THREE.MeshToonMaterial({ map: canopyTex, side: THREE.DoubleSide }));
-    canopy.position.y = 2.45;
-    canopy.rotation.z = 0.12;
-    const towel = mesh(new THREE.BoxGeometry(0.75, 0.02, 1.6), toon(towels[(placed + 2) % towels.length]!), { cast: false });
-    towel.position.set(0.9, -0.2, 0.2);
-    towel.rotation.y = 0.3;
-    const chair = new THREE.Group();
-    const seat = mesh(new THREE.BoxGeometry(0.6, 0.06, 1.1), toon('#f2f2f2'));
-    seat.position.y = 0.3;
-    const back = mesh(new THREE.BoxGeometry(0.6, 0.06, 0.7), toon('#f2f2f2'));
-    back.position.set(0, 0.55, -0.7);
-    back.rotation.x = -0.9;
-    chair.add(seat, back);
-    chair.position.set(-0.8, -0.25, 0);
-    // Feito à mão: os «umbrella» da KayKit são guarda-chuvas de mão, não chapéus de sol.
-    g.add(pole, canopy, towel, chair);
+    const g = model('extras', 'guarda_sol', { a: toon(col), b: toon(towels[(placed + 2) % towels.length]!) });
     g.position.set(x, -0.2, z);
     g.rotation.y = Math.atan2(x - cx, z - cz);
     group.add(g);
@@ -763,23 +692,6 @@ function island(k: Kit): void {
     if (best && best.c > 4) {
       const lh = new THREE.Group();
       lh.position.set(best.x, 0, best.z);
-      const base = mesh(bumpy(new THREE.CylinderGeometry(2.6, 3.4, 2.4, 14, 3), 0.3, 1.4, 9, false), toon('#7d776c'), { receive: true });
-      base.position.y = -0.6;
-      const stripes = canvasTexture(64, (ctx, s) => {
-        for (let i = 0; i < 6; i++) {
-          ctx.fillStyle = i % 2 ? '#ffffff' : '#e8413c';
-          ctx.fillRect(0, (i * s) / 6, s, s / 6);
-        }
-      });
-      const tower = mesh(new THREE.CylinderGeometry(0.85, 1.3, 8, 18), new THREE.MeshToonMaterial({ map: stripes }));
-      tower.position.y = 4.6;
-      const gallery = mesh(new THREE.CylinderGeometry(1.35, 1.35, 0.25, 18), toon('#2b2b38'));
-      gallery.position.y = 8.7;
-      const lampMat = toonUnique('#fff2a8', { emissive: '#ffe066', emissiveIntensity: 1.6 });
-      const lamp = mesh(new THREE.CylinderGeometry(0.75, 0.75, 1.1, 14), lampMat, { cast: false });
-      lamp.position.y = 9.4;
-      const roof = mesh(new THREE.ConeGeometry(1.05, 1.1, 14), toon('#c7302c'));
-      roof.position.y = 10.5;
       const beamGeo = new THREE.ConeGeometry(2.4, 18, 16, 1, true);
       beamGeo.translate(0, -9, 0);
       beamGeo.rotateZ(Math.PI / 2);
@@ -787,7 +699,7 @@ function island(k: Kit): void {
       const pivot = new THREE.Group();
       pivot.position.y = 9.4;
       pivot.add(beam);
-      lh.add(base, tower, gallery, lamp, roof, pivot);
+      lh.add(model('extras', 'farol'), pivot);
       group.add(lh);
       k.updaters.push((dt) => (pivot.rotation.y += dt * 0.9));
     }
@@ -800,18 +712,7 @@ function island(k: Kit): void {
     const th = rng.next() * Math.PI * 2;
     const [x, z] = outline(a + 1.6, b + 1.6, th);
     if (k.clearance(x, z) < 1) continue;
-    const g = new THREE.Group();
-    const shell = mesh(new THREE.SphereGeometry(0.25, 10, 8), toon('#e2462f'));
-    shell.scale.set(1.3, 0.55, 1);
-    shell.position.y = 0.16;
-    g.add(shell);
-    for (const sx of [-1, 1]) {
-      const claw = mesh(new THREE.SphereGeometry(0.1, 8, 6), toon('#e2462f'));
-      claw.position.set(sx * 0.32, 0.14, 0.2);
-      const eye = mesh(new THREE.SphereGeometry(0.04, 6, 4), toon('#111111'), { cast: false });
-      eye.position.set(sx * 0.08, 0.32, 0.18);
-      g.add(claw, eye);
-    }
+    const g = model('extras', 'caranguejo');
     g.position.set(x, -0.22, z);
     const tang = new THREE.Vector2(-(z - cz) / b, (x - cx) / a).normalize();
     crabs.push({ g, x, z, tx: tang.x, tz: tang.y, ph: rng.next() * 6 });
@@ -827,30 +728,8 @@ function island(k: Kit): void {
     }
   });
 
-  // Tochas tiki ao longo dos caminhos (de vez em quando, do lado de fora): cana de bambu com
-  // nós e atilhos de corda, cesto entrançado e chama a tremer com um brilho por baixo.
-  const caneMat = toonUnique('#ffffff', {
-    map: canvasTexture(64, (ctx, sz) => {
-      ctx.fillStyle = '#c99a55';
-      ctx.fillRect(0, 0, sz, sz);
-      ctx.fillStyle = 'rgba(255,235,190,0.35)';
-      ctx.fillRect(0, 0, sz * 0.35, sz);
-      ctx.fillStyle = '#6b4422';
-      for (let y = 0; y < sz; y += 21) ctx.fillRect(0, y, sz, 3);
-    }),
-  });
-  const weaveMat = toonUnique('#ffffff', {
-    map: canvasTexture(64, (ctx, sz) => {
-      ctx.fillStyle = '#7a5530';
-      ctx.fillRect(0, 0, sz, sz);
-      for (let y = 0; y < sz; y += 8)
-        for (let x = 0; x < sz; x += 8) {
-          ctx.fillStyle = (x + y) % 16 ? '#a87a45' : '#94683a';
-          ctx.fillRect(x + 1, y + 1, 6, 6);
-        }
-    }),
-  });
-  const cordMat = toon('#e2cc95');
+  // Tochas tiki ao longo dos caminhos (de vez em quando, do lado de fora): tocha do Blender
+  // (cana com nós e atilhos, cesto entrançado) e chama a tremer com um brilho por baixo.
   const glowTex = canvasTexture(64, (ctx, sz) => {
     const gr = ctx.createRadialGradient(sz / 2, sz / 2, 0, sz / 2, sz / 2, sz / 2);
     gr.addColorStop(0, 'rgba(255,190,90,0.9)');
@@ -869,25 +748,12 @@ function island(k: Kit): void {
     const z = (s.z + t.z) / 2 + (dx / len) * 1.8 * side;
     if (k.clearance(x, z) < 0.5) return;
     const torch = new THREE.Group();
-    const pole = mesh(new THREE.CylinderGeometry(0.075, 0.095, 2.1, 8), caneMat);
-    pole.position.y = 1.05;
-    for (const y of [0.55, 1.35, 1.85]) {
-      const band = mesh(new THREE.TorusGeometry(0.095, 0.025, 4, 12), cordMat, { cast: false });
-      band.rotation.x = Math.PI / 2;
-      band.position.y = y;
-      torch.add(band);
-    }
-    const cup = mesh(new THREE.CylinderGeometry(0.22, 0.12, 0.38, 10), weaveMat);
-    cup.position.y = 2.2;
-    const rim = mesh(new THREE.TorusGeometry(0.22, 0.04, 5, 14), cordMat, { cast: false });
-    rim.rotation.x = Math.PI / 2;
-    rim.position.y = 2.39;
     const f = flame(k, 1.35);
     f.position.y = 2.36;
     const glow = new THREE.Sprite(glowMat);
     glow.scale.setScalar(1.3);
     glow.position.y = 2.6;
-    torch.add(pole, cup, rim, f, glow);
+    torch.add(model('extras', 'tocha_tiki'), f, glow);
     torch.position.set(x, 0, z);
     torch.rotation.set((rng.next() - 0.5) * 0.08, rng.next() * 6, (rng.next() - 0.5) * 0.08);
     group.add(torch);
@@ -1098,9 +964,10 @@ function volcano(k: Kit): void {
     g.add(pool);
     for (let i = 0; i < 10; i++) {
       const ang = (i / 10) * Math.PI * 2 + rng.next() * 0.3;
-      const st = mesh(bumpy(new THREE.DodecahedronGeometry(0.35 + rng.next() * 0.5, 0), 0.05, 3, i, false), toon(i % 2 ? '#2b2220' : '#3a2e2a'));
+      const st = model('extras', 'pedra_lava', { a: toon(i % 2 ? '#2b2220' : '#3a2e2a') });
+      const sz = 0.35 + rng.next() * 0.5;
+      st.scale.set(sz, sz * 0.6, sz);
       st.position.set(Math.cos(ang) * (rr + 0.5), 0.15, Math.sin(ang) * (rr + 0.5));
-      st.scale.y = 0.6;
       g.add(st);
     }
     const pl = new THREE.PointLight('#ff6a2a', 14, rr * 3);
@@ -1119,8 +986,9 @@ function volcano(k: Kit): void {
         const ring = Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
         if (ring === 2 && rng.next() < 0.45) continue;
         const h = 3.4 - ring * 1.1 + rng.next() * 1.2;
-        const col = mesh(new THREE.CylinderGeometry(0.46, 0.46, h, 6), [toon('#2e2a2d'), toon('#4a4448'), toon('#2e2a2d')]);
-        col.position.set(sp.x + (q + r / 2) * 0.81, h / 2, sp.z + r * 0.7);
+        const col = model('extras', 'basalto');
+        col.scale.y = h;
+        col.position.set(sp.x + (q + r / 2) * 0.81, 0, sp.z + r * 0.7);
         group.add(col);
       }
   }
@@ -1128,16 +996,9 @@ function volcano(k: Kit): void {
   for (const sp of k.spots({ n: 5, area, min: 1.8, sep: 10, max: 2.5, inside: (x, z) => inPit(x, z, 2) })) {
     k.clearDeco(sp.x, sp.z, 1.2);
     k.claim(sp.x, sp.z, 1.5);
-    for (let i = 0; i < 6; i++) {
-      const ang = (i / 6) * Math.PI * 2;
-      const st = mesh(new THREE.DodecahedronGeometry(0.22, 0), toon('#c9b89a'));
-      st.position.set(sp.x + Math.cos(ang) * 0.5, 0.1, sp.z + Math.sin(ang) * 0.5);
-      group.add(st);
-    }
-    const hole = mesh(new THREE.CircleGeometry(0.4, 12), toon('#120a08'), { cast: false });
-    hole.rotation.x = -Math.PI / 2;
-    hole.position.set(sp.x, 0.04, sp.z);
-    group.add(hole);
+    const fum = model('extras', 'fumarola');
+    fum.position.set(sp.x, 0, sp.z);
+    group.add(fum);
     vents.push(new THREE.Vector3(sp.x, 0.2, sp.z));
   }
   let vAcc = 0;
@@ -1165,7 +1026,7 @@ function volcano(k: Kit): void {
     channel.rotation.y = yaw;
     group.add(channel);
     for (let d = 0.2; d < len; d += 0.42) {
-      const plank = mesh(new THREE.BoxGeometry(2, 0.1, 0.34), toon(rng.next() < 0.5 ? '#7a5230' : '#6b4524'), { receive: true });
+      const plank = model('extras', 'prancha', { a: toon(rng.next() < 0.5 ? '#7a5230' : '#6b4524') });
       plank.position.set(a.x + (dx / len) * d, 0.17, a.z + (dz / len) * d);
       plank.rotation.y = yaw;
       plank.rotation.z = (rng.next() - 0.5) * 0.04;
@@ -1181,8 +1042,8 @@ function volcano(k: Kit): void {
         const z = a.z + dz * f + (dx / len) * off;
         pts.push(new THREE.Vector3(x, 1.05, z));
         if (f === 1) continue; // o poste desta casa é posto pelo troço seguinte
-        const post = mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.1, 6), toon('#5a3a1e'));
-        post.position.set(x, 0.55, z);
+        const post = model('extras', 'poste_corda');
+        post.position.set(x, 0, z);
         group.add(post);
       }
       if (pts.length > 1) group.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, 0.035, 4), toon('#c9a26b'), { cast: false }));
@@ -1198,25 +1059,12 @@ function volcano(k: Kit): void {
     const x = (a.x + b.x) / 2 - (dz / len) * 1.8;
     const z = (a.z + b.z) / 2 + (dx / len) * 1.8;
     if (k.clearance(x, z) < 0.4 || !k.free(x, z, 0.7)) return;
-    // Poste com lanterna do pack (KayKit Halloween); sem ele, o feito à mão.
+    // Poste com lanterna do pack (KayKit Halloween).
     const packLamp = prop('kaykit-halloween/post_lantern', { height: 2.4 });
-    if (packLamp) {
-      packLamp.position.set(x, 0, z);
-      packLamp.rotation.y = rng.next() * 6;
-      group.add(packLamp);
-      return;
-    }
-    const g = new THREE.Group();
-    const post = mesh(new THREE.BoxGeometry(0.14, 2.2, 0.14), toon('#4a3020'));
-    post.position.y = 1.1;
-    const arm = mesh(new THREE.BoxGeometry(0.7, 0.1, 0.1), toon('#4a3020'));
-    arm.position.set(0.3, 2.1, 0);
-    const lamp = mesh(new THREE.BoxGeometry(0.26, 0.34, 0.26), toonUnique('#ffb347', { emissive: '#ff9a2a', emissiveIntensity: 1.4 }), { cast: false });
-    lamp.position.set(0.6, 1.85, 0);
-    g.add(post, arm, lamp);
-    g.position.set(x, 0, z);
-    g.rotation.y = rng.next() * 6;
-    group.add(g);
+    if (!packLamp) return;
+    packLamp.position.set(x, 0, z);
+    packLamp.rotation.y = rng.next() * 6;
+    group.add(packLamp);
   });
 
   birds(k, { count: 5, cx: 0, cz: 0, r: [12, 30], h: [H + 4, H + 9], color: '#2a2226', size: 1.4, speed: 4, flap: 2.5 });
@@ -1278,51 +1126,28 @@ function castle(k: Kit): void {
       }
     });
 
-    // Estandartes e janelas nos cantos (virados para a câmara). Com o pilar do pack (KayKit Dungeon)
-    // fica só o estandarte do pack, pendurado à frente do pilar.
+    // Estandartes do pack (KayKit Dungeon) nos cantos, pendurados à frente do pilar do pack.
     const packTower = hasProp(CASTLE_TOWER);
     for (const [tx, tz] of [[f.minX, f.minZ], [f.maxX, f.minZ], [f.minX, f.maxZ], [f.maxX, f.maxZ]] as const) {
       const packBanner = packTower ? prop('kaykit-dungeon/banner_patternA_red', { height: 2.6 }) : null;
-      if (packBanner) {
-        const pivot = new THREE.Group();
-        packBanner.position.y = -2.6;
-        pivot.add(packBanner);
-        pivot.position.set(tx, f.y + 5.2, tz + 1.35);
-        group.add(pivot);
-        const ph = rng.next() * 5;
-        k.updaters.push((_dt, time) => (pivot.rotation.x = Math.sin(time * 1.5 + ph) * 0.05));
-        continue;
-      }
-      if (packTower) continue;
-      const banner = new THREE.Group();
-      const cloth = mesh(new THREE.PlaneGeometry(1.1, 2.6, 1, 6), toonUnique('#5b2a8a', { side: THREE.DoubleSide }), { cast: false });
-      cloth.position.y = -1.3;
-      const emblem = mesh(new THREE.CircleGeometry(0.32, 16), toonUnique('#ffd23f', { side: THREE.DoubleSide }), { cast: false });
-      emblem.position.set(0, -1, 0.01);
-      const rod = mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.3, 6), toon('#2b2b38'));
-      rod.rotation.z = Math.PI / 2;
-      banner.add(cloth, emblem, rod);
-      banner.position.set(tx, f.y + 5.2, tz + 1.82);
-      group.add(banner);
+      if (!packBanner) continue;
+      const pivot = new THREE.Group();
+      packBanner.position.y = -2.6;
+      pivot.add(packBanner);
+      pivot.position.set(tx, f.y + 5.2, tz + 1.35);
+      group.add(pivot);
       const ph = rng.next() * 5;
-      k.updaters.push((_dt, time) => (cloth.rotation.x = Math.sin(time * 1.5 + ph) * 0.06));
-      for (let j = 0; j < 2; j++) {
-        const win = mesh(new THREE.BoxGeometry(0.4, 0.7, 0.1), toonUnique('#ffcf6a', { emissive: '#ffb347', emissiveIntensity: 1.2 }), { cast: false });
-        const ang = j ? 0.9 : -0.9;
-        win.position.set(tx + Math.sin(ang) * 1.68, f.y + 2.4 + j * 1.6, tz + Math.cos(ang) * 1.68);
-        win.rotation.y = ang;
-        group.add(win);
-      }
+      k.updaters.push((_dt, time) => (pivot.rotation.x = Math.sin(time * 1.5 + ph) * 0.05));
     }
   }
   for (const p of torches) {
-    // Archote do pack (KayKit Dungeon) com a chama animada por cima; sem ele, o suporte feito à mão.
+    // Archote do pack (KayKit Dungeon) com a chama animada por cima.
     const torch = prop('kaykit-dungeon/torch_lit', { height: 0.9 });
-    const holder = torch ?? mesh(new THREE.CylinderGeometry(0.1, 0.06, 0.4, 6), toon('#2b2b38'));
-    holder.position.copy(p).add(new THREE.Vector3(0, torch ? 0 : 0.2, 0));
-    const f = flame(k, torch ? 0.8 : 1.1);
-    f.position.copy(p).add(new THREE.Vector3(0, torch ? 0.75 : 0.42, 0));
-    group.add(holder, f);
+    if (!torch) continue;
+    torch.position.copy(p);
+    const f = flame(k, 0.8);
+    f.position.copy(p).add(new THREE.Vector3(0, 0.75, 0));
+    group.add(torch, f);
   }
 
   // Escadas com degraus a sério e base de pedra até ao chão (em vez de uma rampa no ar).
@@ -1365,31 +1190,12 @@ function castle(k: Kit): void {
     const [w] = k.free(0, 21.5, 1.8) ? [{ x: 0, z: 21.5 }] : k.spots({ n: 1, area: f0, min: 1.8, sep: 4, max: 3, step: 1 });
     if (w) {
       k.claim(w.x, w.z, 1.8);
-      // Poço do pack (KayKit Medieval); sem ele, o poço feito à mão.
-      const packWell = prop('kaykit-medieval/building_well_blue', { height: 2.6 });
-      const well = packWell ?? new THREE.Group();
-      if (!packWell) {
-        const ring = mesh(new THREE.CylinderGeometry(0.95, 1, 0.9, 16, 1, true), stoneMat('#8a8578', 3, 1), { receive: true });
-        ring.position.y = 0.45;
-        well.add(ring);
-        const water = mesh(new THREE.CircleGeometry(0.85, 16), toon('#1d3a44'), { cast: false });
-        water.rotation.x = -Math.PI / 2;
-        water.position.y = 0.6;
-        well.add(water);
-        for (const sx of [-1, 1]) {
-          const post = mesh(new THREE.BoxGeometry(0.14, 1.8, 0.14), toon('#5a3a1e'));
-          post.position.set(sx * 0.85, 1.3, 0);
-          well.add(post);
-        }
-        const roof = mesh(new THREE.ConeGeometry(1.4, 0.8, 4), toon('#6b3a2a'));
-        roof.position.y = 2.55;
-        roof.rotation.y = Math.PI / 4;
-        const bucket = mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.25, 8), toon('#7a5230'));
-        bucket.position.set(0, 1.4, 0);
-        well.add(roof, bucket);
+      // Poço do pack (KayKit Medieval).
+      const well = prop('kaykit-medieval/building_well_blue', { height: 2.6 });
+      if (well) {
+        well.position.set(w.x, 0, w.z);
+        group.add(well);
       }
-      well.position.set(w.x, 0, w.z);
-      group.add(well);
     }
   }
 
@@ -1484,17 +1290,7 @@ function park(k: Kit): void {
     const pool = mesh(new THREE.CircleGeometry(R - 0.05, 32), waterMat(k, '#3fb6e0'), { cast: false });
     pool.rotation.x = -Math.PI / 2;
     pool.position.y = 0.45;
-    const col = mesh(new THREE.CylinderGeometry(0.3, 0.45, 2.2, 12), stone);
-    col.position.y = 1.1;
-    const bowl1 = mesh(new THREE.CylinderGeometry(1.4, 0.4, 0.4, 20), toon('#e8e1d0'));
-    bowl1.position.y = 2.2;
-    const col2 = mesh(new THREE.CylinderGeometry(0.18, 0.25, 1, 10), stone);
-    col2.position.y = 2.8;
-    const bowl2 = mesh(new THREE.CylinderGeometry(0.75, 0.25, 0.3, 16), toon('#e8e1d0'));
-    bowl2.position.y = 3.3;
-    const ball = mesh(new THREE.SphereGeometry(0.25, 12, 8), toon('#ffd23f'));
-    ball.position.y = 3.6;
-    g.add(rimT, pool, col, bowl1, col2, bowl2, ball);
+    g.add(rimT, pool, model('extras', 'fonte_centro'));
     // Gotas: sobem do topo e caem em arco para as bacias.
     const n = 70;
     const drops = new THREE.InstancedMesh(new THREE.SphereGeometry(0.07, 6, 4), new THREE.MeshBasicMaterial({ color: '#c9f1ff', transparent: true, opacity: 0.85 }), n);
@@ -1529,35 +1325,10 @@ function park(k: Kit): void {
     const g = new THREE.Group();
     g.position.set(dt0.x, 0, dt0.z);
     const H = 17;
-    const stripe = canvasTexture(64, (ctx, s) => {
-      for (let i = 0; i < 8; i++) {
-        ctx.fillStyle = i % 2 ? '#ffffff' : '#3fa7ff';
-        ctx.fillRect(0, (i * s) / 8, s, s / 8);
-      }
-    });
-    stripe.wrapT = THREE.RepeatWrapping;
-    stripe.repeat.set(1, 4);
-    const pole = mesh(new THREE.CylinderGeometry(0.55, 0.7, H, 14), new THREE.MeshToonMaterial({ map: stripe }));
-    pole.position.y = H / 2;
-    const base = mesh(new THREE.CylinderGeometry(2.2, 2.4, 0.5, 20), toon('#ffd23f'), { receive: true });
-    base.position.y = 0.25;
-    const cap = mesh(new THREE.ConeGeometry(1.1, 1.4, 14), toon('#ff5a5f'));
-    cap.position.y = H + 0.7;
+    // Torre e assento do Blender; a lâmpada do topo pisca antes da queda.
     const lightMat = toonUnique('#fff3b0', { emissive: '#ffd23f', emissiveIntensity: 1.4 });
-    const bulb = mesh(new THREE.SphereGeometry(0.25, 8, 6), lightMat, { cast: false });
-    bulb.position.y = H + 1.5;
-    const seat = new THREE.Group();
-    const ring = mesh(new THREE.TorusGeometry(1.3, 0.28, 8, 24), toon('#ff5a5f'));
-    ring.rotation.x = Math.PI / 2;
-    seat.add(ring);
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      const chair = mesh(new THREE.BoxGeometry(0.5, 0.6, 0.35), toon(['#ffd23f', '#4cd964', '#3fa7ff', '#ff8fc8'][i % 4]!));
-      chair.position.set(Math.cos(a) * 1.55, -0.2, Math.sin(a) * 1.55);
-      chair.rotation.y = -a + Math.PI / 2;
-      seat.add(chair);
-    }
-    g.add(pole, base, cap, bulb, seat);
+    const seat = model('extras', 'torre_assento');
+    g.add(model('extras', 'torre_queda', { a: lightMat }), seat);
     group.add(g);
     let t = rng.next() * 9;
     k.updaters.push((dt, time) => {
@@ -1575,47 +1346,11 @@ function park(k: Kit): void {
   if (sw) {
     k.clearDeco(sw.x, sw.z, 4.5);
     k.claim(sw.x, sw.z, 4.5);
-    const g = new THREE.Group();
+    // Barco do Blender; o 'baloico' roda à volta do eixo, lá em cima.
+    const g = model('extras', 'barco_pirata');
     g.position.set(sw.x, 0, sw.z);
     g.rotation.y = faceNearestPath(k, sw.x, sw.z) + Math.PI / 2;
-    const P = 5.5;
-    for (const sz of [-1, 1])
-      for (const sx of [-1, 1]) {
-        const leg = mesh(new THREE.CylinderGeometry(0.16, 0.2, 6, 8), toon('#9aa3ad'));
-        leg.position.set(sx * 1.4, P / 2, sz * 1.2);
-        leg.rotation.x = sz * -0.22;
-        leg.rotation.z = sx * 0.0;
-        g.add(leg);
-      }
-    const axle = mesh(new THREE.CylinderGeometry(0.15, 0.15, 3.4, 8), toon('#5a5f68'));
-    axle.rotation.x = Math.PI / 2;
-    axle.position.y = P;
-    g.add(axle);
-    const swing = new THREE.Group();
-    swing.position.y = P;
-    const hull = mesh(new THREE.CylinderGeometry(1, 1, 4.6, 16, 1, false, Math.PI / 2, Math.PI).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), toon('#8b4a2b'));
-    hull.position.y = -3.6;
-    const deck = mesh(new THREE.BoxGeometry(4.6, 0.1, 1.9), toon('#c08a52'));
-    deck.position.y = -3.6;
-    const mast = mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.2), toon('#5a3a1e'));
-    mast.position.y = -2.5;
-    const sail = mesh(new THREE.PlaneGeometry(1.6, 1.2), toonUnique('#ffffff', { side: THREE.DoubleSide }), { cast: false });
-    sail.position.set(0, -2.3, 0.1);
-    sail.rotation.y = Math.PI / 2;
-    for (const sx of [-1, 1]) {
-      const arm = mesh(new THREE.BoxGeometry(0.14, 3.6, 0.14), toon('#9aa3ad'));
-      arm.position.set(sx * 1.2, -1.8, 0);
-      swing.add(arm);
-    }
-    // Proa e popa levantadas.
-    for (const sx of [-1, 1]) {
-      const end = mesh(new THREE.BoxGeometry(0.9, 0.9, 1.7), toon('#a35a35'));
-      end.position.set(sx * 2.2, -3.35, 0);
-      end.rotation.z = sx * 0.35;
-      swing.add(end);
-    }
-    swing.add(hull, deck, mast, sail);
-    g.add(swing);
+    const swing = g.getObjectByName('baloico')!;
     group.add(g);
     k.updaters.push((_dt, time) => (swing.rotation.z = Math.sin(time * 0.9) * 1.0));
   }
@@ -1635,11 +1370,9 @@ function park(k: Kit): void {
       const p2 = new THREE.Vector3(mx - nx * 2.3, 0, mz - nz * 2.3);
       if (k.clearance(p1.x, p1.z) > 0.2 && k.clearance(p2.x, p2.z) > 0.2) {
         for (const p of [p1, p2]) {
-          const pole = mesh(new THREE.CylinderGeometry(0.07, 0.09, 5, 8), toon('#ffffff'));
-          pole.position.set(p.x, 2.5, p.z);
-          const knob = mesh(new THREE.SphereGeometry(0.15, 8, 6), toon('#ffd23f'));
-          knob.position.set(p.x, 5.05, p.z);
-          group.add(pole, knob);
+          const pole = model('extras', 'mastro_bandeiras');
+          pole.position.set(p.x, 0, p.z);
+          group.add(pole);
         }
         pennants.push(...bunting(group, p1.clone().setY(4.8), p2.clone().setY(4.8), { sag: 0.6, gap: 0.55, size: 0.4 }));
       }
@@ -1650,24 +1383,12 @@ function park(k: Kit): void {
     const x = mx + nx * 2 * side;
     const z = mz + nz * 2 * side;
     if (k.clearance(x, z) < 0.3) return;
-    // Candeeiro de rua do pack (KayKit City); sem ele, o de globo feito à mão.
+    // Candeeiro de rua do pack (KayKit City).
     const packLamp = prop('kaykit-city/streetlight', { height: 3.8 });
-    if (packLamp) {
-      packLamp.position.set(x, 0, z);
-      packLamp.rotation.y = Math.atan2(-nz * side, nx * side); // braço (−x do modelo) por cima do caminho
-      group.add(packLamp);
-      return;
-    }
-    const lamp = new THREE.Group();
-    const post = mesh(new THREE.CylinderGeometry(0.07, 0.11, 3.2, 8), toon('#2b4a3a'));
-    post.position.y = 1.6;
-    const globe = mesh(new THREE.SphereGeometry(0.3, 12, 8), toonUnique('#fff6d8', { emissive: '#ffe9a8', emissiveIntensity: 1.2 }), { cast: false });
-    globe.position.y = 3.35;
-    const capL = mesh(new THREE.ConeGeometry(0.32, 0.25, 10), toon('#2b4a3a'));
-    capL.position.y = 3.7;
-    lamp.add(post, globe, capL);
-    lamp.position.set(x, 0, z);
-    group.add(lamp);
+    if (!packLamp) return;
+    packLamp.position.set(x, 0, z);
+    packLamp.rotation.y = Math.atan2(-nz * side, nx * side); // braço (−x do modelo) por cima do caminho
+    group.add(packLamp);
   });
   k.updaters.push((_dt, time) => swayBunting(pennants, time));
 
@@ -1789,19 +1510,11 @@ function city(k: Kit): void {
     const top = h / 2;
     const roofG = new THREE.Group();
     roofG.position.y = top;
-    const lip = toon('#4a4560');
-    for (const [x, z, w, d] of [[0, 2.05, 4.2, 0.1], [0, -2.05, 4.2, 0.1], [2.05, 0, 0.1, 4.2], [-2.05, 0, 0.1, 4.2]] as const) {
-      const p = mesh(new THREE.BoxGeometry(w, 0.35, d), lip, { cast: false });
-      p.position.set(x, 0.17, z);
-      roofG.add(p);
-    }
+    roofG.add(model('extras', 'terraco_murete'));
     const n = 1 + Math.floor(rng.next() * 3);
     for (let i = 0; i < n; i++) {
-      const ac = mesh(new THREE.BoxGeometry(0.8, 0.5, 0.6), toon('#9a9aa8'));
-      ac.position.set((rng.next() - 0.5) * 2.6, 0.25, (rng.next() - 0.5) * 2.6);
-      const fan = mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.05, 10), toon('#4a4a58'), { cast: false });
-      fan.position.y = 0.27;
-      ac.add(fan);
+      const ac = model('extras', 'ar_condicionado');
+      ac.position.set((rng.next() - 0.5) * 2.6, 0, (rng.next() - 0.5) * 2.6);
       roofG.add(ac);
     }
     if (rng.next() < 0.25) {
@@ -1812,11 +1525,9 @@ function city(k: Kit): void {
       }
     }
     if (h > 12 && rng.next() < 0.7) {
-      const ant = mesh(new THREE.CylinderGeometry(0.04, 0.06, 3, 6), toon('#c0c0c8'));
-      ant.position.set(-1, 1.5, 1);
-      const tip = mesh(new THREE.SphereGeometry(0.12, 8, 6), blink, { cast: false });
-      tip.position.set(-1, 3.05, 1);
-      roofG.add(ant, tip);
+      const ant = model('extras', 'antena', { a: blink });
+      ant.position.set(-1, 0, 1);
+      roofG.add(ant);
     }
     m.add(roofG);
   }
@@ -1839,7 +1550,7 @@ function city(k: Kit): void {
     tex.repeat.set(0.6, 1);
     const board2 = mesh(new THREE.PlaneGeometry(3.6, 1.8), toonUnique('#ffffff', { map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.9 }), { cast: false });
     board2.position.set(0, h / 2 - 2, 2.12);
-    const frame = mesh(new THREE.BoxGeometry(3.8, 2, 0.1), toon('#1a1626'), { cast: false });
+    const frame = model('extras', 'painel');
     frame.position.set(0, h / 2 - 2, 2.08);
     m.add(frame, board2);
     k.updaters.push((dt) => (tex.offset.x += dt * 0.12));
@@ -1859,12 +1570,7 @@ function city(k: Kit): void {
     const pot = new THREE.Group();
     pot.position.set(x, 0, z);
     pot.userData.deco = true;
-    const vase = mesh(new THREE.CylinderGeometry(0.42, 0.36, 0.5, 10), toon('#6e6a80'));
-    vase.position.y = 0.25;
-    const soil = mesh(new THREE.CircleGeometry(0.36, 10), toon('#3a2a1a'), { cast: false });
-    soil.rotation.x = -Math.PI / 2;
-    soil.position.y = 0.51;
-    pot.add(vase, soil);
+    pot.add(model('extras', 'vaso'));
     const tr = pickProp(PROPS.trees.slice(0, 5), rng.next(), { height: 2.5 });
     if (tr) {
       tr.position.y = 0.5;
@@ -1914,29 +1620,14 @@ function city(k: Kit): void {
       if (isBld && Math.hypot(o.position.x - p.x, o.position.z - p.z) < 3.3 && (pillar || new THREE.Box3().setFromObject(o).max.y > Y - 1)) group.remove(o);
     }
     if (!pillar) continue;
-    const pil = mesh(new THREE.CylinderGeometry(0.35, 0.5, Y, 10), toon('#6e6a80'));
-    pil.position.set(p.x, Y / 2 - 0.4, p.z);
+    const pil = model('extras', 'pilar_monorail');
+    pil.position.set(p.x, 0, p.z);
     group.add(pil);
   }
   const train = new THREE.Group();
   const cars: THREE.Group[] = [];
-  const winTex = canvasTexture(64, (ctx, s) => {
-    ctx.fillStyle = '#f2f2ff';
-    ctx.fillRect(0, 0, s, s);
-    ctx.fillStyle = '#3fd0ff';
-    ctx.fillRect(0, s * 0.62, s, s * 0.14);
-    ctx.fillStyle = '#ffe9a8';
-    for (let x = 4; x < s; x += 16) ctx.fillRect(x, s * 0.2, 10, s * 0.3);
-  });
   for (let i = 0; i < 4; i++) {
-    const c = new THREE.Group();
-    const body = mesh(new THREE.BoxGeometry(1.5, 1.3, 3.2), toonUnique('#ffffff', { map: winTex, emissive: '#ffffff', emissiveMap: winTex, emissiveIntensity: 0.35 }));
-    body.position.y = 1.05;
-    const nose = mesh(new THREE.SphereGeometry(0.75, 10, 8), toon('#f2f2ff'));
-    nose.scale.set(1, 0.85, 0.7);
-    nose.position.set(0, 1.05, 1.6);
-    c.add(body);
-    if (i === 0) c.add(nose);
+    const c = model('extras', i === 0 ? 'carruagem_frente' : 'carruagem');
     train.add(c);
     cars.push(c);
   }
