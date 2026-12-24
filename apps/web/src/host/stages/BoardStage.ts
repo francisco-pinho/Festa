@@ -517,7 +517,7 @@ export class BoardStage implements Stage {
       d.dispose();
     }
     roll.dice = [];
-    roll.label = textSprite(String(total), { height: 1, color: '#ffffff', stroke: '#2f7dff' });
+    roll.label = textSprite(String(total), { height: 1, color: '#ffffff', stroke: '#2f7dff', number: true });
     roll.label.position.copy(to);
     this.scene.add(roll.label);
   }
@@ -551,7 +551,7 @@ export class BoardStage implements Stage {
       this.stepSprite = null;
     }
     if (value === null) return;
-    this.stepSprite = textSprite(String(value), { height: 1.3, color: '#ffffff', stroke: '#2f7dff' });
+    this.stepSprite = textSprite(String(value), { height: 1.3, color: '#ffffff', stroke: '#2f7dff', number: true });
     this.stepSprite.position.y = HEAD_Y + 0.7;
     this.token(id).root.add(this.stepSprite);
   }
@@ -560,7 +560,7 @@ export class BoardStage implements Stage {
 
   floatText(id: string, text: string, color = '#ffffff', stroke = '#1b1033'): void {
     const root = this.token(id).root;
-    const sprite = textSprite(text, { height: 0.9, color, stroke });
+    const sprite = textSprite(text, { height: 0.9, color, stroke, number: true });
     sprite.position.set(root.position.x, root.position.y + HEAD_Y + 0.3, root.position.z);
     this.scene.add(sprite);
     this.floaters.push({ sprite, life: 1.4, vy: 1.4 });
@@ -1399,7 +1399,7 @@ export class BoardStage implements Stage {
   }
 
   private floatTextAt(text: string, x: number, z: number): void {
-    const sprite = textSprite(text, { height: 1.2 });
+    const sprite = textSprite(text, { height: 1.2, number: true });
     sprite.position.set(x, 2.5, z);
     this.scene.add(sprite);
     this.floaters.push({ sprite, life: 1.2, vy: 1.2 });

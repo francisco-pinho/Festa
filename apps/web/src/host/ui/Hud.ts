@@ -4,6 +4,7 @@
  */
 import { sound } from '../audio/Sound';
 import '@fontsource-variable/fredoka';
+import '@fontsource/lilita-one/latin-400.css';
 import '../../common/theme.css';
 import './ui.css';
 import type { Engine } from '../three/Engine';

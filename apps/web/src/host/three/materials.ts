@@ -109,8 +109,18 @@ export function canvasTexture(size: number, draw: (ctx: CanvasRenderingContext2D
 
 // Igual a --font em common/theme.css (a fonte carrega antes de se desenhar texto: ver host/main.ts).
 export const FONT = "'Fredoka Variable', 'Trebuchet MS', system-ui, sans-serif";
+/** Letra gorda dos números grandes do tabuleiro (casas a andar, moedas). Só existe no peso 400. */
+export const NUMBER_FONT = `'Lilita One', ${FONT}`;
 /** Contorno do texto 3D: --ink em common/theme.css. */
 const INK = '#0a0f2a';
+
+/** Lê a textura num nível de mipmap mais fino: sem isto o texto reduzido no ecrã fica mole. */
+const sharpenMap: THREE.Material['onBeforeCompile'] = (shader) => {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <map_fragment>',
+    THREE.ShaderChunk.map_fragment.replace('texture2D( map, vMapUv )', 'texture2D( map, vMapUv, -0.75 )'),
+  );
+};
 
 /** Texto 3D que está sempre virado para a câmara. */
 export function textSprite(
@@ -118,35 +128,54 @@ export function textSprite(
   /**
    * `inWorld`: placa do cenário (casas, túneis, lojas…). Fica escondida atrás do que estiver à
    * frente (dados, personagens), em vez de se desenhar sempre por cima de tudo.
+   *
+   * `number`: números em destaque, com a NUMBER_FONT, contorno duplo, degradé e mais resolução.
    */
-  opts: { color?: string; stroke?: string; height?: number; bold?: boolean; inWorld?: boolean } = {},
+  opts: { color?: string; stroke?: string; height?: number; bold?: boolean; inWorld?: boolean; number?: boolean } = {},
 ): THREE.Sprite {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d')!;
-  const fontPx = 96;
-  const font = `${opts.bold === false ? '' : 'bold '}${fontPx}px ${FONT}`;
+  const fontPx = opts.number ? 288 : 96;
+  // Margens e contornos foram afinados para letra de 96 px.
+  const u = fontPx / 96;
+  const font = opts.number ? `${fontPx}px ${NUMBER_FONT}` : `${opts.bold === false ? '' : 'bold '}${fontPx}px ${FONT}`;
   ctx.font = font;
   // Emojis conhecidos são desenhados como ícones (sem emojis no ecrã).
   const parts = splitRich(text);
   const iconSize = fontPx * 1.08;
-  const widthOf = (p: { text?: string; icon?: string }) => (p.icon ? iconSize + 6 : ctx.measureText(p.text ?? '').width);
-  const w = Math.ceil(parts.reduce((s, p) => s + widthOf(p), 0)) + 40;
+  const widthOf = (p: { text?: string; icon?: string }) => (p.icon ? iconSize + 6 * u : ctx.measureText(p.text ?? '').width);
+  const w = Math.ceil(parts.reduce((s, p) => s + widthOf(p), 0)) + 40 * u;
   canvas.width = w;
-  canvas.height = fontPx + 40;
+  canvas.height = fontPx + 40 * u;
   ctx.font = font;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
-  ctx.lineWidth = 14;
-  let x = 20;
+  let x = 20 * u;
   const cy = canvas.height / 2;
+  const color = opts.color ?? '#ffffff';
+  let fill: string | CanvasGradient = color;
+  if (opts.number) {
+    // Brilho em cima, cor cheia em baixo.
+    fill = ctx.createLinearGradient(0, cy - fontPx * 0.36, 0, cy + fontPx * 0.36);
+    fill.addColorStop(0, '#ffffff');
+    fill.addColorStop(0.55, color);
+    fill.addColorStop(1, color);
+  }
   for (const p of parts) {
     if (p.icon) {
-      drawIcon(ctx, p.icon, x + 3, cy - iconSize / 2, iconSize);
+      drawIcon(ctx, p.icon, x + 3 * u, cy - iconSize / 2, iconSize);
     } else if (p.text) {
+      if (opts.number) {
+        // Contorno escuro por fora, um pouco descaído: dá volume e separa do cenário.
+        ctx.lineWidth = 26 * u;
+        ctx.strokeStyle = INK;
+        ctx.strokeText(p.text, x, cy + 4 * u);
+      }
+      ctx.lineWidth = 14 * u;
       ctx.strokeStyle = opts.stroke ?? INK;
       ctx.strokeText(p.text, x, cy);
-      ctx.fillStyle = opts.color ?? '#ffffff';
+      ctx.fillStyle = fill;
       ctx.fillText(p.text, x, cy);
     }
     x += widthOf(p);
@@ -154,6 +183,7 @@ export function textSprite(
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: !!opts.inWorld, depthWrite: false, transparent: true }));
+  if (opts.number) sprite.material.onBeforeCompile = sharpenMap;
   const h = opts.height ?? 1;
   sprite.scale.set((h * canvas.width) / canvas.height, h, 1);
   sprite.renderOrder = opts.inWorld ? 1 : 10;
@@ -211,7 +241,7 @@ export class TextPlate {
       const lineH = ((h - pad * 2) * (l.size ?? 1)) / total;
       const parts = splitRich(l.text);
       const widthAt = (px: number) => {
-        ctx.font = `bold ${px}px ${FONT}`;
+        ctx.font = `${px}px ${NUMBER_FONT}`;
         return parts.reduce((s, p) => s + (p.icon ? px * 1.1 : ctx.measureText(p.text ?? '').width), 0);
       };
       let px = lineH * 0.84;

@@ -15,7 +15,7 @@ import { loading } from './ui/loading';
 import { sound } from './audio/Sound';
 import { narrator } from './audio/Narrator';
 import { ScreenShare } from './ScreenShare';
-import { FONT } from './three/materials';
+import { FONT, NUMBER_FONT } from './three/materials';
 import { prepareSurfaces } from './three/surfaces';
 
 const engine = new Engine(document.getElementById('game')!);
@@ -100,6 +100,7 @@ progress();
 const ready = Promise.all([
   // O texto 3D é desenhado em canvas uma só vez: a fonte tem de estar carregada antes.
   document.fonts.load(`bold 96px ${FONT}`).catch(() => {}),
+  document.fonts.load(`96px ${NUMBER_FONT}`).catch(() => {}),
   loadCharacterAssets((done, total) => {
     chars = done;
     charsTotal = total;

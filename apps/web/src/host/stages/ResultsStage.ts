@@ -90,7 +90,7 @@ export class ResultsStage implements Stage {
         this.coins.push({ m, from: new THREE.Vector3(x + (Math.random() - 0.5) * 1.2, h + 6, (Math.random() - 0.5) * 0.6), to: new THREE.Vector3(x, h + 1.3, 0), t: 0, delay: 1 + c * 0.12 + i * 0.15 });
       }
       // Total por cima (aparece depois das moedas).
-      const tot = textSprite(e.gained ? `+${e.gained} 🪙 → ${e.total}` : `🪙 ${e.total}`, { height: 0.45, color: e.gained ? '#ffd23f' : '#d9dde3', stroke: '#1d1433' });
+      const tot = textSprite(e.gained ? `+${e.gained} 🪙 → ${e.total}` : `🪙 ${e.total}`, { height: 0.45, color: e.gained ? '#ffd23f' : '#d9dde3', stroke: '#1d1433', number: true });
       tot.position.set(x, h + 3.3 + lift, 0);
       tot.visible = false;
       tot.userData.showAt = 1.2 + Math.min(12, e.gained) * 0.12 + i * 0.15 + 0.4;

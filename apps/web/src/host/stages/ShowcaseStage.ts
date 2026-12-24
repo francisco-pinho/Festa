@@ -424,7 +424,7 @@ export class ShowcaseStage implements Stage {
         });
         if (m.t >= MERGE_TIME) {
           this.dropDice(roll);
-          const sprite = textSprite(String(m.total), { height: 1.15, color: '#ffd23f' });
+          const sprite = textSprite(String(m.total), { height: 1.15, color: '#ffd23f', number: true });
           sprite.position.copy(m.to);
           roll.number = { sprite, base: sprite.scale.clone(), t: 0 };
           sprite.scale.multiplyScalar(0.01);
