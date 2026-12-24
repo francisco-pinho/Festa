@@ -13,6 +13,7 @@ import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { themeScenery } from './scenery';
 import { rankBy } from './rank';
 import { surface } from '../three/surfaces';
+import { kit, model } from '../three/props';
 
 const HX = 9;
 const HZ = 6;
@@ -23,31 +24,14 @@ const SAFE = 1;
 
 interface Car {
   a: Actor;
-  balloons: THREE.Mesh[];
+  balloons: THREE.Object3D[];
   safe: number;
 }
 
-function carModel(color: string): { car: THREE.Group; balloons: THREE.Mesh[] } {
-  const car = new THREE.Group();
-  const body = mesh(new THREE.BoxGeometry(1.4, 0.45, 1.8), toon(color));
-  body.position.y = 0.4;
-  const seatBack = mesh(new THREE.BoxGeometry(1.1, 0.6, 0.2), toon(color));
-  seatBack.position.set(0, 0.85, -0.7);
-  const bumper = mesh(new THREE.TorusGeometry(1.0, 0.16, 8, 24), toon('#2b2733'));
-  bumper.rotation.x = Math.PI / 2;
-  bumper.scale.set(0.82, 1.05, 1);
-  bumper.position.y = 0.25;
-  const pole = mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.4, 6), toon('#c0c8d0'), { cast: false });
-  pole.position.set(0, 1.4, -0.8);
-  car.add(body, seatBack, bumper, pole);
-  const balloons: THREE.Mesh[] = [];
-  for (let i = 0; i < BALLOONS; i++) {
-    const b = mesh(new THREE.SphereGeometry(0.28, 12, 10), toonUnique(color, { emissive: color, emissiveIntensity: 0.15 }));
-    b.scale.y = 1.2;
-    b.position.set((i - 1) * 0.42, 2.15 + (i === 1 ? 0.25 : 0), -0.8);
-    car.add(b);
-    balloons.push(b);
-  }
+function carModel(color: string): { car: THREE.Group; balloons: THREE.Object3D[] } {
+  // Carrinho com BALLOONS (3) balões: balao_0, balao_1, balao_2 (blender/modelos/carrinhos.py).
+  const car = model('carrinhos', 'carrinho', { a: toon(color), b: toonUnique(color, { emissive: color, emissiveIntensity: 0.15 }) });
+  const balloons = Array.from({ length: BALLOONS }, (_, i) => car.getObjectByName(`balao_${i}`)!);
   return { car, balloons };
 }
 
@@ -68,17 +52,8 @@ class BumperCarsRun extends ArenaMinigame {
       stripe.position.set(x, 0.01, 0);
       this.scene.add(stripe);
     }
-    const rail = surface('rubber', '#ffd23f');
-    for (const [w, d, x, z] of [
-      [HX * 2 + 1.4, 0.4, 0, HZ + 0.5],
-      [HX * 2 + 1.4, 0.4, 0, -HZ - 0.5],
-      [0.4, HZ * 2 + 1, HX + 0.5, 0],
-      [0.4, HZ * 2 + 1, -HX - 0.5, 0],
-    ] as const) {
-      const r = mesh(new THREE.BoxGeometry(w, 0.6, d), rail);
-      r.position.set(x, 0.3, z);
-      this.scene.add(r);
-    }
+    // Barreira de borracha à volta (feita para HX × HZ).
+    this.scene.add(model('carrinhos', 'barreira'));
     themeScenery(this.scene, ctx.rng, ctx.theme, HX + 3);
     this.spawnActors(5, () => ({ radius: 0.95, speed: 7.5, mass: 1.4 }));
     for (const a of this.actors) {
@@ -256,5 +231,6 @@ export const BumperCars: MinigameDef = {
   controls: '🕹️ Conduzir · Ⓐ Turbo',
   stick: true,
   buttons: [{ id: 'a', label: 'Turbo' }],
+  props: [kit('carrinhos')],
   create: (ctx) => new BumperCarsRun(ctx),
 };

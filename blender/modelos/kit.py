@@ -441,6 +441,39 @@ def noise(o, amp, freq=3.0, seed=0, keep_bottom=False):
     return o
 
 
+FONT = os.path.join(HERE, 'fontes', 'fredoka-bold.ttf')
+_font = None
+
+
+def text3d(name, body, size, depth, mat, at=(0, 0, 0), rot=(0, 0, 0), align='CENTER', bevel=0.0):
+    """Texto em relevo (letra Fredoka, a do jogo), de pé no plano xy do jogo e virado para +z."""
+    global _font
+    if _font is None:
+        _font = bpy.data.fonts.load(FONT)
+    cu = bpy.data.curves.new(name, 'FONT')
+    cu.body = body
+    cu.font = _font
+    cu.size = size
+    cu.extrude = depth / 2
+    cu.bevel_depth = bevel
+    cu.align_x = align
+    cu.align_y = 'CENTER'
+    cu.resolution_u = 4
+    tmp = bpy.data.objects.new(name + '_txt', cu)
+    bpy.context.scene.collection.objects.link(tmp)
+    deps = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(tmp.evaluated_get(deps))
+    bpy.data.objects.remove(tmp, do_unlink=True)
+    bpy.data.curves.remove(cu)
+    # O texto do Blender fica deitado (xy) a olhar para +z do Blender: põe-se de pé, virado para +z do jogo.
+    me.transform(Matrix.Rotation(PI / 2, 4, 'X'))
+    o = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(o)
+    if mat is not None:
+        me.materials.append(mat)
+    return place(o, at, rot)
+
+
 # ── Modelos ────────────────────────────────────────────
 
 _models = []

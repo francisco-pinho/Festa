@@ -6,11 +6,11 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { disposeObject, mesh, toon } from '../three/materials';
+import { disposeObject } from '../three/materials';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { rankBy } from './rank';
-import { surface } from '../three/surfaces';
+import { kit, model } from '../three/props';
 
 type Kind = 'patty' | 'cheese' | 'lettuce' | 'tomato' | 'onion';
 const KINDS: Kind[] = ['patty', 'cheese', 'lettuce', 'tomato', 'patty', 'onion'];
@@ -22,21 +22,11 @@ const FALL = 9;
 
 const THICK: Record<Kind, number> = { patty: 0.17, cheese: 0.06, lettuce: 0.07, tomato: 0.08, onion: 0.07 };
 
+/** Modelos de blender/modelos/hamburgueres.py (com a origem em baixo e a espessura THICK). */
+const MODEL: Record<Kind, string> = { patty: 'carne', cheese: 'queijo', lettuce: 'alface', tomato: 'tomate', onion: 'cebola' };
+
 function ingredient(kind: Kind): THREE.Group {
-  const g = new THREE.Group();
-  const h = THICK[kind];
-  let m: THREE.Mesh;
-  if (kind === 'cheese') {
-    m = mesh(new THREE.BoxGeometry(R * 1.6, h, R * 1.6), toon('#ffd23f'));
-    m.rotation.y = Math.PI / 4;
-  } else if (kind === 'lettuce') m = mesh(new THREE.CylinderGeometry(R * 1.15, R * 1.1, h, 10), toon('#4fb548'));
-  else if (kind === 'tomato') m = mesh(new THREE.CylinderGeometry(R * 0.9, R * 0.9, h, 16), toon('#e8333c'));
-  else if (kind === 'onion') m = mesh(new THREE.TorusGeometry(R * 0.75, h / 2, 6, 18), toon('#f0e6ff'));
-  else m = mesh(new THREE.CylinderGeometry(R * 1.02, R * 1.02, h, 16), toon('#6b3a1f'));
-  if (kind === 'onion') m.rotation.x = Math.PI / 2;
-  m.position.y = h / 2;
-  g.add(m);
-  return g;
+  return model('hamburgueres', MODEL[kind]);
 }
 
 interface Layer {
@@ -73,13 +63,11 @@ class BurgerStackRun extends RowMinigame {
     this.cooks = this.row.map((r) => {
       r.model.root.position.z = -1.1;
       // Mesa com prato e o pão de baixo.
-      const table = mesh(new THREE.BoxGeometry(1.8, TABLE_Y, 1.2), surface('wood', '#b8743f'), { receive: true });
-      table.position.set(r.x, TABLE_Y / 2, 0.4);
-      const plate = mesh(new THREE.CylinderGeometry(R * 1.5, R * 1.3, 0.06, 20), toon('#f4f1ea'));
-      plate.position.set(r.x, TABLE_Y + 0.03, 0.4);
-      const bun = mesh(new THREE.CylinderGeometry(R * 1.05, R, 0.18, 18), toon('#d9933f'));
-      bun.position.set(r.x, TABLE_Y + 0.15, 0.4);
-      this.scene.add(table, plate, bun);
+      const table = model('hamburgueres', 'mesa');
+      table.position.set(r.x, 0, 0.4);
+      const plate = model('hamburgueres', 'prato');
+      plate.position.set(r.x, TABLE_Y, 0.4);
+      this.scene.add(table, plate);
       const c: Cook = { r, layers: [], top: TABLE_Y + 0.24, topX: 0, hold: null, holdKind: 'patty', phase: ctx.rng.next() * 6, speed: 2.2, drop: null, wait: 0, next: 0, botAim: 0 };
       this.newIngredient(c);
       return c;
@@ -217,5 +205,6 @@ export const BurgerStack: MinigameDef = {
   controls: 'Ⓐ Largar o ingrediente',
   stick: false,
   buttons: [{ id: 'a', label: 'Largar' }],
+  props: [kit('hamburgueres')],
   create: (ctx) => new BurgerStackRun(ctx),
 };

@@ -6,7 +6,8 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { disposeObject, mesh, toon, toonUnique } from '../three/materials';
+import { disposeObject, mesh } from '../three/materials';
+import { kit, model } from '../three/props';
 import { ArenaMinigame, type Actor } from './ArenaMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { themeScenery } from './scenery';
@@ -34,30 +35,10 @@ interface Note {
   vy: number;
 }
 
-/** Colcheia: cabeça oval, haste e bandeirinha. */
+/** Colcheia: cabeça oval, haste e bandeirinha (a má tem espinhos). Modelos de blender/modelos/notas.py. */
 function noteModel(kind: Kind): THREE.Group {
-  const g = new THREE.Group();
-  const color = kind === 'good' ? '#ffd23f' : kind === 'big' ? '#4cd964' : '#5b3a8a';
-  const mat = toonUnique(color, { emissive: kind === 'bad' ? '#ff2a5a' : color, emissiveIntensity: kind === 'bad' ? 0.35 : 0.25 });
-  const head = mesh(new THREE.SphereGeometry(0.32, 14, 10), mat);
-  head.scale.set(1.25, 0.9, 0.9);
-  head.rotation.z = 0.35;
-  const stem = mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.1, 8), mat);
-  stem.position.set(0.33, 0.55, 0);
-  const flag = mesh(new THREE.BoxGeometry(0.38, 0.12, 0.08), mat);
-  flag.position.set(0.5, 0.95, 0);
-  flag.rotation.z = -0.6;
-  g.add(head, stem, flag);
+  const g = model('notas', kind === 'good' ? 'nota_boa' : kind === 'big' ? 'nota_grande' : 'nota_ma');
   if (kind === 'big') g.scale.setScalar(1.5);
-  if (kind === 'bad') {
-    for (let i = 0; i < 5; i++) {
-      const spike = mesh(new THREE.ConeGeometry(0.07, 0.25, 5), toon('#2b2733'));
-      const a = (i / 5) * Math.PI * 2;
-      spike.position.set(Math.cos(a) * 0.38, Math.sin(a) * 0.3, 0);
-      spike.rotation.z = a - Math.PI / 2;
-      g.add(spike);
-    }
-  }
   return g;
 }
 
@@ -75,15 +56,8 @@ class CatchyTunesRun extends ArenaMinigame {
     const stage = mesh(stageGeo, slab(stageGeo, surface('planks', '#f4f1ea', { detail: 0.7 }), surface('paint', '#f4f1ea')), { receive: true, cast: false });
     stage.position.y = -0.5;
     this.scene.add(stage);
-    const keys = 56;
-    for (let i = 0; i < keys; i++) {
-      const a = (i / keys) * Math.PI * 2;
-      const black = [1, 3, 6, 8, 10].includes(i % 12);
-      const key = mesh(new THREE.BoxGeometry(0.5, black ? 0.5 : 0.3, 1), toon(black ? '#1b1033' : '#ffffff'));
-      key.position.set(Math.cos(a) * (R + 1.2), black ? 0.05 : -0.05, Math.sin(a) * (R + 1.2));
-      key.rotation.y = -a;
-      this.scene.add(key);
-    }
+    // 56 teclas em círculo (raio R + 1.2), num só modelo.
+    this.scene.add(model('notas', 'teclado'));
     themeScenery(this.scene, ctx.rng, ctx.theme, R + 2.5);
     this.spawnActors(5);
     for (const a of this.actors) this.points.set(a.seat.id, 0);
@@ -233,5 +207,6 @@ export const CatchyTunes: MinigameDef = {
   controls: '🕹️ Correr · Ⓐ Arranque',
   stick: true,
   buttons: [{ id: 'a', label: 'Arranque' }],
+  props: [kit('notas')],
   create: (ctx) => new CatchyTunesRun(ctx),
 };

@@ -7,7 +7,7 @@
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
 import type { ButtonId } from '@festa/shared';
-import { mesh, toon, toonUnique } from '../three/materials';
+import { kit, model } from '../three/props';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { rankBy } from './rank';
@@ -36,9 +36,10 @@ interface Rock {
   lane: number;
   col: number;
   y: number;
-  m: THREE.Mesh;
+  m: THREE.Object3D;
   warn: number;
-  marker: THREE.Mesh;
+  marker: THREE.Object3D;
+  markerMat: THREE.MeshBasicMaterial;
 }
 
 class ClimbRun extends RowMinigame {
@@ -47,40 +48,37 @@ class ClimbRun extends RowMinigame {
   private readonly rocks: Rock[] = [];
   private next = 1.5;
   private winner: Climber | null = null;
-  private readonly rockGeo = new THREE.DodecahedronGeometry(0.38, 0);
   private readonly rockMat = surface('rock', '#7a6a5a', { local: true });
-  private readonly markerGeo = new THREE.BoxGeometry(0.5, 0.18, 0.1);
   private camY = 3;
 
   constructor(ctx: MinigameContext) {
     super(ctx, { spacing: LANE, decor: false });
     const width = this.row.length * LANE + 1;
     // Parede com presas coloridas e uma faixa clara a separar as pistas.
-    const wall = mesh(new THREE.BoxGeometry(width, TOP + 3, 0.6), surface('rock', '#b9a48a'), { receive: true });
-    wall.position.set(0, (TOP + 3) / 2, WALL_Z - 0.3);
+    // Modelos de blender/modelos/escalada.py: a parede e o beiral têm 1 m e esticam-se.
+    const wall = model('escalada', 'parede');
+    wall.scale.x = width;
+    wall.position.set(0, 0, WALL_Z);
     this.scene.add(wall);
-    const holdColors = ['#ff3b5c', '#2f7dff', '#ffd23f', '#25c26b', '#ff8a3a', '#7a3fd1'];
-    for (let i = 0; i < width * TOP * 0.7; i++) {
-      const hold = mesh(new THREE.SphereGeometry(0.09 + ctx.rng.next() * 0.06, 6, 5), toon(ctx.rng.pick(holdColors)), { cast: false });
-      hold.scale.z = 0.5;
-      hold.position.set((ctx.rng.next() - 0.5) * width, 0.3 + ctx.rng.next() * TOP, WALL_Z);
-      this.scene.add(hold);
+    for (const r of this.row) {
+      const holds = model('escalada', 'presas');
+      holds.position.set(r.x, 0, WALL_Z);
+      this.scene.add(holds);
     }
     for (let i = 1; i < this.row.length; i++) {
-      const line = mesh(new THREE.BoxGeometry(0.06, TOP + 3, 0.05), toon('#e8dcc8'), { cast: false });
-      line.position.set((i - this.row.length / 2) * LANE, (TOP + 3) / 2, WALL_Z + 0.02);
+      const line = model('escalada', 'risca');
+      line.position.set((i - this.row.length / 2) * LANE, 0, WALL_Z + 0.02);
       this.scene.add(line);
     }
     // Topo: beiral com bandeirinhas.
-    const ledge = mesh(new THREE.BoxGeometry(width, 0.3, 1.4), surface('wood', '#8a6a4a'));
+    const ledge = model('escalada', 'beiral');
+    ledge.scale.x = width;
     ledge.position.set(0, TOP + 0.15, WALL_Z + 0.2);
     this.scene.add(ledge);
     for (const r of this.row) {
-      const flag = mesh(new THREE.BoxGeometry(0.5, 0.35, 0.04), toonUnique('#ffd23f'), { cast: false });
-      flag.position.set(r.x, TOP + 1.2, WALL_Z + 0.3);
-      const pole = mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.2, 6), toon('#ffffff'));
-      pole.position.set(r.x - 0.25, TOP + 0.9, WALL_Z + 0.3);
-      this.scene.add(flag, pole);
+      const flag = model('escalada', 'bandeira');
+      flag.position.set(r.x - 0.25, TOP + 0.3, WALL_Z + 0.3);
+      this.scene.add(flag);
       r.model.faceYaw(Math.PI, true);
       r.model.setAnim('catch');
     }
@@ -129,13 +127,14 @@ class ClimbRun extends RowMinigame {
     // A mesma pedra (mesma coluna, mesmo tempo) em todas as pistas: é justo para todos.
     const col = this.ctx.rng.int(0, 2);
     this.climbers.forEach((c, lane) => {
-      const marker = new THREE.Mesh(this.markerGeo, new THREE.MeshBasicMaterial({ color: '#ff3b5c', transparent: true, opacity: 0.9 }));
+      const markerMat = new THREE.MeshBasicMaterial({ color: '#ff3b5c', transparent: true, opacity: 0.9 });
+      const marker = model('escalada', 'aviso', { a: markerMat });
       marker.position.set(c.r.x + COLS[col]!, TOP - 0.2, WALL_Z + 0.1);
-      const m = new THREE.Mesh(this.rockGeo, this.rockMat);
+      const m = model('escalada', 'pedra', { a: this.rockMat });
       m.position.set(c.r.x + COLS[col]!, TOP + 1, WALL_Z + 0.35);
       m.visible = false;
       this.scene.add(marker, m);
-      this.rocks.push({ lane, col, y: TOP + 1, m, warn: WARN, marker });
+      this.rocks.push({ lane, col, y: TOP + 1, m, warn: WARN, marker, markerMat });
     });
     const pace = Math.min(1, this.elapsed / this.duration);
     this.next = (1.7 - pace * 0.9) * (0.7 + this.ctx.rng.next() * 0.6);
@@ -185,10 +184,10 @@ class ClimbRun extends RowMinigame {
       const k = this.rocks[i]!;
       if (k.warn > 0) {
         k.warn -= dt;
-        (k.marker.material as THREE.MeshBasicMaterial).opacity = 0.4 + Math.abs(Math.sin(this.elapsed * 14)) * 0.6;
+        k.markerMat.opacity = 0.4 + Math.abs(Math.sin(this.elapsed * 14)) * 0.6;
         if (k.warn <= 0) {
           this.scene.remove(k.marker);
-          (k.marker.material as THREE.Material).dispose();
+          k.markerMat.dispose();
           k.m.visible = true;
         }
         continue;
@@ -229,11 +228,6 @@ class ClimbRun extends RowMinigame {
     this.placeCamera(Math.min(1, dt * 2.5));
   }
 
-  override dispose(): void {
-    this.rockGeo.dispose();
-    this.markerGeo.dispose();
-    super.dispose();
-  }
 }
 
 export const Climb: MinigameDef = {
@@ -245,5 +239,6 @@ export const Climb: MinigameDef = {
   stick: 'dpad',
   shake: true,
   buttons: [{ id: 'a', label: 'Subir' }],
+  props: [kit('escalada')],
   create: (ctx) => new ClimbRun(ctx),
 };

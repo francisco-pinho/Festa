@@ -6,10 +6,9 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { canvasTexture, FONT, mesh, toon, toonUnique } from '../three/materials';
 import { DuelMinigame, type Duelist } from './DuelMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
-import { surface } from '../three/surfaces';
+import { kit, model } from '../three/props';
 
 const LIVES = 3;
 const R = 4.2;
@@ -38,42 +37,10 @@ class ClockHopRun extends DuelMinigame {
 
   constructor(ctx: MinigameContext) {
     super(ctx, { ground: '#44903a', spacing: 2.6, faceCamera: true, scenery: { radius: R + 2, count: 28 } });
-    // Mostrador: disco com os números e os traços das horas.
-    const face = mesh(
-      new THREE.CylinderGeometry(R + 0.4, R + 0.6, 0.3, 48),
-      new THREE.MeshToonMaterial({
-        map: canvasTexture(512, (c, s) => {
-          c.fillStyle = '#fff8e8';
-          c.fillRect(0, 0, s, s);
-          c.translate(s / 2, s / 2);
-          c.fillStyle = '#2b1d3a';
-          c.font = `bold 44px ${FONT}`;
-          c.textAlign = 'center';
-          c.textBaseline = 'middle';
-          for (let h = 1; h <= 12; h++) {
-            const a = (h / 12) * Math.PI * 2 - Math.PI / 2;
-            c.fillText(String(h), Math.cos(a) * s * 0.4, Math.sin(a) * s * 0.4);
-            c.fillRect(Math.cos(a) * s * 0.47 - 4, Math.sin(a) * s * 0.47 - 4, 8, 8);
-          }
-        }),
-      }),
-      { receive: true },
-    );
-    face.position.y = 0.15;
-    this.scene.add(face);
-    const rim = mesh(new THREE.TorusGeometry(R + 0.5, 0.18, 8, 48), surface('metal', '#c9a227', { metal: 0.8 }));
-    rim.rotation.x = Math.PI / 2;
-    rim.position.y = 0.3;
-    this.scene.add(rim);
-    // Ponteiro: barra vermelha do centro até à borda, à altura dos tornozelos, com o pino ao meio.
-    const bar = mesh(new THREE.BoxGeometry(R, 0.28, 0.32), toonUnique('#ff3b5c'));
-    bar.position.set(R / 2, 0.5, 0);
-    const tip = mesh(new THREE.ConeGeometry(0.3, 0.6, 4), toonUnique('#ff3b5c'));
-    tip.rotation.z = -Math.PI / 2;
-    tip.position.set(R + 0.1, 0.5, 0);
-    const pin = mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.6, 16), toon('#c9a227'));
-    pin.position.y = 0.45;
-    this.hand.add(bar, tip, pin);
+    // Mostrador com os números e os traços das horas, e o ponteiro (blender/modelos/relogio.py):
+    // barra vermelha do centro até à borda, à altura dos tornozelos, com o pino ao meio.
+    this.scene.add(model('relogio', 'mostrador'));
+    this.hand.add(model('relogio', 'ponteiro'));
     this.scene.add(this.hand);
     // Os dois em lados opostos do mostrador.
     this.duelists.forEach((d, i) => {
@@ -169,5 +136,6 @@ export const ClockHop: MinigameDef = {
   controls: 'Ⓐ Saltar',
   stick: false,
   buttons: [{ id: 'a', label: 'Saltar' }],
+  props: [kit('relogio')],
   create: (ctx) => new ClockHopRun(ctx),
 };

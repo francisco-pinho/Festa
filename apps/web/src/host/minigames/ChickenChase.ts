@@ -6,44 +6,18 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { mesh, toon, toonUnique } from '../three/materials';
+import { mesh } from '../three/materials';
 import { ArenaMinigame, type Actor } from './ArenaMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { themeScenery, themeSlab } from './scenery';
-import { surface } from '../three/surfaces';
+import { kit, model } from '../three/props';
 
 const R = 8;
 const CATCH = 0.95;
 
-/** Galinha de desenho animado: corpo branco, crista e barbela vermelhas, bico e patas amarelas. */
+/** Galinha de desenho animado (blender/modelos/galinha.py); as patas («leg») mexem ao correr. */
 function chicken(): THREE.Group {
-  const g = new THREE.Group();
-  const white = toon('#fbfaf5');
-  const body = mesh(new THREE.SphereGeometry(0.42, 14, 12), white);
-  body.scale.set(1, 0.85, 1.2);
-  body.position.y = 0.55;
-  const head = mesh(new THREE.SphereGeometry(0.22, 12, 10), white);
-  head.position.set(0, 0.95, 0.38);
-  const comb = mesh(new THREE.BoxGeometry(0.06, 0.16, 0.22), toonUnique('#e8333c'));
-  comb.position.set(0, 1.18, 0.38);
-  const wattle = mesh(new THREE.SphereGeometry(0.06, 8, 6), toonUnique('#e8333c'));
-  wattle.position.set(0, 0.8, 0.55);
-  const beak = mesh(new THREE.ConeGeometry(0.07, 0.18, 6), toon('#ffb21e'));
-  beak.rotation.x = Math.PI / 2;
-  beak.position.set(0, 0.93, 0.62);
-  const tail = mesh(new THREE.ConeGeometry(0.18, 0.35, 6), white);
-  tail.rotation.x = -0.9;
-  tail.position.set(0, 0.75, -0.5);
-  g.add(body, head, comb, wattle, beak, tail);
-  for (const side of [-1, 1]) {
-    const eye = mesh(new THREE.SphereGeometry(0.035, 6, 6), toon('#1b1033'), { cast: false });
-    eye.position.set(side * 0.12, 1, 0.55);
-    const leg = mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.32, 6), toon('#ffb21e'));
-    leg.position.set(side * 0.14, 0.16, 0);
-    leg.name = 'leg';
-    g.add(eye, leg);
-  }
-  return g;
+  return model('galinha', 'galinha');
 }
 
 class ChickenChaseRun extends ArenaMinigame {
@@ -62,21 +36,8 @@ class ChickenChaseRun extends ArenaMinigame {
     const floor = mesh(floorGeo, themeSlab(ctx.theme, floorGeo), { receive: true, cast: false });
     floor.position.y = -0.2;
     this.scene.add(floor);
-    // Cerca de madeira à volta.
-    const wood = surface('wood', '#a0703c', { along: 'y' });
-    const railWood = surface('wood', '#a0703c');
-    for (let i = 0; i < 40; i++) {
-      const a = (i / 40) * Math.PI * 2;
-      const post = mesh(new THREE.BoxGeometry(0.16, 0.9, 0.16), wood);
-      post.position.set(Math.cos(a) * (R + 0.3), 0.45, Math.sin(a) * (R + 0.3));
-      this.scene.add(post);
-    }
-    for (const y of [0.35, 0.75]) {
-      const rail = mesh(new THREE.TorusGeometry(R + 0.3, 0.05, 6, 64), railWood, { cast: false });
-      rail.rotation.x = Math.PI / 2;
-      rail.position.y = y;
-      this.scene.add(rail);
-    }
+    // Cerca de madeira à volta (raio R + 0.3).
+    this.scene.add(model('galinha', 'cerca'));
     themeScenery(this.scene, ctx.rng, ctx.theme, R + 1);
     // A galinha começa do lado de lá; os dois lado a lado do lado de cá, à mesma distância dela
     // (frente a frente apanhavam-na logo no meio, um de cada lado).
@@ -188,5 +149,6 @@ export const ChickenChase: MinigameDef = {
   controls: '🕹️ Correr · Ⓐ Arranque',
   stick: true,
   buttons: [{ id: 'a', label: 'Arranque' }],
+  props: [kit('galinha')],
   create: (ctx) => new ChickenChaseRun(ctx),
 };

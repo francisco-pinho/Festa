@@ -10,7 +10,7 @@ import type { ButtonId } from '@festa/shared';
 import { disposeObject, mesh, textSprite, toon } from '../three/materials';
 import { DuelMinigame, type Duelist } from './DuelMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
-import { surface } from '../three/surfaces';
+import { kit, model } from '../three/props';
 import { Water } from '../stages/environment';
 import { themeWater } from './scenery';
 
@@ -31,7 +31,7 @@ const LABEL: Partial<Record<ButtonId, [string, string]>> = {
 interface Builder {
   d: Duelist;
   z: number;
-  planks: THREE.Mesh[];
+  planks: THREE.Object3D[];
   want: ButtonId;
   prompt: THREE.Sprite | null;
   stun: number;
@@ -54,7 +54,7 @@ class BridgeWorkRun extends DuelMinigame {
     themeWater(this.river.mesh, ctx.theme);
     this.scene.add(this.river.mesh);
     for (const sx of [-1, 1]) {
-      const bank = mesh(new THREE.BoxGeometry(0.3, 0.25, 9), surface('dirt', '#c9a26b'), { cast: false });
+      const bank = model('ponte', 'margem');
       bank.position.set(sx * (PLANKS / 2 + 0.25), 0.1, 0);
       this.scene.add(bank);
     }
@@ -62,9 +62,9 @@ class BridgeWorkRun extends DuelMinigame {
       const z = LANE_Z[i]!;
       d.model.root.position.set(START_X, 0, z);
       d.model.faceYaw(Math.PI / 2, true);
-      const planks: THREE.Mesh[] = [];
+      const planks: THREE.Object3D[] = [];
       for (let k = 0; k < PLANKS; k++) {
-        const plank = mesh(new THREE.BoxGeometry(0.92, 0.14, 1.5), surface('wood', k % 2 ? '#a8743f' : '#b8844f', { along: 'z' }), { receive: true });
+        const plank = model('ponte', k % 2 ? 'tabua_b' : 'tabua_a');
         plank.position.set(-PLANKS / 2 + 0.5 + k, 0.12, z);
         plank.visible = false;
         this.scene.add(plank);
@@ -73,15 +73,13 @@ class BridgeWorkRun extends DuelMinigame {
       // Cordas da ponte (postes nas duas margens).
       for (const sx of [-1, 1])
         for (const sz of [-0.8, 0.8]) {
-          const post = mesh(new THREE.CylinderGeometry(0.07, 0.08, 1.1, 6), surface('wood', '#7a4a22', { along: 'y' }));
-          post.position.set(sx * (PLANKS / 2 + 0.3), 0.55, z + sz);
+          const post = model('ponte', 'poste');
+          post.position.set(sx * (PLANKS / 2 + 0.3), 0, z + sz);
           this.scene.add(post);
         }
-      const flag = mesh(new THREE.BoxGeometry(0.05, 0.4, 0.6), toon(i ? '#ff3b5c' : '#2f7dff'), { cast: false });
-      flag.position.set(PLANKS / 2 + 1.4, 1.4, z + 0.3);
-      const pole = mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.7, 6), toon('#ffffff'));
-      pole.position.set(PLANKS / 2 + 1.4, 0.85, z);
-      this.scene.add(flag, pole);
+      const flag = model('ponte', 'bandeira', { a: toon(i ? '#ff3b5c' : '#2f7dff') });
+      flag.position.set(PLANKS / 2 + 1.4, 0, z);
+      this.scene.add(flag);
       this.builders.push({ d, z, planks, want: 'a', prompt: null, stun: 0, botNext: 0.6, done: false });
     });
     this.camera.position.set(0, 6.5, 13.5);
@@ -220,5 +218,6 @@ export const BridgeWork: MinigameDef = {
     { id: 'a', label: 'A' },
     { id: 'b', label: 'B' },
   ],
+  props: [kit('ponte')],
   create: (ctx) => new BridgeWorkRun(ctx),
 };
