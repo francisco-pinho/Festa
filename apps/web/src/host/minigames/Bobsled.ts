@@ -10,7 +10,7 @@ import { disposeObject, mesh, textSprite, toon, toonUnique } from '../three/mate
 import { TEAM_COLORS } from './ArenaMinigame';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
-import { PROPS, pickProp } from '../three/props';
+import { PROPS, kit, model, pickProp } from '../three/props';
 import { surface } from '../three/surfaces';
 
 const W = 3.2; // largura da pista
@@ -65,20 +65,10 @@ class BobsledRun extends RowMinigame {
       const z = p.z + ((i * 13) % 10) - 5;
       // Pinheiro da KayKit com a base e a altura dos cones; senão os cones com neve.
       const pine = pickProp(PROPS.pines, (i % 3) / 3, { height: 3.5 });
-      if (pine) {
-        pine.position.set(x, p.y - 1.1, z);
-        pine.rotation.y = i * 1.7;
-        this.scene.add(pine);
-        continue;
-      }
-      const tree = new THREE.Group();
-      const top = mesh(new THREE.ConeGeometry(1.2, 3.2, 8), toon(i % 2 ? '#2f8a5a' : '#3f9d4a'));
-      top.position.y = 2;
-      const cap = mesh(new THREE.ConeGeometry(0.7, 1.2, 8), toon('#ffffff'), { cast: false });
-      cap.position.y = 3.3;
-      tree.add(top, cap);
-      tree.position.set(x, p.y - 1.5, z);
-      this.scene.add(tree);
+      if (!pine) continue;
+      pine.position.set(x, p.y - 1.1, z);
+      pine.rotation.y = i * 1.7;
+      this.scene.add(pine);
     }
     (['blue', 'red'] as const).forEach((team, i) => {
       const crew = this.row.filter((r) => r.seat.team === team);
@@ -87,17 +77,8 @@ class BobsledRun extends RowMinigame {
       const curve = new THREE.CatmullRomCurve3(PATH.map((p) => p.clone().add(new THREE.Vector3(off, 0, 0))));
       this.buildTrack(curve, team);
       const group = new THREE.Group();
-      const body = mesh(new THREE.CapsuleGeometry(0.7, 1.2 + crew.length * 0.9, 6, 14), toonUnique(TEAM_COLORS[team]));
-      body.rotation.x = Math.PI / 2;
-      body.scale.set(1, 1, 0.55);
-      body.position.y = 0.35;
-      const runner = mesh(new THREE.BoxGeometry(0.1, 0.1, 2.4 + crew.length * 0.9), toon('#d9dde3'));
-      for (const sx of [-0.45, 0.45]) {
-        const rr = runner.clone();
-        rr.position.set(sx, 0, 0);
-        group.add(rr);
-      }
-      group.add(body);
+      // Trenó do tamanho da tripulação (blender/modelos/treno.py: treno_1 … treno_9).
+      group.add(model('treno', `treno_${Math.min(9, crew.length)}`, { a: toonUnique(TEAM_COLORS[team]) }));
       crew.forEach((r, k) => {
         r.model.root.position.set(0, 0.25, 0.6 + (crew.length - 1) * 0.45 - k * 0.9);
         r.model.faceYaw(Math.PI, true);
@@ -147,7 +128,7 @@ class BobsledRun extends RowMinigame {
     }
     // Meta
     const end = curve.getPointAt(0.985);
-    const banner = mesh(new THREE.BoxGeometry(W + 1, 0.5, 0.2), toonUnique('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.3 }), { cast: false });
+    const banner = model('treno', 'meta');
     banner.position.set(end.x, end.y + 3, end.z);
     this.scene.add(banner);
   }
@@ -293,5 +274,6 @@ export const Bobsled: MinigameDef = {
   controls: 'Ⓐ Empurrar (início) · 🕹️ Inclinar',
   stick: true,
   buttons: [{ id: 'a', label: 'Empurrar' }],
+  props: [kit('treno')],
   create: (ctx) => new BobsledRun(ctx),
 };

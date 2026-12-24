@@ -137,7 +137,7 @@ class QuickDrawRun extends DuelMinigame {
   private lastReact: ReactKind | null = null;
   private readonly puffs: { m: THREE.Mesh; life: number; max: number; grow: number }[] = [];
   private readonly trailGeo = new THREE.SphereGeometry(0.07, 8, 6);
-  private readonly pennants: THREE.Mesh[] = [];
+  private readonly pennants: THREE.Object3D[] = [];
   private clock = 0;
 
   constructor(ctx: MinigameContext) {

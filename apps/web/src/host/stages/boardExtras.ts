@@ -1621,7 +1621,7 @@ function park(k: Kit): void {
   }
 
   // Bandeirinhas por cima da avenida dos doces e candeeiros ao longo dos caminhos.
-  const pennants: THREE.Mesh[] = [];
+  const pennants: THREE.Object3D[] = [];
   k.segs3.forEach(({ a, b }, i) => {
     const dx = b.x - a.x;
     const dz = b.z - a.z;

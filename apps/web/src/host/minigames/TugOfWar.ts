@@ -15,7 +15,7 @@ import { disposeObject, mesh, textSprite, toon, toonUnique } from '../three/mate
 import { damp } from '../three/tweens';
 import { setupSky } from '../stages/environment';
 import { ropeTexture } from './JumpRope';
-import { themeFloor, themeScenery } from './scenery';
+import { teamRing, themeFloor, themeScenery } from './scenery';
 import type { MinigameContext, MinigameDef, MinigameRun, MinigameScore, MinigameSeat } from './types';
 import { surface } from '../three/surfaces';
 
@@ -95,10 +95,7 @@ class TugOfWarRun implements MinigameRun {
         label.position.y = 2.75;
         model.root.add(label);
         if (seat.team && ctx.mode !== 'ffa') {
-          const ring = mesh(new THREE.TorusGeometry(0.75, 0.09, 8, 28), toon(seat.team === 'blue' ? '#2f7dff' : '#ff3b5c'), { cast: false });
-          ring.rotation.x = Math.PI / 2;
-          ring.position.y = 0.05;
-          model.root.add(ring);
+          model.root.add(teamRing(seat.team === 'blue' ? '#2f7dff' : '#ff3b5c'));
         }
         const x = side * (GAP + slot * SLOT);
         model.root.position.set(x, 0, 0);

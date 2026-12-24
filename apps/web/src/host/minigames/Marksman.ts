@@ -88,7 +88,7 @@ class MarksmanRun extends DuelMinigame {
   protected readonly duration = 45;
   private readonly shooters: Shooter[] = [];
   private readonly arrows: Arrow[] = [];
-  private pennants: THREE.Mesh[] = [];
+  private pennants: THREE.Object3D[] = [];
   private clock = 0;
 
   constructor(ctx: MinigameContext) {

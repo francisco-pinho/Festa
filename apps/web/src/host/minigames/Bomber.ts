@@ -6,12 +6,12 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { mesh, toon, toonUnique } from '../three/materials';
+import { mesh } from '../three/materials';
 import { ArenaMinigame, type Actor } from './ArenaMinigame';
 import { ringDecor } from './scenery';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { explode } from '../three/explosion';
-import { prop } from '../three/props';
+import { kit, model, prop } from '../three/props';
 import { slab, surface } from '../three/surfaces';
 
 const BOMB = 'kaykit-platformer/bomb';
@@ -42,7 +42,7 @@ class BomberRun extends ArenaMinigame {
   private readonly lives = new Map<string, number>();
   private readonly safe = new Map<string, number>();
   private readonly wander = new Map<string, THREE.Vector2>();
-  private readonly ballGeo = new THREE.SphereGeometry(0.55, 16, 12);
+
   private readonly warnGeo = new THREE.CircleGeometry(BLAST, 32);
 
   constructor(ctx: MinigameContext) {
@@ -55,19 +55,12 @@ class BomberRun extends ArenaMinigame {
     floor.position.y = -0.5;
     this.scene.add(floor);
     // Torre do bombardeiro
-    const tower = mesh(new THREE.CylinderGeometry(1.6, 2.2, TOWER_H, 16), surface('brick', '#8d6e63'));
-    tower.position.set(0, TOWER_H / 2 - 0.5, TOWER_Z);
-    const top = mesh(new THREE.CylinderGeometry(2, 1.7, 0.5, 16), surface('stone', '#5d4037'));
-    top.position.set(0, TOWER_H - 0.25, TOWER_Z);
-    this.scene.add(tower, top);
+    const tower = model('bombas', 'torre');
+    tower.position.set(0, 0, TOWER_Z);
+    this.scene.add(tower);
     ringDecor(this.scene, ctx.rng, R + 4, 22, { ground: '#000', theme: ctx.theme });
     // Mira
-    this.cross = new THREE.Group();
-    const ring = mesh(new THREE.TorusGeometry(0.9, 0.09, 8, 32), toonUnique('#ff3b5c', { emissive: '#ff3b5c', emissiveIntensity: 0.6 }), { cast: false });
-    ring.rotation.x = Math.PI / 2;
-    const dot = mesh(new THREE.CircleGeometry(0.18, 16), toonUnique('#ff3b5c', { emissive: '#ff3b5c', emissiveIntensity: 0.6 }), { cast: false });
-    dot.rotation.x = -Math.PI / 2;
-    this.cross.add(ring, dot);
+    this.cross = model('bombas', 'mira');
     this.cross.position.y = 0.06;
     this.scene.add(this.cross);
 
@@ -126,10 +119,9 @@ class BomberRun extends ArenaMinigame {
   }
 
   private drop(): void {
-    // Bomba da KayKit (corpo com o raio da esfera, centrado nela); senão a esfera.
-    const model = prop(BOMB, { width: 1.1 });
-    if (model) model.children[0]!.position.y -= 0.55;
-    const ball = model ?? mesh(this.ballGeo, toon('#26232f'));
+    // Bomba da KayKit (corpo com o raio da esfera, centrado nela).
+    const ball = prop(BOMB, { width: 1.1 }) ?? new THREE.Group();
+    if (ball.children[0]) ball.children[0].position.y -= 0.55;
     ball.position.set(this.aim.x, 14, this.aim.z);
     const warn = new THREE.Mesh(this.warnGeo, new THREE.MeshBasicMaterial({ color: '#ff3b5c', transparent: true, opacity: 0.25, depthWrite: false }));
     warn.rotation.x = -Math.PI / 2;
@@ -264,7 +256,7 @@ class BomberRun extends ArenaMinigame {
   }
 
   override dispose(): void {
-    this.ballGeo.dispose();
+
     this.warnGeo.dispose();
     super.dispose();
   }
@@ -280,6 +272,6 @@ export const Bomber: MinigameDef = {
   controls: '🕹️ Mover (ou a mira) · Ⓐ Sprint (ou bomba)',
   stick: true,
   buttons: [{ id: 'a', label: 'Ação' }],
-  props: [BOMB],
+  props: [kit('bombas'), BOMB],
   create: (ctx) => new BomberRun(ctx),
 };

@@ -10,7 +10,7 @@ import { CharacterModel } from '../three/CharacterModel';
 import { disposeObject, mesh, textSprite, toon } from '../three/materials';
 import { setupSky } from '../stages/environment';
 import { TEAM_COLORS } from './ArenaMinigame';
-import { ringDecor } from './scenery';
+import { ringDecor, teamRing } from './scenery';
 import { surface, type SurfaceKind } from '../three/surfaces';
 import type { MinigameContext, MinigameRun, MinigameScore, MinigameSeat } from './types';
 import { rankSurvival, teamWinners } from './rank';
@@ -62,10 +62,7 @@ export abstract class RowMinigame implements MinigameRun {
       label.position.y = 2.6;
       model.root.add(label);
       if (seat.team && ctx.mode !== 'ffa') {
-        const ring = mesh(new THREE.TorusGeometry(0.7, 0.08, 8, 28), toon(TEAM_COLORS[seat.team]), { cast: false });
-        ring.rotation.x = Math.PI / 2;
-        ring.position.y = 0.05;
-        model.root.add(ring);
+        model.root.add(teamRing(TEAM_COLORS[seat.team], 0.7));
       }
       this.scene.add(model.root);
       this.row.push({ seat, model, x, alive: true, label });

@@ -11,7 +11,7 @@ import { damp } from '../three/tweens';
 import { Water, setupSky } from '../stages/environment';
 import type { MinigameContext, MinigameRun, MinigameScore, MinigameSeat } from './types';
 import { rankSurvival } from './rank';
-import { themeWater } from './scenery';
+import { teamRing, themeWater } from './scenery';
 
 export interface Actor {
   seat: MinigameSeat;
@@ -80,10 +80,7 @@ export abstract class ArenaMinigame implements MinigameRun {
       };
       model.faceYaw(actor.facing, true);
       if (seat.team && this.ctx.mode !== 'ffa') {
-        const ring = mesh(new THREE.TorusGeometry(0.75, 0.09, 8, 28), toon(TEAM_COLORS[seat.team]), { cast: false });
-        ring.rotation.x = Math.PI / 2;
-        ring.position.y = 0.05;
-        model.root.add(ring);
+        model.root.add(teamRing(TEAM_COLORS[seat.team]));
       }
       this.scene.add(model.root);
       this.actors.push(actor);

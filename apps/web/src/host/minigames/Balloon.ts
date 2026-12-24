@@ -8,7 +8,8 @@
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
 import { getCharacter } from '@festa/game';
-import { mesh, toon, toonUnique } from '../three/materials';
+import { toon, toonUnique } from '../three/materials';
+import { kit, model } from '../three/props';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { rankBy } from './rank';
@@ -16,8 +17,8 @@ import { rankBy } from './rank';
 interface BalloonObj {
   group: THREE.Group;
   /** Um balão por jogador (em equipa enchem todos juntos: o ar é partilhado). */
-  balls: THREE.Mesh[];
-  knots: THREE.Mesh[];
+  balls: THREE.Object3D[];
+  knots: THREE.Object3D[];
   /** Meio do grupo (para os textos). */
   x: number;
   /** Quem enche este balão. */
@@ -29,7 +30,7 @@ interface BalloonObj {
 }
 
 interface Gauge {
-  marker: THREE.Mesh;
+  marker: THREE.Object3D;
   phase: number;
   speed: number;
   cooldown: number;
@@ -58,21 +59,21 @@ class BalloonRun extends RowMinigame {
       const x = owners.reduce((s, r) => s + r.x, 0) / owners.length;
       const color = teams ? (owners[0]!.seat.team === 'blue' ? '#2f7dff' : '#ff3b5c') : getCharacter(owners[0]!.seat.characterId).color;
       const group = new THREE.Group();
-      const balls: THREE.Mesh[] = [];
-      const knots: THREE.Mesh[] = [];
+      const balls: THREE.Object3D[] = [];
+      const knots: THREE.Object3D[] = [];
       const ballMat = toonUnique(color, { emissive: color, emissiveIntensity: 0.15 });
       for (const r of owners) {
         // Balão e bomba de ar à frente de cada jogador.
-        const ball = mesh(new THREE.SphereGeometry(1, 24, 18), ballMat);
+        const ball = model('baloes', 'balao', { a: ballMat });
         ball.scale.set(0.3, 0.36, 0.3);
-        const knot = mesh(new THREE.ConeGeometry(0.08, 0.16, 8), toon(color), { cast: false });
+        const knot = model('baloes', 'no', { a: toon(color) });
         ball.position.set(r.x, 1, -1.6);
         knot.position.set(r.x, 1, -1.6);
         group.add(ball, knot);
         balls.push(ball);
         knots.push(knot);
-        const pump = mesh(new THREE.CylinderGeometry(0.16, 0.2, 1, 12), toon('#c9ccd4'));
-        pump.position.set(r.x + 0.7, 0.5, -0.8);
+        const pump = model('baloes', 'bomba');
+        pump.position.set(r.x + 0.7, 0, -0.8);
         this.scene.add(pump);
       }
       this.scene.add(group);
@@ -80,17 +81,9 @@ class BalloonRun extends RowMinigame {
     }
     // Medidor de cada jogador: vermelho em baixo, amarelo, verde em cima; o marcador branco sobe e desce.
     for (const r of this.row) {
-      const g = new THREE.Group();
-      const part = (from: number, to: number, color: string) => {
-        const m = mesh(new THREE.BoxGeometry(0.22, (to - from) * GAUGE_H, 0.1), toonUnique(color, { emissive: color, emissiveIntensity: 0.25 }), { cast: false });
-        m.position.y = ((from + to) / 2) * GAUGE_H;
-        g.add(m);
-      };
-      part(0, YELLOW, '#ff5a5f');
-      part(YELLOW, GREEN, '#ffd23f');
-      part(GREEN, 1, '#4cd964');
-      const marker = mesh(new THREE.BoxGeometry(0.42, 0.07, 0.14), toonUnique('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.6 }), { cast: false });
-      g.add(marker);
+      // Modelo com as zonas a GAUGE_H, YELLOW e GREEN (blender/modelos/baloes.py).
+      const g = model('baloes', 'medidor');
+      const marker = g.getObjectByName('marcador')!;
       g.position.set(r.x + 1, 0.4, 0.3);
       this.scene.add(g);
       // Cada ronda começa com o marcador em baixo (seno = -1).
@@ -205,5 +198,6 @@ export const Balloon: MinigameDef = {
   stick: false,
   buttons: [{ id: 'a', label: 'Bombear' }],
   shake: true,
+  props: [kit('baloes')],
   create: (ctx) => new BalloonRun(ctx),
 };

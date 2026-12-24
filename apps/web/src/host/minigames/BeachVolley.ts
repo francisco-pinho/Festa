@@ -10,8 +10,8 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { disposeObject, mesh, textSprite, toon, toonUnique } from '../three/materials';
-import { PROPS, prop } from '../three/props';
+import { disposeObject, mesh, textSprite, toon } from '../three/materials';
+import { PROPS, kit, model, prop } from '../three/props';
 import { ArenaMinigame, TEAM_COLORS, type Actor } from './ArenaMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { surface } from '../three/surfaces';
@@ -30,7 +30,7 @@ class VolleyRun extends ArenaMinigame {
   /** Meio comprimento (rede em x = 0) e meia largura do campo; crescem com os jogadores. */
   private readonly HX: number;
   private readonly HZ: number;
-  private readonly ball: THREE.Mesh;
+  private readonly ball: THREE.Object3D;
   private readonly shadow: THREE.Mesh;
   private readonly bpos = new THREE.Vector3();
   private readonly bvel = new THREE.Vector3();
@@ -81,22 +81,17 @@ class VolleyRun extends ArenaMinigame {
     }
     // Rede com postes e fita
     for (const z of [-HZ - 0.5, HZ + 0.5]) {
-      const post = mesh(new THREE.CylinderGeometry(0.1, 0.1, NET_H + 0.2, 10), surface('paint', '#e8e8e8'));
-      post.position.set(0, (NET_H + 0.2) / 2, z);
+      const post = model('volei', 'poste');
+      post.position.set(0, 0, z);
       this.scene.add(post);
     }
-    const net = mesh(new THREE.BoxGeometry(0.05, 1, HZ * 2 + 1), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.45 }), { cast: false });
-    net.position.set(0, NET_H - 0.5, 0);
-    const tape = mesh(new THREE.BoxGeometry(0.08, 0.12, HZ * 2 + 1), toon('#ffffff'), { cast: false });
-    tape.position.set(0, NET_H, 0);
-    this.scene.add(net, tape);
+    // Rede com 1 m no modelo (blender/modelos/volei.py): estica-se até aos postes.
+    const net = model('volei', 'rede');
+    net.scale.z = HZ * 2 + 1;
+    net.position.set(0, NET_H, 0);
+    this.scene.add(net);
     // Bola às gomos e sombra de onde vai cair
-    this.ball = mesh(new THREE.SphereGeometry(0.4, 18, 14), toonUnique('#ffffff'));
-    const band = mesh(new THREE.TorusGeometry(0.4, 0.06, 6, 20), toonUnique('#ffd23f'), { cast: false });
-    const band2 = band.clone();
-    band2.rotation.y = Math.PI / 2;
-    band2.material = toonUnique('#3fa7ff');
-    this.ball.add(band, band2);
+    this.ball = model('volei', 'bola');
     this.shadow = mesh(new THREE.CircleGeometry(0.6, 24), new THREE.MeshBasicMaterial({ color: '#1d1433', transparent: true, opacity: 0.35, depthWrite: false }), { cast: false });
     this.shadow.rotation.x = -Math.PI / 2;
     this.shadow.position.y = 0.03;
@@ -141,7 +136,7 @@ class VolleyRun extends ArenaMinigame {
       o.rotation.y = rng.next() * Math.PI * 2;
       this.scene.add(o);
       if (umbrella) {
-        const towel = mesh(new THREE.BoxGeometry(1, 0.03, 1.9), surface('fabric', ['#ff6b7a', '#3fa7ff', '#ffd23f', '#7be38a'][i % 4]!), { cast: false });
+        const towel = model('volei', 'toalha', { a: surface('fabric', ['#ff6b7a', '#3fa7ff', '#ffd23f', '#7be38a'][i % 4]!) });
         towel.position.set(x + 1.2, 0.02, z + 0.4);
         towel.rotation.y = rng.next() * 0.6 - 0.3;
         this.scene.add(towel);
@@ -411,6 +406,6 @@ export const BeachVolley: MinigameDef = {
   controls: '🕹️ Correr · Ⓐ Remate (ao tocar)',
   stick: true,
   buttons: [{ id: 'a', label: 'Remate' }],
-  props: [...PROPS.palms, ...PROPS.beach.filter((k) => k.includes('umbrella'))],
+  props: [kit('volei'), ...PROPS.palms, ...PROPS.beach.filter((k) => k.includes('umbrella'))],
   create: (ctx) => new VolleyRun(ctx),
 };
