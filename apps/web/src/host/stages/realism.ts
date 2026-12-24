@@ -111,13 +111,23 @@ export function addGrassField(board: Board, group: THREE.Group, bounds: { minX: 
   if (!grounds.length) return null;
   // Tudo o que pode estar por cima do chão (casas, caminhos, adereços) tapa os raios.
   // (só o que está junto ao chão: as nuvens e as copas das árvores não contam)
-  const blockers: THREE.Object3D[] = [];
+  // Um raio a direito para baixo só pode bater no que tem (x, z) dentro da caixa: os que tapam vão
+  // para uma grelha de quadrados de CELL m e cada raio só testa os do seu quadrado (dá o mesmo).
+  const CELL = 4;
+  const cells = new Map<string, THREE.Object3D[]>();
   const box = new THREE.Box3();
   group.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh || grounds.includes(m) || (m as unknown as THREE.InstancedMesh).isInstancedMesh) return;
     box.setFromObject(m);
-    if (box.min.y < 2.5 && box.max.y > -0.3) blockers.push(m);
+    if (!(box.min.y < 2.5 && box.max.y > -0.3)) return;
+    for (let ix = Math.floor(box.min.x / CELL); ix <= Math.floor(box.max.x / CELL); ix++)
+      for (let iz = Math.floor(box.min.z / CELL); iz <= Math.floor(box.max.z / CELL); iz++) {
+        const key = `${ix},${iz}`;
+        const list = cells.get(key);
+        if (list) list.push(m);
+        else cells.set(key, [...grounds, m]);
+      }
   });
   const segs = pathSegments(board);
   const r = rand(29);
@@ -129,7 +139,6 @@ export function addGrassField(board: Board, group: THREE.Group, bounds: { minX: 
   const mats: THREE.Matrix4[] = [];
   const colors: THREE.Color[] = [];
   const tries = max * 2;
-  const targets = [...grounds, ...blockers];
   const from = new THREE.Vector3();
   for (let i = 0; i < tries && mats.length < max; i++) {
     // Pontos em grupos (manchas mais densas e zonas mais ralas, como relva a sério).
@@ -137,7 +146,7 @@ export function addGrassField(board: Board, group: THREE.Group, bounds: { minX: 
     const z = bounds.minZ - pad + r() * d;
     if (sparse(x, z, r) || nearPath(board, segs, x, z)) continue;
     ray.set(from.set(x, 30, z), down);
-    const hit = ray.intersectObjects(targets, false)[0];
+    const hit = ray.intersectObjects(cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? grounds, false)[0];
     if (!hit || !grounds.includes(hit.object as THREE.Mesh)) continue;
     if (hit.face && hit.face.normal.y < 0.7) continue; // só em cima (não nas paredes do relvado)
     addTuft(mats, colors, hit.point, ((hit.object as THREE.Mesh).material as THREE.MeshStandardMaterial).color, r);

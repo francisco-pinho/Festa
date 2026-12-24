@@ -1419,7 +1419,12 @@ export class BoardStage implements Stage {
     root.traverse((o) => {
       if (o !== root && (o.userData.prop || o.userData.deco)) all.push(o);
     });
-    const isInside = (o: THREE.Object3D) => all.some((p) => p !== o && p.getObjectById(o.id) !== undefined);
+    // Dentro de outro da lista = algum dos pais está na lista (sobe pelos pais em vez de procurar em todos).
+    const inAll = new Set(all);
+    const isInside = (o: THREE.Object3D) => {
+      for (let p = o.parent; p && p !== root; p = p.parent) if (inAll.has(p)) return true;
+      return false;
+    };
     const targets = all.filter((o) => !isInside(o));
     const box = new THREE.Box3();
     const overlap = (): { push: THREE.Vector2; need: number } | null => {
