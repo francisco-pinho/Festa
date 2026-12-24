@@ -13,22 +13,22 @@ WHITE = toon('#fff8e8')
 
 
 def step(name, w, h, c, d):
+    """Degrau: a plataforma da KayKit (corpo na cor escura, tampo na cor do lugar) com a base, os cantos
+    e o painel do número em relevo."""
     m = Model(name)
-    body = toon(c)
-    base = toon(d)
+    body, base = toon(c), toon(d)
     k = w / 1.7
-    m.add(box('base', w + 0.06 * k, 0.1 * k, w + 0.06 * k, base, at=(0, 0.05 * k, 0), bevel=0.03), receive=True)
-    m.add(box('corpo', w, h - 0.16 * k, w, body, at=(0, 0.1 * k + (h - 0.16 * k) / 2, 0), bevel=0.04), receive=True)
-    m.add(box('tampo', w + 0.08 * k, 0.06 * k, w + 0.08 * k, body, at=(0, h - 0.03 * k, 0), bevel=0.025), receive=True)
-    m.add(box('aresta', w + 0.1 * k, 0.025 * k, w + 0.1 * k, WHITE, at=(0, h - 0.075 * k, 0), bevel=0.01))
-    # Painel à frente (onde fica o número) e friso dos outros lados.
-    ph = min(0.7 * k, h - 0.26 * k)
+    key = 'platform_2x2x2_yellow' if h > 0.7 * k else 'platform_2x2x1_yellow'
+    m.add(kaykit(f'kaykit-platformer/{key}', fit=(w + 0.06 * k, h, w + 0.06 * k), pick=lambda x, y, z, u, v: body if v >= 0.5 else base), receive=True)
+    m.add(box('rodape', w + 0.16 * k, 0.12 * k, w + 0.16 * k, WHITE, at=(0, 0.06 * k, 0), bevel=0.04), receive=True)
+    # Painel à frente (onde fica o número), com moldura e parafusos.
+    ph = min(0.8 * k, h - 0.3 * k)
     if ph >= 0.2:
-        m.add(box('painel', 0.7 * w, ph, 0.04, base, at=(0, h / 2, w / 2), bevel=0.015))
-        m.add(box('moldura', 0.75 * w, ph + 0.08, 0.02, WHITE, at=(0, h / 2, w / 2 - 0.01), bevel=0.008))
-    for rot in (PI / 2, PI, -PI / 2):
-        s, co = math.sin(rot), math.cos(rot)
-        m.add(box('friso', 0.88 * w, 0.05 * k, 0.03, base, at=(s * w / 2, h - 0.12 * k, co * w / 2), rot=(0, rot, 0), bevel=0.01))
+        m.add(box('moldura', 0.8 * w, ph + 0.1 * k, 0.1, WHITE, at=(0, h / 2, w / 2 + 0.0), bevel=0.04))
+        m.add(box('painel', 0.7 * w, ph, 0.12, body, at=(0, h / 2, w / 2 + 0.005), bevel=0.03))
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                m.add(sphere('parafuso', 0.045 * k, base, seg=8, rings=6, at=(sx * 0.31 * w, h / 2 + sy * (ph / 2 - 0.09 * k), w / 2 + 0.065), scale=(1, 1, 0.5)), cast=False)
 
 
 for i, (h, c, d) in enumerate(zip([1.3, 0.9, 0.6, 0.35], ['#ffd23f', '#d9dde3', '#e0a36a', '#9a8fb8'], ['#c99a12', '#a9aeb7', '#b37840', '#73689a'])):
@@ -54,7 +54,7 @@ grass = lathe('relva', [(14.5, -1.85), (14.45, -0.05), (14.25, 0.12), (14.0, 0.1
 m.add(wobble(grass, 0.012, 2.5), cast=False, receive=True)
 ROCK = toon('#a59a8a')
 for i, (a, r, s) in enumerate([(0.3, 15.6, 0.5), (1.4, 15.3, 0.35), (2.2, 15.8, 0.6), (3.0, 15.5, 0.4), (3.9, 15.7, 0.45), (4.8, 15.4, 0.55), (5.6, 15.6, 0.38)]):
-    rock = ico('pedra', s, ROCK, sub=1, at=(math.cos(a) * r, s * 0.25, math.sin(a) * r), scale=(1.2, 0.6, 1))
-    m.add(noise(rock, s * 0.15, seed=i), receive=True)
+    m.add(kaykit(f'kaykit-forest/Rock_3_{"ABCDEF"[i % 6]}_Color1', ROCK if i % 2 else toon('#8f8577'), at=(math.cos(a) * r, s * 0.35, math.sin(a) * r), rot=(0, a * 3, 0), scale=s * 2), receive=True)
+    m.add(kaykit(f'kaykit-forest/Rock_3_{"DCBA"[i % 4]}_Color1', ROCK, at=(math.cos(a + 0.06) * r, s * 0.15, math.sin(a + 0.06) * r), rot=(0, a * 5, 0), scale=s * 1.1), receive=True)
 
 export('resultados')

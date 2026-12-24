@@ -18,6 +18,11 @@ Materiais: o jogo não usa as cores do Blender tal e qual. Cada material leva, n
 mesmo material que usava antes: o aspeto cartoon fica igual em todo o lado. A cor do Blender serve
 só para se ver no Blender.
 
+Estilo KayKit: como nos packs (e nas personagens), as cores lisas (`toon`, e as superfícies pintadas,
+de madeira, metal ou pedra) vêm todas de uma só imagem com degradés verticais — claro em cima, escuro
+em baixo (`paleta.py`). As cores próximas de uma da KayKit usam essa; as outras ganham um degradé
+igual, com a cor pedida. Para peças inteiras dos packs, `kaykit('kaykit-city/bench')`.
+
 Cada modelo é uma raiz (um empty com o nome do modelo) com as peças lá dentro. As peças paradas
 juntam-se numa só malha (menos chamadas de desenho); as que o jogo mexe (`part(..., keep=True)`)
 ficam soltas com o nome que o código procura.
@@ -30,6 +35,8 @@ import sys
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
+
+import paleta
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
@@ -95,6 +102,11 @@ def material(spec, preview=None):
             bsdf.inputs['Emission Strength'].default_value = spec.get('ei', 1.0)
         if spec.get('op') is not None:
             bsdf.inputs['Alpha'].default_value = spec['op']
+    if spec['t'] in ('pal', 'pack'):
+        path = paleta.PNG if spec['t'] == 'pal' else os.path.join(PACKS, *spec['k'].split('/'))
+        tex = m.node_tree.nodes.new('ShaderNodeTexImage')
+        tex.image = bpy.data.images.load(path, check_existing=True)
+        m.node_tree.links.new(tex.outputs['Color'], bsdf.inputs['Base Color'])
     _mats[key] = m
     return m
 
@@ -114,8 +126,15 @@ def toon(c, e=None, ei=None, op=None, unique=False, side=None):
     return material(s)
 
 
-def surf(kind, c, **opts):
-    """Material com textura (surfaces.ts: surface(kind, cor, opts))."""
+# Superfícies que a KayKit pinta com a paleta (as outras têm desenho: tijolo, tábuas, azulejo, neve…).
+PALETTE_KINDS = {'wood', 'metal', 'paint', 'rubber', 'rock', 'clay', 'fabric', 'stone'}
+
+
+def surf(kind, c, tex=False, **opts):
+    """Material com textura (surfaces.ts: surface(kind, cor, opts)). As de PALETTE_KINDS passam a cor da
+    paleta, como na KayKit; `tex=True` fica com a textura (chãos e paredes grandes)."""
+    if kind in PALETTE_KINDS and not tex:
+        return toon(c)
     s = {'t': 'surface', 'k': kind, 'c': _hex(c)}
     if opts:
         s['o'] = opts
@@ -145,14 +164,7 @@ def std(c, rough=0.5, metal=0.0, e=None, ei=None, op=None):
 
 def packmat(image):
     """Material com a textura de um pack (ex.: 'kaykit-city/citybits_texture.png'), como os modelos do pack no jogo."""
-    m = material({'t': 'pack', 'k': image, 'c': '#ffffff'})
-    if not m.get('img'):
-        m['img'] = 1
-        nt = m.node_tree
-        tex = nt.nodes.new('ShaderNodeTexImage')
-        tex.image = bpy.data.images.load(os.path.join(PACKS, *image.split('/')), check_existing=True)
-        nt.links.new(tex.outputs['Color'], nt.nodes['Principled BSDF'].inputs['Base Color'])
-    return m
+    return material({'t': 'pack', 'k': image}, preview='#ffffff')
 
 
 def team(slot='a'):
@@ -161,6 +173,48 @@ def team(slot='a'):
 
 
 # ── Malhas ─────────────────────────────────────────────
+
+
+def _palette(o):
+    """Passa as faces de cor lisa (`toon` sem brilho nem transparência) para a imagem da paleta: cada face
+    fica na coluna da sua cor e o v segue a altura da peça (claro em cima, escuro em baixo)."""
+    me = o.data
+    cells, back = {}, {}
+    for i, slot in enumerate(o.material_slots):
+        spec = json.loads(slot.material.get('festa', '{}')) if slot.material else {}
+        if spec.get('t') == 'toon' and not set(spec) - {'t', 'c', 'side'}:
+            cells[i] = paleta.cell(spec['c'])
+            back[i] = material({'t': 'pal', **({'side': spec['side']} if 'side' in spec else {})}, preview='#ffffff')
+        elif spec.get('t') == 'slot' and not me.uv_layers:
+            cells[i] = None  # cor da equipa: o jogo põe o degradé em cinzentos (props.ts, slotMap)
+    if not cells:
+        return
+    uv = (me.uv_layers.active or me.uv_layers.new(name='UVMap')).data
+    zs = [(o.matrix_world @ v.co) for v in me.vertices]
+    if not zs:
+        return
+    lo, hi = min(p.z for p in zs), max(p.z for p in zs)
+    wide = max(max(p.x for p in zs) - min(p.x for p in zs), max(p.y for p in zs) - min(p.y for p in zs), 1e-6)
+    h = max(hi - lo, 1e-6)
+    amp = max(0.3, min(1.0, h / wide * 2.5))  # peças baixas (chãos, placas): degradé curto, à volta da cor
+    for p in me.polygons:
+        if p.material_index not in cells:
+            continue
+        c = cells[p.material_index]
+        for i in p.loop_indices:
+            t = (zs[me.loops[i].vertex_index].z - lo) / h
+            t = 0.35 + (0.65 - t) * amp * 0.94
+            uv[i].uv = paleta.uv(c, t) if c is not None else (0.5, 1 - min(1, max(0, t)))
+    for i, m in back.items():
+        o.material_slots[i].material = m
+    # Várias cores passam a um só material: uma só chamada de desenho.
+    first = {}
+    remap = {}
+    for i, slot in enumerate(o.material_slots):
+        remap[i] = first.setdefault(slot.material.name if slot.material else None, i)
+    if any(k != v for k, v in remap.items()):
+        for p in me.polygons:
+            p.material_index = remap[p.material_index]
 
 
 def _obj(name, bm, mat):
@@ -225,10 +279,15 @@ def finish(o, bevel=0.0, segs=2, smooth=35, angle=None):
     return o
 
 
-def kaykit(key, mat=None, at=(0, 0, 0), rot=(0, 0, 0), scale=None, skip=()):
+def kaykit(key, mat=None, at=(0, 0, 0), rot=(0, 0, 0), scale=None, skip=(), keep_uv=False, fit=None, pick=None):
     """Um modelo de um pack (ex.: 'kaykit-city/bench'), numa só malha, com as UV e a textura do pack.
     `mat` troca o material (ex.: team('a')). `at`/`rot`/`scale` como em `place`. `skip`: nós do
-    modelo a deixar de fora (ex.: a porta de uma parede com porta)."""
+    modelo a deixar de fora (ex.: a porta de uma parede com porta). `keep_uv`: com `mat`, fica com as
+    UV do pack (quando o jogo põe uma textura feita para elas, ex.: o dado).
+    `fit=(largura, altura, fundo)`: estica o modelo para essas medidas e passa a origem para o centro da
+    base (None num eixo: segue a escala dos outros). `pick(x, y, z, u, v)`: recebe o centro de cada face
+    (nas medidas do pack) e o sítio dela na imagem (v 0 em cima), e diz o material dela (ex.: team('a') nas luzes), None para a deixar como está ou
+    False para a tirar."""
     pack, name = key.split('/')
     ext = 'glb' if pack.startswith('kenney') else 'gltf'
     before = set(bpy.data.objects)
@@ -243,12 +302,54 @@ def kaykit(key, mat=None, at=(0, 0, 0), rot=(0, 0, 0), scale=None, skip=()):
         for slot in o.material_slots:
             img = next((n.image for n in (slot.material.node_tree.nodes if slot.material and slot.material.node_tree else [])
                         if n.type == 'TEX_IMAGE' and n.image), None)
-            slot.material = mat if mat is not None else packmat(f'{pack}/{os.path.basename(img.filepath)}') if img else slot.material
+            slot.material = mat if mat is not None else packmat(os.path.relpath(bpy.path.abspath(img.filepath), PACKS).replace(os.sep, '/')) if img else slot.material
     for o in new:
         if o not in meshes:
             bpy.data.objects.remove(o)
     o = _join(meshes, name)
+    if mat is not None and not keep_uv:
+        while o.data.uv_layers:
+            o.data.uv_layers.remove(o.data.uv_layers[0])
+    if pick:
+        _pick(o, pick)
+    if fit:
+        lo = [min(v.co[k] for v in o.data.vertices) for k in range(3)]
+        hi = [max(v.co[k] for v in o.data.vertices) for k in range(3)]
+        o.data.transform(Matrix.Translation((-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2])))
+        size = (hi[0] - lo[0], hi[2] - lo[2], hi[1] - lo[1])  # no jogo: x, y, z
+        ks = [f / d for f, d in zip(fit, size) if f is not None]
+        scale = tuple(sum(ks) / len(ks) if f is None else f / max(d, 1e-6) for f, d in zip(fit, size))
     return place(o, at, rot, scale)
+
+
+def _pick(o, fn):
+    """Material novo nas faces escolhidas por `fn`, com o v a seguir a altura delas (degradé dos slots)."""
+    me = o.data
+    uv = me.uv_layers.active.data
+    groups, cut = {}, []
+    for p in me.polygons:
+        c = p.center
+        u, v = (sum(uv[i].uv[k] for i in p.loop_indices) / len(p.loop_indices) for k in (0, 1))
+        m = fn(c.x, c.z, -c.y, u, 1 - v)
+        if m is False:
+            cut.append(p.index)
+        elif m:
+            groups.setdefault(m.name, (m, []))[1].append(p)
+    for m, polys in groups.values():
+        me.materials.append(m)
+        zs = [me.vertices[i].co.z for p in polys for i in p.vertices]
+        lo, h = min(zs), max(max(zs) - min(zs), 1e-6)
+        for p in polys:
+            p.material_index = len(me.materials) - 1
+            for i in p.loop_indices:
+                uv[i].uv = (0.5, (me.vertices[me.loops[i].vertex_index].co.z - lo) / h)
+    if cut:
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bm.faces.ensure_lookup_table()
+        bmesh.ops.delete(bm, geom=[bm.faces[i] for i in cut], context='FACES')
+        bm.to_mesh(me)
+        bm.free()
 
 
 def place(o, at=(0, 0, 0), rot=(0, 0, 0), scale=None):
@@ -545,6 +646,9 @@ class Model:
         for o in objs:
             o['cast'] = 1 if cast else 0
             o['receive'] = 1 if receive else 0
+        bpy.context.view_layer.update()
+        for o in objs:
+            _palette(o)
         o = _join(list(objs), name)
         o.name = name
         o.data.name = name
@@ -572,7 +676,9 @@ class Model:
     def close(self):
         # Peças paradas: juntam-se por (sombra, recebe) — o jogo lê isto de cada nó.
         buckets = {}
+        bpy.context.view_layer.update()
         for o in self.static:
+            _palette(o)
             buckets.setdefault((o['cast'], o['receive']), []).append(o)
         for i, ((cast, rec), objs) in enumerate(sorted(buckets.items())):
             o = _join(objs, f'{self.name}_corpo{i or ""}')
@@ -592,7 +698,11 @@ def _join(objs, name):
         o.matrix_world = Matrix.Identity(4)
         return o
     bpy.context.view_layer.update()
+    # O join só guarda as UV se todas as peças tiverem a mesma camada.
+    uvs = any(o.data.uv_layers for o in objs)
     for o in objs:
+        if uvs:
+            (o.data.uv_layers.active or o.data.uv_layers.new()).name = 'UVMap'
         o.data.transform(o.matrix_world)
         o.matrix_world = Matrix.Identity(4)
     target = objs[0]
@@ -628,6 +738,10 @@ def export(name):
         if o.type == 'MESH':
             o.data.validate()
     os.makedirs(OUT, exist_ok=True)
+    paleta.save()
+    for img in bpy.data.images:
+        if img.filepath and os.path.basename(img.filepath) == 'paleta.png':
+            img.reload()
     blend = os.path.join(HERE, f'{name}.blend')
     bpy.ops.wm.save_as_mainfile(filepath=blend, compress=True)
     glb = os.path.join(OUT, f'{name}.glb')

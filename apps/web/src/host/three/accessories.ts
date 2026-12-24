@@ -20,15 +20,18 @@ export function buildAccessory(
     slots.c = glow;
   }
   const g = model('acessorios', def.accessory, slots);
-  // As cores fixas também passam por `mat` (contorno de luz e piscar), uma por cor.
+  // As cores fixas também passam por `mat` (contorno de luz e piscar).
   const own = new Set(Object.values(slots));
-  const byColor = new Map<number, THREE.MeshToonMaterial>();
+  const done = new Map<THREE.Material, THREE.MeshToonMaterial>();
   g.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh || own.has(m.material as THREE.Material)) return;
-    const c = (m.material as THREE.MeshToonMaterial).color.getHex();
-    let n = byColor.get(c);
-    if (!n) byColor.set(c, (n = mat(c)));
+    const src = m.material as THREE.MeshToonMaterial;
+    let n = done.get(src);
+    if (!n) {
+      done.set(src, (n = mat(src.color)));
+      n.map = src.map; // paleta
+    }
     m.material = n;
   });
   const propeller = g.getObjectByName('helice');

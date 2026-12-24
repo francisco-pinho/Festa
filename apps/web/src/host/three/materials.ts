@@ -174,7 +174,8 @@ export function disposeObject(obj: THREE.Object3D): void {
         if (cached.has(m)) continue;
         // Superfícies partilhadas (three/surfaces.ts): servem para os próximos cenários.
         if (m.userData.shared) continue;
-        (m as THREE.MeshBasicMaterial).map?.dispose();
+        const map = (m as THREE.MeshBasicMaterial).map;
+        if (!map?.userData.shared) map?.dispose();
         m.dispose();
       }
     }

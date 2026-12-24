@@ -12,7 +12,7 @@ from kit import *  # noqa: E402,F403
 
 reset()
 
-o = kaykit('kaykit-boardgame/D6_C_blue', team('a'))
+o = kaykit('kaykit-boardgame/D6_C_blue', team('a'), keep_uv=True)
 o.data.transform(Matrix.Scale(1 / 0.75, 4))  # lado 0.75 → 1
 me = o.data
 uv = me.uv_layers.active.data

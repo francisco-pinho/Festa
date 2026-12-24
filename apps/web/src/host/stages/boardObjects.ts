@@ -196,7 +196,7 @@ export class BoardObjects {
     // Moeda do pack (KayKit Board Game), de pé na fachada: deitada, roda para ficar virada para a frente.
     const coin = prop('kaykit-boardgame/coin_gold', { width: 0.9 }) ?? new THREE.Group();
     coin.rotation.x = Math.PI / 2;
-    coin.position.set(0, 2.45, 0.75);
+    coin.position.set(0, 2.45, 1.3); // à frente do frontão (z 1.28)
     g.add(coin);
     this.group.add(g);
     this.bank = g;

@@ -46,7 +46,7 @@ export const kit = (group: string): string => `${FESTA}/${group}`;
 
 /** Receita do material, gravada no Blender (blender/modelos/kit.py). */
 interface MatSpec {
-  t: 'toon' | 'surface' | 'basic' | 'std' | 'slot' | 'pack';
+  t: 'toon' | 'surface' | 'basic' | 'std' | 'slot' | 'pack' | 'pal';
   c: string;
   k?: string;
   o?: SurfaceOpts;
@@ -61,17 +61,68 @@ interface MatSpec {
 
 const kitMats = new Map<string, THREE.Material>();
 const textureLoader = new THREE.TextureLoader();
-/** Texturas dos packs usadas por peças dos modelos do Blender (o grupo só fica pronto quando chegam). */
-const packTextures = new Map<string, Promise<unknown>>();
+/** Texturas usadas por peças dos modelos do Blender (o grupo só fica pronto quando chegam). */
+const kitTextures = new Map<string, { map: THREE.Texture; ready: Promise<void> }>();
 
-/** Material de uma peça tirada de um pack (kit.py: `kaykit(...)`), com a textura do pack, como no próprio pack. */
-function packMaterial(image: string): THREE.Material {
-  let done!: () => void;
-  packTextures.set(image, new Promise<void>((ok) => (done = ok)));
-  const map = textureLoader.load(`/models/${image}`, () => done(), undefined, () => done());
-  map.flipY = false; // UV do glTF
-  map.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.MeshStandardMaterial({ map, roughness: 0.6, metalness: 0 });
+function kitTexture(image: string): THREE.Texture {
+  let t = kitTextures.get(image);
+  if (!t) {
+    let done!: () => void;
+    const ready = new Promise<void>((ok) => (done = ok));
+    const map = textureLoader.load(`/models/${image}`, () => done(), undefined, () => done());
+    map.flipY = false; // UV do glTF
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.userData.shared = true;
+    kitTextures.set(image, (t = { map, ready }));
+  }
+  return t.map;
+}
+
+/** Cores lisas dos modelos do Blender: a paleta de degradés à KayKit (blender/modelos/paleta.py), como nas personagens. */
+function paletteMap(): THREE.Texture {
+  const map = kitTexture('festa/paleta.png');
+  // Sem mipmaps: ao longe, misturavam as cores vizinhas (os degradés já são lisos).
+  map.generateMipmaps = false;
+  map.minFilter = THREE.LinearFilter;
+  return map;
+}
+
+let slotGradient: THREE.DataTexture | null = null;
+/** O mesmo degradé, em cinzentos, para as peças com a cor da equipa: a cor certa em cima, mais escura em baixo. */
+function slotMap(): THREE.DataTexture {
+  if (!slotGradient) {
+    const n = 32;
+    const data = new Uint8Array(n * 4);
+    for (let i = 0; i < n; i++) {
+      const k = Math.max(0, (i / (n - 1) - 0.35) / 0.65);
+      data.set([255 - 105 * k, 255 - 112 * k, 255 - 92 * k, 255], i * 4);
+    }
+    slotGradient = new THREE.DataTexture(data, 1, n);
+    slotGradient.colorSpace = THREE.SRGBColorSpace;
+    slotGradient.magFilter = slotGradient.minFilter = THREE.LinearFilter;
+    slotGradient.userData.shared = true;
+    slotGradient.needsUpdate = true;
+  }
+  return slotGradient;
+}
+
+const slotMats = new Map<string, THREE.Material>();
+/** Junta o degradé ao material de uma peça com a cor da equipa (os que têm textura própria ficam como estão). */
+function slotMaterial(mat: THREE.Material): THREE.Material {
+  if (!(mat instanceof THREE.MeshToonMaterial) || mat.map) return mat;
+  const color = `#${mat.color.getHexString()}`;
+  if (toon(color) !== mat) {
+    mat.map = slotMap();
+    mat.needsUpdate = true;
+    return mat;
+  }
+  // Os de `toon()` são de toda a gente: usa-se uma cópia.
+  let m = slotMats.get(color);
+  if (!m) {
+    slotMats.set(color, (m = toonUnique(color, { map: slotMap() })));
+    m.userData.shared = true;
+  }
+  return m;
 }
 
 function kitMaterial(key: string): THREE.Material {
@@ -85,7 +136,8 @@ function kitMaterial(key: string): THREE.Material {
     ...(s.side ? { side } : {}),
   };
   let m: THREE.Material;
-  if (s.t === 'pack') m = packMaterial(s.k!);
+  if (s.t === 'pack') m = new THREE.MeshStandardMaterial({ map: kitTexture(s.k!), roughness: 0.6, metalness: 0 });
+  else if (s.t === 'pal') m = toonUnique('#ffffff', { map: paletteMap(), ...extra });
   else if (s.t === 'surface') m = surface(s.k as SurfaceKind, s.c, s.o ?? {});
   else if (s.t === 'toon' && !s.e && s.op === undefined && !s.u && !s.side) m = toon(s.c);
   else if (s.t === 'toon' || s.t === 'slot') m = toonUnique(s.c, extra);
@@ -134,7 +186,7 @@ export function model(group: string, name: string, slots: Record<string, THREE.M
     if (!m.isMesh) return;
     const swap = (mat: THREE.Material) => {
       const slot = mat.userData.slot as string | undefined;
-      if (slot) return slots[slot] ?? mat;
+      if (slot) return slots[slot] ? slotMaterial(slots[slot]) : mat;
       return mat.userData.unique ? mat.clone() : mat;
     };
     m.material = Array.isArray(m.material) ? m.material.map(swap) : swap(m.material);
@@ -175,7 +227,7 @@ export function loadProps(keys: readonly string[]): Promise<void> {
             if (key.startsWith(`${FESTA}/`)) {
               prepareKit(scene);
               assets.set(key, { scene, size: new THREE.Vector3(), center: new THREE.Vector3(), min: new THREE.Vector3() });
-              return Promise.all(packTextures.values()).then(() => undefined);
+              return Promise.all([...kitTextures.values()].map((t) => t.ready)).then(() => undefined);
             }
             scene.traverse((o) => {
               const m = o as THREE.Mesh;
