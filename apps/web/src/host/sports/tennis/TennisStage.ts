@@ -31,7 +31,7 @@ import {
 } from '@festa/game/sports/tennis';
 import type { SwingInput } from '@festa/shared';
 import { CharacterModel } from '../../three/CharacterModel';
-import { PROPS, pickProp, prop } from '../../three/props';
+import { PROPS, model, pickProp, prop } from '../../three/props';
 import { FONT, mesh, textSprite, toon, toonUnique } from '../../three/materials';
 import { SportStage } from '../SportStage';
 import type { SportContext, SportStanding } from '../types';
@@ -65,7 +65,7 @@ type Phase = 'idle' | 'serve' | 'rally' | 'over';
 
 export class TennisStage extends SportStage {
   private readonly tplayers: Player[] = [];
-  private readonly ballMesh: THREE.Mesh;
+  private readonly ballMesh: THREE.Object3D;
   private readonly shadow: THREE.Mesh;
   private ball: BallState = { p: { x: 0, y: 1, z: 0 }, v: { x: 0, y: 0, z: 0 }, spin: 0 };
   /**
@@ -95,8 +95,7 @@ export class TennisStage extends SportStage {
   constructor(ctx: SportContext) {
     super(ctx);
     this.buildStadium();
-    this.ballMesh = new THREE.Mesh(new THREE.SphereGeometry(BALL_R * 1.6, 12, 10), new THREE.MeshStandardMaterial({ color: '#d7f542', roughness: 0.6 }));
-    this.ballMesh.castShadow = true;
+    this.ballMesh = model('tenis', 'bola');
     this.shadow = new THREE.Mesh(new THREE.CircleGeometry(0.15, 12), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.3 }));
     this.shadow.rotation.x = -Math.PI / 2;
     this.scene.add(this.ballMesh, this.shadow);
@@ -586,15 +585,7 @@ export class TennisStage extends SportStage {
   // ── Cenário ─────────────────────────────────────────────
 
   private makeRacket(color: string): THREE.Group {
-    const g = new THREE.Group();
-    const handle = mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.35, 8), toon('#2b1d3a'));
-    handle.position.y = 0.12;
-    const head = mesh(new THREE.TorusGeometry(0.17, 0.025, 8, 20), toon(color));
-    head.position.y = 0.48;
-    const strings = mesh(new THREE.CircleGeometry(0.16, 16), toonUnique('#ffffff', { transparent: true, opacity: 0.5, side: THREE.DoubleSide }), { cast: false });
-    strings.position.y = 0.48;
-    g.add(handle, head, strings);
-    return g;
+    return model('tenis', 'raquete', { a: toon(color) });
   }
 
   private drawBoard(): void {
@@ -631,28 +622,9 @@ export class TennisStage extends SportStage {
     const ground = mesh(new THREE.PlaneGeometry(90, 100), toon('#3f8f4a'), { cast: false, receive: true });
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.02;
-    const apron = mesh(new THREE.PlaneGeometry(HALF_W * 2 + 8, HALF_L * 2 + 12), toon('#2f8a5a'), { cast: false, receive: true });
-    apron.rotation.x = -Math.PI / 2;
-    apron.position.y = -0.01;
-    const court = mesh(new THREE.PlaneGeometry(HALF_W * 2 + 0.2, HALF_L * 2 + 0.2), toon('#3f7dc4'), { cast: false, receive: true });
-    court.rotation.x = -Math.PI / 2;
-    this.scene.add(ground, apron, court);
-
-    const line = (w: number, l: number, x: number, z: number) => {
-      const m = mesh(new THREE.PlaneGeometry(w, l), toon('#ffffff'), { cast: false });
-      m.rotation.x = -Math.PI / 2;
-      m.position.set(x, 0.005, z);
-      this.scene.add(m);
-    };
-    const t = 0.08;
-    for (const s of [-1, 1]) {
-      line(HALF_W * 2, t, 0, s * HALF_L);
-      line(t, HALF_L * 2, s * HALF_W, 0);
-      line(t, HALF_L * 2, s * TENNIS.singlesW, 0);
-      line(TENNIS.singlesW * 2, t, 0, s * SERVICE);
-      line(t, 0.3, 0, s * (HALF_L - 0.15));
-    }
-    line(t, SERVICE * 2, 0, 0);
+    this.scene.add(ground);
+    // Piso, linhas, postes e fita da rede, placas, cadeira do árbitro e cesto de bolas (Blender).
+    this.scene.add(model('tenis', 'campo'));
 
     // Rede com malha
     const netTex = document.createElement('canvas');
@@ -673,22 +645,12 @@ export class TennisStage extends SportStage {
     tex.repeat.set(60, 5);
     const net = mesh(new THREE.PlaneGeometry(HALF_W * 2 + 1.8, NET_H), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.85, side: THREE.DoubleSide, color: '#e8e8e8' }), { cast: false });
     net.position.set(0, NET_H / 2, 0);
-    const tape = mesh(new THREE.BoxGeometry(HALF_W * 2 + 1.8, 0.08, 0.06), toon('#ffffff'));
-    tape.position.set(0, NET_H, 0);
-    this.scene.add(net, tape);
-    for (const s of [-1, 1]) {
-      const post = mesh(new THREE.CylinderGeometry(0.06, 0.06, NET_H + 0.1), toon('#2b1d3a'));
-      post.position.set(s * (HALF_W + 0.9), (NET_H + 0.1) / 2, 0);
-      this.scene.add(post);
-    }
+    this.scene.add(net);
 
     // Placas de publicidade à volta do campo.
     const ads = ['FESTA', '🎾', 'OPEN', '⭐', 'FESTA'];
     for (const s of [-1, 1]) {
       for (let i = 0; i < 5; i++) {
-        const board = mesh(new THREE.BoxGeometry(5, 0.9, 0.15), toonUnique(i % 2 ? '#1d3b7a' : '#2f7dff'));
-        board.position.set(-10 + i * 5, 0.45, s * (HALF_L + 5.5));
-        this.scene.add(board);
         const label = textSprite(ads[i]!, { height: 0.55, color: '#ffffff', stroke: '#1d3b7a' });
         (label.material as THREE.SpriteMaterial).depthTest = true;
         label.position.set(-10 + i * 5, 0.5, s * (HALF_L + 5.4));
@@ -703,12 +665,11 @@ export class TennisStage extends SportStage {
     let seed = 5;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const stand = (cx: number, cz: number, rotY: number, width: number) => {
+      const steps = model('tenis', `bancada_${width}`);
+      steps.position.set(cx, 0, cz);
+      steps.rotation.y = rotY;
+      this.scene.add(steps);
       for (let row = 0; row < 7; row++) {
-        const off = new THREE.Vector3(0, 0.4 + row * 0.8, row * 1.4).applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
-        const step = mesh(new THREE.BoxGeometry(width, 0.8, 1.4), toon(row % 2 ? '#3b4466' : '#4a5480'), { receive: true });
-        step.position.set(cx + off.x, off.y, cz + off.z);
-        step.rotation.y = rotY;
-        this.scene.add(step);
         for (let i = 0; i < width / 0.95; i++) {
           if (rnd() < 0.12) continue;
           const local = new THREE.Vector3(-width / 2 + 0.5 + i * 0.95, 1.15 + row * 0.8, row * 1.4).applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
@@ -766,10 +727,8 @@ export class TennisStage extends SportStage {
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(14, 4.4), new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
-    const frame = mesh(new THREE.BoxGeometry(14.6, 5, 0.4), toon('#1b2033'));
-    frame.position.z = -0.25;
-    const holder = new THREE.Group();
-    holder.add(frame, screen);
+    const holder = model('tenis', 'placar');
+    holder.add(screen);
     holder.position.set(0, 10.5, -(HALF_L + 15));
     this.scene.add(holder);
     this.board = { canvas, texture };
@@ -778,16 +737,6 @@ export class TennisStage extends SportStage {
     const used = new Set(this.players.map((p) => p.characterId));
     const free = CHARACTERS.filter((c) => !used.has(c.id));
     const pick = (i: number) => free[i % Math.max(1, free.length)] ?? CHARACTERS[i % CHARACTERS.length]!;
-    const chair = new THREE.Group();
-    const legs = mesh(new THREE.BoxGeometry(0.9, 2.2, 0.9), toon('#2a3048'));
-    legs.position.y = 1.1;
-    const seat = mesh(new THREE.BoxGeometry(1.1, 0.15, 1.1), toon('#ffffff'));
-    seat.position.y = 2.25;
-    const ladder = mesh(new THREE.BoxGeometry(0.5, 2.2, 0.08), toon('#8a8f99'));
-    ladder.position.set(0, 1.1, 0.6);
-    chair.add(legs, seat, ladder);
-    chair.position.set(HALF_W + 2.4, 0, 0);
-    this.scene.add(chair);
     this.umpire = new CharacterModel(pick(0));
     this.umpire.root.position.set(HALF_W + 2.4, 2.3, 0);
     this.umpire.setAnim('sit');
@@ -804,15 +753,5 @@ export class TennisStage extends SportStage {
       this.scene.add(k.root);
       this.extras.push(k);
     });
-
-    // Bolas de reserva num cesto junto ao árbitro.
-    const basket = mesh(new THREE.CylinderGeometry(0.35, 0.3, 0.45, 12, 1, true), toonUnique('#8a8f99', { side: THREE.DoubleSide }));
-    basket.position.set(HALF_W + 3.4, 0.23, 1.2);
-    this.scene.add(basket);
-    for (let i = 0; i < 6; i++) {
-      const b = mesh(new THREE.SphereGeometry(0.11, 8, 6), toon('#d7f542'));
-      b.position.set(HALF_W + 3.4 + (i % 3 - 1) * 0.15, 0.45, 1.2 + (Math.floor(i / 3) - 0.5) * 0.15);
-      this.scene.add(b);
-    }
   }
 }

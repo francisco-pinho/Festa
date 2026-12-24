@@ -1,4 +1,5 @@
 import type { SportDef } from '../types';
+import { kit } from '../../three/props';
 import { TennisStage } from './TennisStage';
 
 const Tennis: SportDef = {
@@ -15,6 +16,7 @@ const Tennis: SportDef = {
     'Bolas altas viram smash! Ganha a equipa que fizer dois jogos.',
   ],
   seatCount: () => 4,
+  props: [kit('tenis')],
   create: (ctx) => new TennisStage(ctx),
 };
 
