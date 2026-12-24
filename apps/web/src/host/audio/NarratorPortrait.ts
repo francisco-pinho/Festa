@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { CharacterModel } from '../three/CharacterModel';
 import { NARRATOR } from '../three/characterAssets';
-import { mesh, toon } from '../three/materials';
+import { model } from '../three/props';
 
 export class NarratorPortrait {
   private readonly renderer: THREE.WebGLRenderer;
@@ -37,20 +37,8 @@ export class NarratorPortrait {
     this.model = new CharacterModel(NARRATOR);
     this.model.faceYaw(0.25, true);
     // Microfone na mão direita e laço ao pescoço.
-    const mic = new THREE.Group();
-    const handle = mesh(new THREE.CylinderGeometry(0.04, 0.03, 0.32, 10), toon('#2b2b38'));
-    handle.position.y = 0.12;
-    const head = mesh(new THREE.SphereGeometry(0.08, 14, 10), toon('#c0c6d0'));
-    head.position.y = 0.32;
-    mic.add(handle, head);
-    this.model.attach(mic, 'right');
-    const bow = new THREE.Group();
-    for (const s of [-1, 1]) {
-      const wing = mesh(new THREE.ConeGeometry(0.09, 0.16, 4), toon('#ffd23f'));
-      wing.rotation.z = (s * Math.PI) / 2;
-      wing.position.x = s * 0.08;
-      bow.add(wing);
-    }
+    this.model.attach(model('narrador', 'microfone'), 'right');
+    const bow = model('narrador', 'laco');
     bow.position.set(0, 1.48, 0.3);
     this.model.root.add(bow);
     this.scene.add(this.model.root);

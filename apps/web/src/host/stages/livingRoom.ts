@@ -55,9 +55,13 @@ export const ROOM_PROPS: readonly string[] = [
   'kaykit-holiday/footstool_green',
   // Não é da sala: a moeda que cai no ecrã de resultados (ResultsStage), carregada aqui no arranque.
   'kaykit-boardgame/coin_gold',
-  // Também não: o dado da montra (ShowcaseStage) e do tabuleiro, e os acessórios das personagens.
+  // Também não: o dado da montra (ShowcaseStage) e do tabuleiro, os acessórios das personagens e o
+  // microfone e o laço do narrador.
   kit('dado'),
   kit('acessorios'),
+  kit('narrador'),
+  // O pódio do ecrã de resultados.
+  kit('resultados'),
 ];
 
 /** Parede de trás (face da frente do lambrim): onde se encostam estantes, quadros e a lareira. */

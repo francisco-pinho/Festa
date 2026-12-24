@@ -8,9 +8,8 @@ import { getCharacter } from '@festa/game';
 import { sound } from '../audio/Sound';
 import type { Engine, Stage } from '../three/Engine';
 import { CharacterModel } from '../three/CharacterModel';
-import { coinMaterials } from '../three/coinArt';
-import { disposeObject, mesh, textSprite, toonUnique } from '../three/materials';
-import { prop } from '../three/props';
+import { disposeObject, textSprite } from '../three/materials';
+import { model, prop } from '../three/props';
 import { iris } from '../ui/iris';
 
 export interface ResultEntry {
@@ -22,8 +21,8 @@ export interface ResultEntry {
   total: number;
 }
 
+/** Altura do degrau de cada lugar (modelos degrau_1..4 do Blender, blender/modelos/resultados.py). */
 const STEP_H = [1.3, 0.9, 0.6, 0.35];
-const STEP_COLORS = ['#ffd23f', '#d9dde3', '#e0a36a', '#9a8fb8'];
 
 export class ResultsStage implements Stage {
   readonly camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 400);
@@ -37,8 +36,6 @@ export class ResultsStage implements Stage {
   /** Objetos do cenário entre a câmara e o pódio, escondidos enquanto o pódio está à vista. */
   private readonly hidden: THREE.Object3D[] = [];
   private readonly coins: { m: THREE.Object3D; from: THREE.Vector3; to: THREE.Vector3; t: number; delay: number }[] = [];
-  private readonly coinGeo = new THREE.CylinderGeometry(0.25, 0.25, 0.06, 16);
-  private readonly coinMat = coinMaterials(false);
 
   constructor(
     readonly scene: THREE.Scene,
@@ -68,25 +65,25 @@ export class ResultsStage implements Stage {
       // Vizinhos alternam a altura dos letreiros para não ficarem uns por cima dos outros.
       const lift = sorted.length > 4 && i % 2 ? 0.55 : 0;
       const h = STEP_H[Math.min(3, e.place - 1)]!;
-      const step = mesh(new THREE.BoxGeometry(1.7, h, 1.7), toonUnique(STEP_COLORS[Math.min(3, e.place - 1)]!));
-      step.position.set(x, h / 2, 0);
+      const step = model('resultados', `degrau_${Math.min(4, e.place)}`);
+      step.position.set(x, 0, 0);
       const num = textSprite(`${e.place}.º`, { height: 0.6, color: '#1d1433', stroke: '#ffffff' });
       num.position.set(x, h / 2, 0.9);
       this.group.add(step, num);
-      const model = new CharacterModel(getCharacter(e.characterId));
-      model.root.position.set(x, h, 0);
-      model.faceYaw(0, true);
-      model.setHighlight(getCharacter(e.characterId).color, 0.5, true);
-      model.setAnim(e.place === 1 ? 'cheer' : e.place === sorted[sorted.length - 1]!.place && sorted.length > 1 ? 'sad' : 'idle');
+      const char = new CharacterModel(getCharacter(e.characterId));
+      char.root.position.set(x, h, 0);
+      char.faceYaw(0, true);
+      char.setHighlight(getCharacter(e.characterId).color, 0.5, true);
+      char.setAnim(e.place === 1 ? 'cheer' : e.place === sorted[sorted.length - 1]!.place && sorted.length > 1 ? 'sad' : 'idle');
       const label = textSprite(e.name, { height: 0.45, color: '#ffffff', stroke: '#1d1433' });
       label.position.y = 2.7 + lift;
-      model.root.add(label);
-      this.group.add(model.root);
-      this.models.push(model);
+      char.root.add(label);
+      this.group.add(char.root);
+      this.models.push(char);
       // Moedas ganhas: caem uma a uma para dentro da personagem.
       for (let c = 0; c < Math.min(12, e.gained); c++) {
-        // Moeda da KayKit (Board Game, carregada com a sala); sem ela, a desenhada.
-        const m = prop('kaykit-boardgame/coin_gold', { width: 0.5 }) ?? new THREE.Mesh(this.coinGeo, this.coinMat);
+        // Moeda da KayKit (Board Game, carregada com a sala).
+        const m = prop('kaykit-boardgame/coin_gold', { width: 0.5 })!;
         m.rotation.x = Math.PI / 2;
         m.visible = false;
         this.group.add(m);
@@ -174,7 +171,6 @@ export class ResultsStage implements Stage {
     for (const m of this.models) m.dispose();
     this.scene.remove(this.group);
     disposeObject(this.group);
-    this.coinGeo.dispose();
   }
 
   /** Abre a íris (se quem chamou a fechou) e, no fim, deixa-a fechada para a troca seguinte. */
