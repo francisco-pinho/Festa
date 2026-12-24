@@ -8,9 +8,9 @@ import { sound } from '../audio/Sound';
 import * as THREE from 'three';
 import type { ButtonId } from '@festa/shared';
 import { disposeObject, mesh, textSprite, toon, toonUnique } from '../three/materials';
+import { kit, model } from '../three/props';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
-import { slab, surface } from '../three/surfaces';
 
 type Dir = 'up' | 'down' | 'left' | 'right';
 const DIRS: Dir[] = ['up', 'down', 'left', 'right'];
@@ -20,23 +20,8 @@ const ARROW_ROT: Record<Dir, number> = { up: 0, left: Math.PI / 2, down: Math.PI
 
 /** Seta 3D (corpo + ponta) com contorno escuro, a apontar na direção escolhida. */
 function arrowMesh(d: Dir): THREE.Group {
-  const g = new THREE.Group();
-  const shape = new THREE.Shape();
-  shape.moveTo(-0.17, -0.5);
-  shape.lineTo(0.17, -0.5);
-  shape.lineTo(0.17, 0.05);
-  shape.lineTo(0.42, 0.05);
-  shape.lineTo(0, 0.55);
-  shape.lineTo(-0.42, 0.05);
-  shape.lineTo(-0.17, 0.05);
-  shape.closePath();
-  const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.14, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 2 });
-  geo.translate(0, 0, -0.07);
   const color = ARROW_COLOR[d];
-  const body = mesh(geo, toonUnique(color, { emissive: color, emissiveIntensity: 0.35 }), { cast: false });
-  const outline = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#1d1433', side: THREE.BackSide }));
-  outline.scale.setScalar(1.12);
-  g.add(outline, body);
+  const g = model('olhar', 'seta', { a: toonUnique(color, { emissive: color, emissiveIntensity: 0.35 }) });
   g.rotation.z = ARROW_ROT[d];
   return g;
 }
@@ -65,9 +50,8 @@ class LookAwayRun extends RowMinigame {
     this.group = this.row.filter((r) => r !== this.solo);
     // O solitário fica à frente, num estrado, de frente para o grupo (e para a câmara).
     if (this.solo) {
-      const stageGeo = new THREE.CylinderGeometry(1.3, 1.5, 0.5, 24);
-      const stage = mesh(stageGeo, slab(stageGeo, surface('planks', '#2f7dff', { detail: 0.8 }), surface('paint', '#2f7dff')));
-      stage.position.set(0, 0.25, -4.5);
+      const stage = model('olhar', 'estrado');
+      stage.position.set(0, 0, -4.5);
       this.scene.add(stage);
       this.solo.model.root.position.set(0, 0.5, -4.5);
       this.solo.model.faceYaw(0, true);
@@ -260,5 +244,6 @@ export const LookAway: MinigameDef = {
   controls: '✚ Escolher o lado para onde olhas',
   stick: 'dpad',
   buttons: [],
+  props: [kit('olhar')],
   create: (ctx) => new LookAwayRun(ctx),
 };

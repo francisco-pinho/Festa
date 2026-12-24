@@ -6,8 +6,8 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { mesh, toon, toonUnique } from '../three/materials';
-import { hasProp, pickProp, prop } from '../three/props';
+import { toon } from '../three/materials';
+import { kit, model, pickProp, prop } from '../three/props';
 import { getCharacter } from '@festa/game';
 import { DuelMinigame, type Duelist } from './DuelMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
@@ -22,24 +22,6 @@ const TARGET_Y = 1.6;
 const SHOOT_X = -6;
 const TARGET_X = 6;
 const laneZ = (d: Duelist) => (d.side < 0 ? -1.8 : 1.8);
-
-function fallbackTree(r: number): THREE.Group {
-  const g = new THREE.Group();
-  const trunk = mesh(new THREE.CylinderGeometry(0.25, 0.3, 2), toon('#7a5230'));
-  trunk.position.y = 1;
-  const top = mesh(new THREE.ConeGeometry(1.6, 3.5, 8), toon(r < 0.5 ? '#3f9d4a' : '#2f8a5a'));
-  top.position.y = 3.6;
-  g.add(trunk, top);
-  return g;
-}
-
-function barrel(): THREE.Group {
-  const g = new THREE.Group();
-  const b = mesh(new THREE.CylinderGeometry(0.45, 0.45, 1, 14), toon('#8b5a2b'));
-  b.position.y = 0.5;
-  g.add(b);
-  return g;
-}
 
 interface Shooter {
   d: Duelist;
@@ -68,20 +50,7 @@ interface Arrow {
 
 /** Seta: haste, ponta e penas, a apontar para -z. */
 function makeArrow(color: string): THREE.Group {
-  const g = new THREE.Group();
-  const shaft = mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.1, 6), toon('#7a5230'), { cast: false });
-  shaft.rotation.x = Math.PI / 2;
-  const tip = mesh(new THREE.ConeGeometry(0.09, 0.25, 8), toon('#c9ccd4'), { cast: false });
-  tip.rotation.x = -Math.PI / 2;
-  tip.position.z = -0.65;
-  g.add(shaft, tip);
-  for (const r of [0, Math.PI / 2]) {
-    const fin = mesh(new THREE.BoxGeometry(0.22, 0.01, 0.25), toonUnique(color), { cast: false });
-    fin.rotation.z = r;
-    fin.position.z = 0.48;
-    g.add(fin);
-  }
-  return g;
+  return model('arco', 'seta', { a: toon(color) });
 }
 
 class MarksmanRun extends DuelMinigame {
@@ -99,28 +68,18 @@ class MarksmanRun extends DuelMinigame {
       d.model.root.position.set(SHOOT_X, 0, z);
       d.model.faceYaw(Math.PI / 2, true);
       // Alvo da KayKit (disco em XY, de frente para +z): roda para os arqueiros e assenta o centro em TARGET_Y.
-      const model = prop('kaykit-prototype/target', { width: TARGET_R * 2 });
-      let target: THREE.Group;
-      if (model) {
-        target = model;
+      const target = prop('kaykit-prototype/target', { width: TARGET_R * 2 });
+      if (target) {
         target.rotation.y = -Math.PI / 2;
         target.position.set(TARGET_X + 0.16, TARGET_Y - TARGET_R, z);
-      } else {
-        target = new THREE.Group();
-        ['#ffffff', '#ff3b5c', '#ffffff', '#ff3b5c'].forEach((c, i) => {
-          const ring = mesh(new THREE.CylinderGeometry(1.2 - i * 0.3, 1.2 - i * 0.3, 0.1 + i * 0.02, 24), toon(c));
-          ring.rotation.z = Math.PI / 2;
-          target.add(ring);
-        });
-        target.position.set(TARGET_X, TARGET_Y, z);
+        this.scene.add(target);
       }
-      const post = mesh(new THREE.CylinderGeometry(0.1, 0.1, 1.6), surface('wood', '#7a5230', { along: 'y' }));
-      post.position.set(TARGET_X + 0.1, 0.8, z);
-      // Pista de terra entre o arqueiro e o alvo
-      const lane = mesh(new THREE.BoxGeometry(TARGET_X - SHOOT_X + 2, 0.04, 2.2), surface('dirt', '#c9a26b'), { cast: false, receive: true });
-      lane.position.set((TARGET_X + SHOOT_X) / 2, 0.02, z);
-      this.scene.add(target, post, lane);
+      const post = model('arco', 'poste');
+      post.position.set(TARGET_X + 0.1, 0, z);
+      this.scene.add(post);
     }
+    // Pistas de terra entre os arqueiros e os alvos, com a linha de tiro.
+    this.scene.add(model('arco', 'pistas'));
     this.buildRange();
     for (const d of this.duelists) {
       // Mira (anel e cruz) que anda no alvo enquanto se aponta.
@@ -156,42 +115,26 @@ class MarksmanRun extends DuelMinigame {
   /** Carreira de tiro: linha de tiro, fardos de palha, vedação, bandeirolas, árvores, barris e tendas. */
   private buildRange(): void {
     const rng = this.ctx.rng;
-    const line = mesh(new THREE.BoxGeometry(0.15, 0.05, 7), toon('#ffffff'), { cast: false });
-    line.position.set(SHOOT_X + 0.9, 0.05, 0);
-    this.scene.add(line);
     // Fardos de palha atrás dos alvos
     for (let i = 0; i < 6; i++) {
-      const bale = mesh(new THREE.CylinderGeometry(0.7, 0.7, 1.3, 16), surface('hay', i % 2 ? '#e8c45a' : '#d9b24c'));
-      bale.rotation.z = Math.PI / 2;
-      bale.rotation.y = Math.PI / 2;
+      const bale = model('arco', 'fardo', { a: surface('hay', i % 2 ? '#e8c45a' : '#d9b24c') });
       bale.position.set(TARGET_X + 2.2, 0.7 + (i >= 4 ? 1.3 : 0), -3 + (i % 4) * 2);
       this.scene.add(bale);
     }
     // Vedação ao fundo (troços de cerca da KayKit, compridos em z: rodam para ficar ao longo de x)
-    if (hasProp('kaykit-medieval/fence_wood_straight')) {
-      for (let x = -11; x <= 11; x += 2) {
-        const f = prop('kaykit-medieval/fence_wood_straight', { width: 2 })!;
-        f.position.set(x, 0, -5.5);
-        f.rotation.y = Math.PI / 2;
-        this.scene.add(f);
-      }
-    } else {
-      for (let x = -12; x <= 12; x += 2) {
-        const postF = mesh(new THREE.BoxGeometry(0.2, 1.2, 0.2), toon('#8b5a2b'));
-        postF.position.set(x, 0.6, -5.5);
-        this.scene.add(postF);
-      }
-      for (const y of [0.45, 0.95]) {
-        const rail = mesh(new THREE.BoxGeometry(24.4, 0.12, 0.1), toon('#a8743f'));
-        rail.position.set(0, y, -5.5);
-        this.scene.add(rail);
-      }
+    for (let x = -11; x <= 11; x += 2) {
+      const f = prop('kaykit-medieval/fence_wood_straight', { width: 2 });
+      if (!f) break;
+      f.position.set(x, 0, -5.5);
+      f.rotation.y = Math.PI / 2;
+      this.scene.add(f);
     }
     // Bandeirinhas: uma ao longo da vedação e outra por cima das pistas.
     const masts: [number, number, number][] = [[-9, -5, 5], [9, -5, 5], [1, -4.2, 5.4], [1, 4.2, 5.4]];
     for (const [x, z, h] of masts) {
-      const mast = mesh(new THREE.CylinderGeometry(0.08, 0.1, h), toon('#ffffff'));
-      mast.position.set(x, h / 2, z);
+      const mast = model('arco', 'mastro');
+      mast.scale.y = h / 5;
+      mast.position.set(x, 0, z);
       this.scene.add(mast);
     }
     this.pennants = [
@@ -210,15 +153,15 @@ class MarksmanRun extends DuelMinigame {
       this.scene.add(obj);
     };
     place(pickProp(['kaykit-medieval/tent'], rng.next(), { height: 2.6 }), -4, -7.6, 0.6, true); // atrás da vedação: perto da câmara tapava o canto do ecrã
-    place(pickProp(['kaykit-medieval/barrel', 'kenney-pirate/barrel'], 0, { height: 1 }) ?? barrel(), -8.2, 2.6, 0, true);
-    place(pickProp(['kaykit-medieval/barrel', 'kenney-pirate/barrel'], 0.5, { height: 1 }) ?? barrel(), -8.9, 3.3, 0, true);
+    place(pickProp(['kaykit-medieval/barrel', 'kenney-pirate/barrel'], 0, { height: 1 }), -8.2, 2.6, 0, true);
+    place(pickProp(['kaykit-medieval/barrel', 'kenney-pirate/barrel'], 0.5, { height: 1 }), -8.9, 3.3, 0, true);
     place(pickProp(['kaykit-medieval/crate_A_big', 'kenney-pirate/crate'], 0, { height: 0.9 }), 9.5, 3, 0.4, true);
     place(pickProp(['kaykit-medieval/flag_red'], 0, { height: 3 }), -2.5, -4.8, 0, true); // mais à frente: ao pé da câmara tapava o canto
     // Cenário do mapa à volta (árvores na ilha e no parque, rochas e árvores secas no vulcão,
     // prédios e carros na cidade…): atrás dos alvos e dos dois lados, cerrado, para não se ver o infinito.
     const theme = themeProps(this.ctx.theme);
     const tree = (x: number, z: number, h: number) =>
-      place(pickProp(theme.tall, rng.next(), { height: h }) ?? fallbackTree(rng.next()), x + rng.next() * 1.2, z + rng.next() * 1.2, rng.next() * 6);
+      place(pickProp(theme.tall, rng.next(), { height: h }), x + rng.next() * 1.2, z + rng.next() * 1.2, rng.next() * 6);
     for (let x = 12; x <= 22; x += 3.2) for (let z = -24; z <= 24; z += 3) tree(x, z, 6.5 + rng.next() * 4 + (x - 12) * 0.3);
     for (const sz of [-1, 1]) {
       for (let x = -26; x < 12; x += 3) {
@@ -354,6 +297,6 @@ export const Marksman: MinigameDef = {
   controls: 'Ⓐ Apontar (horizontal) · Ⓐ Disparar (vertical)',
   stick: false,
   buttons: [{ id: 'a', label: 'Apontar / Disparar' }],
-  props: ['kaykit-prototype/target'],
+  props: [kit('arco'), 'kaykit-prototype/target'],
   create: (ctx) => new MarksmanRun(ctx),
 };

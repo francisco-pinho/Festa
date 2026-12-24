@@ -7,10 +7,10 @@
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
 import type { ButtonId } from '@festa/shared';
-import { disposeObject, mesh, textSprite, toonUnique } from '../three/materials';
+import { disposeObject, textSprite, toonUnique } from '../three/materials';
+import { kit, model } from '../three/props';
 import { DuelMinigame, type Duelist } from './DuelMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
-import { surface } from '../three/surfaces';
 
 const LAMPS: ButtonId[] = ['up', 'right', 'down', 'left', 'a', 'b'];
 const LABEL: Record<string, [string, string]> = {
@@ -37,7 +37,9 @@ const LOCK = 0.5;
 
 interface Board {
   d: Duelist;
-  bulbs: THREE.Mesh[];
+  bulbs: THREE.Object3D[];
+  /** Material de cada lâmpada (acende e apaga). */
+  mats: THREE.MeshToonMaterial[];
   numbers: (THREE.Sprite | null)[];
   progress: number;
   lock: number;
@@ -60,13 +62,12 @@ class LightSpeedRun extends DuelMinigame {
     for (const d of this.duelists) {
       // Painel atrás de cada um, à altura da cabeça.
       const center = new THREE.Vector3(d.side * 3.2, 3.3, -1.2);
-      const panel = mesh(new THREE.BoxGeometry(3.9, 2.4, 0.25), surface('metal', '#2b2236', { metal: 0.3 }));
-      panel.position.copy(center);
-      const legs = mesh(new THREE.BoxGeometry(0.2, 2.2, 0.2), surface('metal', '#2b2236', { metal: 0.3, along: 'y' }));
-      legs.position.set(center.x, 1.1, center.z);
-      this.scene.add(panel, legs);
+      const panel = model('luzes', 'painel');
+      panel.position.set(center.x, 0, center.z);
+      this.scene.add(panel);
+      const mats = SPOT.map(() => toonUnique(OFF, { emissive: '#000000' }));
       const bulbs = SPOT.map(([x, y], i) => {
-        const bulb = mesh(new THREE.SphereGeometry(0.32, 16, 12), toonUnique(OFF, { emissive: '#000000' }), { cast: false });
+        const bulb = model('luzes', 'lampada', { a: mats[i]! });
         bulb.position.set(center.x + x, center.y + y, center.z + 0.2);
         const [text, color] = LABEL[LAMPS[i]!]!;
         const tag = textSprite(text, { height: 0.26, color, stroke: '#1d1433', inWorld: true });
@@ -74,7 +75,7 @@ class LightSpeedRun extends DuelMinigame {
         this.scene.add(bulb, tag);
         return bulb;
       });
-      this.boards.push({ d, bulbs, numbers: bulbs.map(() => null), progress: 0, lock: 0, botNext: 0, center });
+      this.boards.push({ d, bulbs, mats, numbers: bulbs.map(() => null), progress: 0, lock: 0, botNext: 0, center });
     }
     // Mostra a ordem: números nas lâmpadas (iguais nos dois painéis).
     for (const b of this.boards)
@@ -104,7 +105,7 @@ class LightSpeedRun extends DuelMinigame {
   }
 
   private light(b: Board, lamp: number, on: boolean, color = ON): void {
-    const m = b.bulbs[lamp]!.material as THREE.MeshToonMaterial;
+    const m = b.mats[lamp]!;
     m.color.set(on ? color : OFF);
     m.emissive.set(on ? color : '#000000');
     m.emissiveIntensity = on ? 0.6 : 0;
@@ -199,5 +200,6 @@ export const LightSpeed: MinigameDef = {
     { id: 'a', label: 'A' },
     { id: 'b', label: 'B' },
   ],
+  props: [kit('luzes')],
   create: (ctx) => new LightSpeedRun(ctx),
 };

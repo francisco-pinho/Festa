@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { mesh, toonUnique } from '../three/materials';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
-import { surface } from '../three/surfaces';
+import { kit, model } from '../three/props';
 
 const JUMP = 0.62; // duração do salto (s)
 const JUMP_H = 1.6; // altura do salto
@@ -59,11 +59,9 @@ class JumpRopeRun extends RowMinigame {
     // A corda é bem mais comprida do que a fila: todos ficam na parte do meio, onde ela bate no chão.
     this.half = (this.row.length * 1.9) / 2 / 0.55 + 1;
     for (const side of [-1, 1]) {
-      const post = mesh(new THREE.CylinderGeometry(0.16, 0.2, HAND_Y + 0.4, 10), surface('wood', '#8b5a2b', { along: 'y' }));
-      post.position.set(side * this.half, (HAND_Y + 0.4) / 2, 0);
-      const knob = mesh(new THREE.SphereGeometry(0.28, 12, 10), surface('wood', '#8b5a2b'));
-      knob.position.set(side * this.half, HAND_Y, 0);
-      this.scene.add(post, knob);
+      const post = model('corda', 'poste');
+      post.position.set(side * this.half, 0, 0);
+      this.scene.add(post);
     }
     // Corda a sério: uma curva presa nos postes que roda (o meio vai lá abaixo, as pontas ficam paradas).
     this.ropePts = Array.from({ length: 25 }, () => new THREE.Vector3());
@@ -179,5 +177,6 @@ export const JumpRope: MinigameDef = {
   controls: 'Ⓐ Saltar',
   stick: false,
   buttons: [{ id: 'a', label: 'Saltar' }],
+  props: [kit('corda')],
   create: (ctx) => new JumpRopeRun(ctx),
 };

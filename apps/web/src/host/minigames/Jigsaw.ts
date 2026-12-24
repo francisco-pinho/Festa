@@ -6,11 +6,11 @@
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
 import type { ButtonId } from '@festa/shared';
-import { canvasTexture, FONT, mesh, toon } from '../three/materials';
+import { canvasTexture, FONT, mesh } from '../three/materials';
+import { kit, model } from '../three/props';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { rankBy } from './rank';
-import { surface } from '../three/surfaces';
 
 const N = 3;
 const TILE = 0.62;
@@ -119,11 +119,9 @@ class JigsawRun extends RowMinigame {
     const start = Array.from({ length: N * N }, () => ctx.rng.int(0, 3));
     for (const i of ctx.rng.shuffle([...start.keys()]).slice(0, 6)) if (!start[i]) start[i] = ctx.rng.int(1, 3);
     this.boards = this.row.map((r) => {
-      const easel = mesh(new THREE.BoxGeometry(N * TILE + 0.3, N * TILE + 0.3, 0.12), surface('wood', '#6b4a2a'));
-      easel.position.set(r.x, BOARD_Y, -0.9);
-      const leg = mesh(new THREE.BoxGeometry(0.12, BOARD_Y, 0.12), surface('wood', '#6b4a2a', { along: 'y' }));
-      leg.position.set(r.x, BOARD_Y / 2, -1);
-      this.scene.add(easel, leg);
+      const easel = model('puzzle', 'cavalete');
+      easel.position.x = r.x;
+      this.scene.add(easel);
       const tiles: THREE.Mesh[] = [];
       for (let i = 0; i < N * N; i++) {
         const col = i % N;
@@ -137,17 +135,7 @@ class JigsawRun extends RowMinigame {
         this.scene.add(tile);
         tiles.push(tile);
       }
-      const frame = new THREE.Group();
-      for (const [w, h, x, y] of [
-        [TILE, 0.06, 0, TILE / 2],
-        [TILE, 0.06, 0, -TILE / 2],
-        [0.06, TILE, -TILE / 2, 0],
-        [0.06, TILE, TILE / 2, 0],
-      ] as const) {
-        const bar = mesh(new THREE.BoxGeometry(w, h, 0.04), toon('#ffd23f'), { cast: false });
-        bar.position.set(x, y, 0);
-        frame.add(bar);
-      }
+      const frame = model('puzzle', 'cursor');
       this.scene.add(frame);
       r.model.root.position.z = 0.6;
       return { r, tiles, rot: [...start], cursor: 4, frame, done: null, botWait: 0.8 + ctx.rng.next() };
@@ -268,5 +256,6 @@ export const Jigsaw: MinigameDef = {
     { id: 'a', label: 'Rodar ↻' },
     { id: 'b', label: 'Rodar ↺' },
   ],
+  props: [kit('puzzle')],
   create: (ctx) => new JigsawRun(ctx),
 };
