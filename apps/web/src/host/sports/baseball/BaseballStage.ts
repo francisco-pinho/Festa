@@ -40,7 +40,7 @@ import {
   type Vec3,
 } from '@festa/game/sports/baseball';
 import { CharacterModel } from '../../three/CharacterModel';
-import { PROPS, pickProp, prop } from '../../three/props';
+import { PROPS, model, pickProp, prop } from '../../three/props';
 import { disposeObject, FONT, mesh, textSprite, toon, toonUnique } from '../../three/materials';
 import { ease } from '../../three/tweens';
 import { SportStage } from '../SportStage';
@@ -93,7 +93,7 @@ export class BaseballStage extends SportStage {
   private readonly batterIdx: [number, number] = [0, 0];
   private readonly runsByPlayer = new Map<string, number>();
   private readonly lineScore: [number[], number[]] = [[], []];
-  private readonly ball: THREE.Mesh;
+  private readonly ball: THREE.Object3D;
   private readonly bat: THREE.Group;
   private readonly zoneFrame: THREE.LineSegments;
   private readonly zoneTarget: THREE.Mesh;
@@ -123,17 +123,11 @@ export class BaseballStage extends SportStage {
     this.buildStadium();
     this.board = this.buildBoard();
 
-    this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 10), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.5 }));
-    this.ball.castShadow = true;
+    this.ball = model('basebol', 'bola');
     this.ball.visible = false;
     this.scene.add(this.ball);
 
-    this.bat = new THREE.Group();
-    const handle = mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.4, 10), toon('#6b4423'));
-    handle.position.y = 0.2;
-    const barrel = mesh(new THREE.CylinderGeometry(0.06, 0.035, 0.65, 12), toon('#d9a566'));
-    barrel.position.y = 0.72;
-    this.bat.add(handle, barrel);
+    this.bat = model('basebol', 'bastao');
 
     // Zona de strike, alvo do lançador e altura do bastão.
     const zw = STRIKE_ZONE.halfWidth;
@@ -853,11 +847,7 @@ export class BaseballStage extends SportStage {
   private addCap(m: CharacterModel, color: string): void {
     if (this.capMats.has(m)) return;
     const mat = toonUnique(color);
-    const cap = new THREE.Group();
-    const dome = mesh(new THREE.SphereGeometry(0.42, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat);
-    const brim = mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.04, 16, 1, false, -Math.PI / 2, Math.PI), mat);
-    brim.position.set(0, 0.02, 0.32);
-    cap.add(dome, brim);
+    const cap = model('basebol', 'bone', { a: mat });
     cap.position.y = 0.45;
     m.attachHead(cap);
     this.capMats.set(m, mat);
@@ -881,15 +871,9 @@ export class BaseballStage extends SportStage {
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(40, 20), new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
-    const frame = mesh(new THREE.BoxGeometry(42, 22, 1), toon('#1b2033'));
-    frame.position.z = -0.6;
-    const group = new THREE.Group();
-    group.add(frame, screen);
-    for (const sx of [-12, 12]) {
-      const leg = mesh(new THREE.BoxGeometry(1.5, 16, 1.5), toon('#2a3048'));
-      leg.position.set(sx, -18, -0.6);
-      group.add(leg);
-    }
+    // Moldura e pernas (Blender) com o ecrã desenhado à frente.
+    const group = model('basebol', 'placar');
+    group.add(screen);
     group.position.set(0, 27, -FIELD.fence - 18);
     this.scene.add(group);
     return { canvas, texture };
@@ -993,60 +977,12 @@ export class BaseballStage extends SportStage {
     grass.rotation.z = Math.PI / 4;
     grass.position.z = -PLAY.baseDistance;
     flat(new THREE.CircleGeometry(4, 24), '#c98b4f', 0.025).position.z = 0;
-    const mound = mesh(new THREE.CylinderGeometry(2, 2.6, 0.3, 24), toon('#c98b4f'), { cast: false, receive: true });
-    mound.position.set(0, 0.15, MOUND_Z);
-    const rubber = mesh(new THREE.BoxGeometry(0.6, 0.05, 0.15), toon('#ffffff'));
-    rubber.position.set(0, 0.32, MOUND_Z);
-    this.scene.add(mound, rubber);
-    const plate = mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.05, 5), toon('#ffffff'), { cast: false });
-    plate.position.set(0, 0.04, PLATE_Z - 0.3);
-    this.scene.add(plate);
-    for (let i = 1; i <= 3; i++) {
-      const b = basePos(i);
-      const base = mesh(new THREE.BoxGeometry(0.6, 0.1, 0.6), toon('#ffffff'));
-      base.position.set(b.x, 0.06, b.z);
-      base.rotation.y = Math.PI / 4;
-      this.scene.add(base);
-    }
-    // Caixas do batedor e linhas de foul.
-    for (const s of [-1, 1]) {
-      const line = mesh(new THREE.PlaneGeometry(0.15, F), toon('#ffffff'), { cast: false });
-      line.rotation.x = -Math.PI / 2;
-      line.rotation.z = (s * Math.PI) / 4;
-      line.position.set((s * F) / 2 / Math.SQRT2, 0.04, -F / 2 / Math.SQRT2);
-      this.scene.add(line);
-      const box = new THREE.LineSegments(
-        new THREE.EdgesGeometry(new THREE.PlaneGeometry(1.1, 1.9)),
-        new THREE.LineBasicMaterial({ color: '#ffffff' }),
-      );
-      box.rotation.x = -Math.PI / 2;
-      box.position.set(s * 0.95, 0.04, PLATE_Z - 0.2);
-      this.scene.add(box);
-      // Postes de foul.
-      const pole = mesh(new THREE.CylinderGeometry(0.2, 0.2, 18), toonUnique('#ffd23f', { emissive: '#7a5a00', emissiveIntensity: 0.3 }));
-      pole.position.set((s * F) / Math.SQRT2, 9, -F / Math.SQRT2);
-      this.scene.add(pole);
-    }
-    // Vedação com faixa amarela no topo.
-    const fence = mesh(new THREE.CylinderGeometry(F, F, FIELD.fenceHeight, 64, 1, true, Math.PI - Math.PI / 4, Math.PI / 2), toonUnique('#245a8a', { side: THREE.DoubleSide }));
-    fence.position.y = FIELD.fenceHeight / 2;
-    const top = mesh(new THREE.CylinderGeometry(F, F, 0.25, 64, 1, true, Math.PI - Math.PI / 4, Math.PI / 2), toonUnique('#ffd23f', { side: THREE.DoubleSide }));
-    top.position.y = FIELD.fenceHeight;
-    this.scene.add(fence, top);
-    // Rede atrás da base.
-    const net = mesh(new THREE.CylinderGeometry(14, 14, 6, 24, 1, true, -Math.PI / 4, Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#cfd3da', transparent: true, opacity: 0.18, side: THREE.DoubleSide }), { cast: false });
-    net.position.set(0, 3, -4);
-    this.scene.add(net);
+    // Monte, bases, linhas, caixas do batedor, postes de foul, vedação e rede (Blender).
+    this.scene.add(model('basebol', 'campo'));
 
-    // Bancos das equipas (dugouts).
+    // Bancos das equipas (dugouts), com a bandeira no telhado.
+    this.scene.add(model('basebol', 'bancos'));
     for (const s of [-1, 1]) {
-      const dug = mesh(new THREE.BoxGeometry(9, 2.4, 2.4), toon('#2a3048'));
-      dug.position.set(s * 17.5, 1.2, 9.6);
-      const roof = mesh(new THREE.BoxGeometry(9.4, 0.25, 3), toon(s < 0 ? TEAM_COLORS[0] : TEAM_COLORS[1]));
-      roof.position.set(s * 17.5, 2.5, 9.2);
-      const bench = mesh(new THREE.BoxGeometry(8, 0.35, 0.6), toon('#8a5a32'));
-      bench.position.set(s * 17.5, 0.18, 8.5);
-      this.scene.add(dug, roof, bench);
       // Bandeira da equipa no telhado (KayKit Medieval).
       const flag = prop(s < 0 ? 'kaykit-medieval/flag_blue' : 'kaykit-medieval/flag_red', { height: 2.6 });
       if (flag) {
@@ -1061,13 +997,12 @@ export class BaseballStage extends SportStage {
     const palette = ['#ff5a5f', '#3fa7ff', '#ffd23f', '#4cd964', '#b36bff', '#ff9f43', '#f2f2f2', '#2f7dff', '#ff3b5c'];
     let seed = 11;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    const stand = (cx: number, cz: number, rotY: number, width: number) => {
+    const stand = (cx: number, cz: number, rotY: number, width: 28 | 18) => {
+      const steps = model('basebol', `bancada_${width}`);
+      steps.position.set(cx, 0, cz);
+      steps.rotation.y = rotY;
+      this.scene.add(steps);
       for (let row = 0; row < 6; row++) {
-        const step = mesh(new THREE.BoxGeometry(width, 0.9, 1.6), toon(row % 2 ? '#3b4466' : '#4a5480'), { receive: true });
-        const off = new THREE.Vector3(0, 0.45 + row * 0.9, row * 1.6).applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
-        step.position.set(cx + off.x, off.y, cz + off.z);
-        step.rotation.y = rotY;
-        this.scene.add(step);
         for (let i = 0; i < width / 1.1; i++) {
           if (rnd() < 0.15) continue;
           const local = new THREE.Vector3(-width / 2 + 0.55 + i * 1.1, 1.35 + row * 0.9, row * 1.6).applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
@@ -1120,12 +1055,10 @@ export class BaseballStage extends SportStage {
     }
     // Torres de luz.
     for (const [x, z] of [[-60, 10], [60, 10], [-85, -70], [85, -70]] as const) {
-      const pole = mesh(new THREE.CylinderGeometry(0.6, 0.9, 34), toon('#8a8f99'));
-      pole.position.set(x, 17, z);
-      const panel = mesh(new THREE.BoxGeometry(8, 4, 0.6), toonUnique('#fff7d6', { emissive: '#fff1c2', emissiveIntensity: 1 }));
-      panel.position.set(x, 35, z);
-      panel.lookAt(0, 0, -30);
-      this.scene.add(pole, panel);
+      const tower = model('basebol', 'torre');
+      tower.position.set(x, 0, z);
+      this.scene.add(tower);
+      tower.getObjectByName('painel')!.lookAt(0, 0, -30);
     }
     // Publicidade atrás da vedação.
     const sign = textSprite('FESTA ⚾ PARK', { height: 4, color: '#ffffff', stroke: '#245a8a' });
