@@ -3,12 +3,12 @@
  * o valor virado para cima (e ligeiramente para a câmara).
  *
  * Corpo almofadado e brilhante com uma placa em relevo em cada face (moldura, painel claro com
- * meio-tom e o número com contorno) e rebites nos cantos. A geometria é partilhada por todos.
+ * meio-tom e o número com contorno) e rebites nos cantos. Modelo do Blender (blender/modelos/dado.py),
+ * partilhado por todos; as texturas das placas são desenhadas aqui.
  */
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { canvasTexture, FONT, mesh } from './materials';
+import { canvasTexture, FONT } from './materials';
+import { model } from './props';
 import { damp } from './tweens';
 
 /** Rotação que põe a face com `value` virada para +Y. */
@@ -55,73 +55,6 @@ const BLOCK: Theme = {
 
 const INK = '#1b2452';
 const TEX = 256;
-/** Meia-largura do painel (o ExtrudeGeometry usa as coordenadas da forma como UV). */
-const PANEL = 0.32;
-
-/** Quadrado de cantos redondos, centrado, com meia-largura `h` e raio `r`. */
-function roundedSquare<T extends THREE.Path>(p: T, h: number, r: number): T {
-  const a = h - r;
-  p.absarc(a, a, r, 0, Math.PI / 2, false);
-  p.absarc(-a, a, r, Math.PI / 2, Math.PI, false);
-  p.absarc(-a, -a, r, Math.PI, Math.PI * 1.5, false);
-  p.absarc(a, -a, r, Math.PI * 1.5, Math.PI * 2, false);
-  return p;
-}
-
-/**
- * A placa nasce virada para +z com o "cima" em +y. Vai para a face que UP_ROTATION põe em cima,
- * rodada para o número ficar direito para a câmara quando o dado assenta.
- */
-function plateRotation(value: number): THREE.Quaternion {
-  const toTop = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
-  return new THREE.Quaternion().setFromEuler(UP_ROTATION[value]!).invert().multiply(toTop);
-}
-
-let shared: { core: THREE.BufferGeometry; trim: THREE.BufferGeometry; panels: THREE.BufferGeometry } | null = null;
-
-/** Geometria de um dado de lado 1 (o tamanho vem da escala). Painéis: um grupo por valor (1–6). */
-function geometries() {
-  if (shared) return shared;
-  const frameShape = roundedSquare(new THREE.Shape(), 0.39, 0.13);
-  frameShape.holes.push(roundedSquare(new THREE.Path(), 0.3, 0.08));
-  // A face do corpo está em z = 0,5: o painel fica todo à frente dela (senão pisca, z-fighting) e
-  // a moldura começa por dentro, para tapar a curva da aresta. Moldura 0,448–0,55; painel 0,51–0,53.
-  const frame = new THREE.ExtrudeGeometry(frameShape, {
-    depth: 0.07,
-    bevelThickness: 0.016,
-    bevelSize: 0.016,
-    bevelSegments: 3,
-    curveSegments: 6,
-  }).translate(0, 0, 0.464);
-  const panel = new THREE.ExtrudeGeometry(roundedSquare(new THREE.Shape(), PANEL, 0.1), {
-    depth: 0.02,
-    bevelEnabled: false,
-    curveSegments: 6,
-  });
-  const pos = panel.attributes.position!;
-  const uv = panel.attributes.uv!;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / (2 * PANEL) + 0.5, pos.getY(i) / (2 * PANEL) + 0.5);
-  panel.translate(0, 0, 0.51);
-
-  const trims: THREE.BufferGeometry[] = [];
-  const panels: THREE.BufferGeometry[] = [];
-  for (let v = 1; v <= 6; v++) {
-    const q = plateRotation(v);
-    trims.push(frame.clone().applyQuaternion(q));
-    panels.push(panel.clone().applyQuaternion(q));
-  }
-  // Rebites nos 8 cantos, entre as placas.
-  const stud = new THREE.SphereGeometry(0.055, 12, 8).toNonIndexed();
-  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) trims.push(stud.clone().translate(x * 0.425, y * 0.425, z * 0.425));
-
-  shared = {
-    core: new RoundedBoxGeometry(1, 1, 1, 5, 0.2),
-    trim: mergeGeometries(trims)!,
-    panels: mergeGeometries(panels, true)!,
-  };
-  for (const g of [frame, panel, stud, ...trims, ...panels]) g.dispose();
-  return shared;
-}
 
 /** Painel: fundo em gradiente, meio-tom a crescer para baixo, reflexo de vidro e o número. */
 function drawFace(ctx: CanvasRenderingContext2D, s: number, text: string, t: Theme): void {
@@ -228,8 +161,7 @@ export class Dice {
 
   constructor(size = 0.9, opts: { numbers?: number } = {}) {
     this.numbers = opts.numbers ?? 0;
-    const g = geometries();
-    let faces: THREE.Material | THREE.Material[] = getFaceMaterials();
+    let faces: THREE.Material[] = getFaceMaterials();
     if (this.numbers) {
       this.numberCanvas = document.createElement('canvas');
       this.numberCanvas.width = this.numberCanvas.height = TEX;
@@ -237,11 +169,14 @@ export class Dice {
       this.numberTexture.colorSpace = THREE.SRGBColorSpace;
       this.numberTexture.anisotropy = 4;
       // Um só material: as 6 placas mostram o mesmo número.
-      faces = this.numberMaterial = panelMaterial(this.numberTexture);
+      this.numberMaterial = panelMaterial(this.numberTexture);
+      faces = Array(6).fill(this.numberMaterial);
       this.drawNumber(1 + Math.floor(Math.random() * this.numbers));
     }
     const [core, trim] = bodyMaterials(this.numbers ? BLOCK : DICE);
-    this.body.add(mesh(g.core, core), mesh(g.trim, trim), mesh(g.panels, faces, { cast: false }));
+    const slots: Record<string, THREE.Material> = { a: core, b: trim };
+    faces.forEach((m, i) => (slots[`p${i + 1}`] = m));
+    this.body.add(model('dado', 'dado', slots));
     this.body.scale.setScalar(size);
     this.root.add(this.body);
   }

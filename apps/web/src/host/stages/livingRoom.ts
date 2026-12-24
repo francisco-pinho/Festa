@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { CharacterAnim } from '../three/CharacterModel';
 import { canvasTexture, mesh, toon, toonUnique } from '../three/materials';
-import { prop } from '../three/props';
+import { kit, prop } from '../three/props';
 import { CrtScreen } from './crtScreen';
 
 /** Lugares por ordem de chegada: posição, para onde olha e o que está a fazer. */
@@ -55,6 +55,9 @@ export const ROOM_PROPS: readonly string[] = [
   'kaykit-holiday/footstool_green',
   // Não é da sala: a moeda que cai no ecrã de resultados (ResultsStage), carregada aqui no arranque.
   'kaykit-boardgame/coin_gold',
+  // Também não: o dado da montra (ShowcaseStage) e do tabuleiro, e os acessórios das personagens.
+  kit('dado'),
+  kit('acessorios'),
 ];
 
 /** Parede de trás (face da frente do lambrim): onde se encostam estantes, quadros e a lareira. */

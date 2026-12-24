@@ -489,10 +489,8 @@ export class CharacterModel {
       this.materials.push(m);
       return m;
     };
+    // A geometria do acessório é partilhada (modelo do Blender): não vai para `extraGeometries`.
     const acc = buildAccessory(this.def, mat, (p) => (this.propeller = p));
-    acc.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) this.extraGeometries.push((o as THREE.Mesh).geometry);
-    });
 
     // Converte posição/rotação/escala do espaço do root para o espaço do osso da cabeça.
     const worldPos = originInRoot.applyMatrix4(this.root.matrixWorld);
