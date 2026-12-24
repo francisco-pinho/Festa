@@ -1691,6 +1691,8 @@ export class PartyFlow {
       const updateHud = () => {
         const scores = new Map(run.scores().map((sc) => [sc.id, sc.value]));
         this.hud.setRound(`${tiebreak ? 'Desempate · ' : totalRounds > 1 ? `Ronda ${round}/${totalRounds} · ` : ''}⏱ ${Math.ceil(run.timeLeft())}`);
+        // Ecrã dividido: a lista à direita tapava a parte de um jogador (cada parte já tem o nome).
+        if (run.views?.()) return this.hud.setScoreboard(null);
         // Em minijogos de várias rondas, ordena por rondas ganhas e depois pela classificação da festa.
         const order = ranking(this.state).map((r) => r.player.id);
         const sorted = [...players].sort((a, b) => (roundWins.get(b.id) ?? 0) - (roundWins.get(a.id) ?? 0) || order.indexOf(a.id) - order.indexOf(b.id));
@@ -1714,7 +1716,12 @@ export class PartyFlow {
       await iris.open(this.engine);
       if (tiebreak) await this.hud.banner('Desempate!', { sub: 'Quem ganhar esta ronda leva o minijogo', hold: 1.4, color: '#ff6b7a' });
       else if (totalRounds > 1) await this.hud.big(`Ronda ${round}`, 1);
-      if (!def.noCountdown) for (const n of ['3', '2', '1']) await this.hud.big(n, 0.8);
+      run.intro?.();
+      if (!def.noCountdown)
+        for (const n of ['3', '2', '1']) {
+          updateHud();
+          await this.hud.big(n, 0.8);
+        }
       run.start();
       if (!def.noCountdown) {
         for (const p of players) this.buzz(p.id, 120); // «Já!»

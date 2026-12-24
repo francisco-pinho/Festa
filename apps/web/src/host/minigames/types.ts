@@ -38,6 +38,8 @@ export interface MinigameScore {
 }
 
 export interface MinigameRun extends Stage {
+  /** Chamado quando a contagem decrescente começa (já se viu o cenário), para movimentos de câmara. */
+  intro?(): void;
   /** Começa a contar (depois da contagem decrescente). */
   start(): void;
   readonly finished: boolean;

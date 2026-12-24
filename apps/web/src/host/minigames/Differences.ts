@@ -1,7 +1,8 @@
 /**
  * «Diferenças» (todos contra todos, inspirado nas Diferencias encubiertas do Jamboree): duas
- * prateleiras com brinquedos, quase iguais. Na da direita há diferenças (cor, forma, tamanho, ou um
- * brinquedo que falta). Cada um tem uma moldura da sua cor: mexe-a com a cruz e carrega em Ⓐ em
+ * prateleiras com brinquedos, quase iguais. Na da direita há diferenças: a maioria são gémeos quase
+ * idênticos (só muda um pormenor), mais uma cor parecida e um tamanho ou um brinquedo que falta.
+ * Cada um tem uma moldura da sua cor: mexe-a com a cruz e carrega em Ⓐ em
  * cima de uma diferença. Quem a encontrar primeiro ganha 1 ponto; errar bloqueia-te um bocadinho.
  */
 import { sound } from '../audio/Sound';
@@ -24,23 +25,37 @@ const PANEL_Z = -3.5;
 const DIFFS = 5;
 const LOCK = 1.3;
 
-type Toy = 'ball' | 'cube' | 'cone' | 'can' | 'ring' | 'duck' | 'gem';
-const TOYS: Toy[] = ['ball', 'cube', 'cone', 'can', 'ring', 'duck', 'gem'];
-const PALETTE = ['#ff3b5c', '#2f7dff', '#ffd23f', '#25c26b', '#ff8a3a', '#a040ff'];
+/** Modelos de blender/modelos/diferencas.py; cada um tem um gémeo quase igual, `<nome>_b`. */
+const TOYS = [
+  'bola', 'cubo', 'cone', 'lata', 'anel', 'pato', 'joia', 'cogumelo', 'foguetao', 'peixe', 'caneca', 'urso', 'gelado', 'carro', 'estrela', 'cato', 'robo', 'boneco',
+] as const;
+type Toy = (typeof TOYS)[number];
+/** Pares de cores parecidas: a diferença de cor troca uma pela outra. */
+const COLOR_PAIRS = [
+  ['#ff3b5c', '#ff7ab8'],
+  ['#2f7dff', '#35c4f0'],
+  ['#ffd23f', '#ff8a3a'],
+  ['#25c26b', '#a8dc3a'],
+  ['#a040ff', '#e35ad8'],
+] as const;
+const PALETTE = COLOR_PAIRS.flat();
+const similar = (c: string): string => {
+  const [a, b] = COLOR_PAIRS.find((p) => (p as readonly string[]).includes(c))!;
+  return c === a ? b : a;
+};
 
 interface Item {
   toy: Toy;
+  twin: boolean;
   color: string;
   size: number;
   present: boolean;
 }
 
-/** Modelos de blender/modelos/diferencas.py (a cor do brinquedo vai no slot a). */
-const TOY_MODEL: Record<Toy, string> = { ball: 'bola', cube: 'cubo', cone: 'cone', can: 'lata', ring: 'anel', duck: 'pato', gem: 'joia' };
-
+/** A cor do brinquedo vai no slot a. */
 function toyModel(it: Item): THREE.Object3D {
   if (!it.present) return new THREE.Group();
-  const g = model('diferencas', TOY_MODEL[it.toy], { a: toon(it.color) });
+  const g = model('diferencas', it.twin ? `${it.toy}_b` : it.toy, { a: toon(it.color) });
   g.scale.setScalar(it.size);
   return g;
 }
@@ -71,17 +86,18 @@ class DifferencesRun extends RowMinigame {
       r.model.faceYaw(Math.PI, true);
     }
     // As duas prateleiras.
-    const left: Item[] = [];
-    for (let i = 0; i < COLS * ROWS; i++) left.push({ toy: ctx.rng.pick(TOYS), color: ctx.rng.pick(PALETTE), size: 1, present: true });
+    const left: Item[] = ctx.rng
+      .shuffle([...TOYS])
+      .slice(0, COLS * ROWS)
+      .map((toy) => ({ toy, twin: ctx.rng.next() < 0.5, color: ctx.rng.pick(PALETTE), size: 1, present: true }));
     const right = left.map((it) => ({ ...it }));
     const cells = ctx.rng.shuffle(left.map((_, i) => i)).slice(0, DIFFS);
     cells.forEach((i, k) => {
       const it = right[i]!;
-      const kind = k % 4;
-      if (kind === 0) it.color = ctx.rng.pick(PALETTE.filter((c) => c !== it.color));
-      else if (kind === 1) it.toy = ctx.rng.pick(TOYS.filter((t) => t !== it.toy));
-      else if (kind === 2) it.present = false;
-      else it.size = 1.55;
+      if (k < 3) it.twin = !it.twin;
+      else if (k === 3) it.color = similar(it.color);
+      else if (ctx.rng.next() < 0.5) it.size = 1.25;
+      else it.present = false;
       this.diffs.set(i, false);
     });
     for (const [side, items] of [
@@ -96,7 +112,7 @@ class DifferencesRun extends RowMinigame {
       items.forEach((it, i) => {
         const t = toyModel(it);
         const p = this.cellPos(side, i);
-        t.position.set(p.x, p.y - CELL_Y / 2 + 0.38, PANEL_Z);
+        t.position.set(p.x, p.y - CELL_Y / 2 + 0.38 + (it.size - 1) * 0.32, PANEL_Z);
         this.scene.add(t);
       });
     }
@@ -200,7 +216,7 @@ class DifferencesRun extends RowMinigame {
         if (!p.botTarget) {
           // Bot: «vê» uma diferença por encontrar (os melhores mais vezes); senão tenta ao calhas.
           const open = [...this.diffs].filter(([, f]) => !f).map(([i]) => i);
-          const sees = open.length && this.ctx.rng.next() < 0.45 + this.ctx.botSkill * 0.45;
+          const sees = open.length && this.ctx.rng.next() < 0.25 + this.ctx.botSkill * 0.4;
           const i = sees ? this.ctx.rng.pick(open) : this.ctx.rng.int(0, COLS * ROWS - 1);
           p.botTarget = [i % COLS, Math.floor(i / COLS)];
         }

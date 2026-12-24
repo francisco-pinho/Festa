@@ -13,9 +13,26 @@ import { settings, type GraphicsLevel } from '../game/Settings';
 import { Tweens } from './tweens';
 import { detailGround } from './groundDetail';
 
+/** Uma parte do ecrã dividido: câmara e retângulo em frações da área do palco (x, y a partir de cima à esquerda). */
+export interface StageView {
+  camera: THREE.PerspectiveCamera;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Vistas do ecrã dividido. Com `cover` tapam tudo: a câmara principal não se desenha (fundo preto entre elas). */
+export interface SplitScreen {
+  list: StageView[];
+  cover: boolean;
+}
+
 export interface Stage {
   readonly scene: THREE.Scene;
   readonly camera: THREE.PerspectiveCamera;
+  /** Ecrã dividido (`null` = só a câmara principal). As vistas não levam os efeitos de imagem (oclusão e brilho). */
+  views?(): SplitScreen | null;
   update(dt: number, time: number): void;
   dispose?(): void;
 }
@@ -106,8 +123,16 @@ export class Engine {
     if (!this.inset) return;
     const r = this.inset.el.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return;
+    const { scene, camera } = this.inset.stage;
+    const split = this.inset.stage.views?.();
+    this.renderRect(r, split?.cover ? null : scene, camera);
+    if (split) this.renderViews(r, scene, split);
+  }
+
+  /** Desenha a cena só nesse retângulo do ecrã (px); sem cena, limpa-o. */
+  private renderRect(r: DOMRect, scene: THREE.Scene | null, cam: THREE.PerspectiveCamera): void {
+    if (r.width < 2 || r.height < 2) return;
     const { clientWidth: w, clientHeight: h } = this.renderer.domElement;
-    const cam = this.inset.stage.camera;
     if (Math.abs(cam.aspect - r.width / r.height) > 1e-3) {
       cam.aspect = r.width / r.height;
       cam.updateProjectionMatrix();
@@ -115,9 +140,20 @@ export class Engine {
     this.renderer.setScissorTest(true);
     this.renderer.setScissor(r.left, h - r.bottom, r.width, r.height);
     this.renderer.setViewport(r.left, h - r.bottom, r.width, r.height);
-    this.renderer.render(this.inset.stage.scene, cam);
+    if (scene) this.renderer.render(scene, cam);
+    else this.renderer.clear();
     this.renderer.setScissorTest(false);
     this.renderer.setViewport(0, 0, w, h);
+  }
+
+  private renderViews(area: DOMRect, scene: THREE.Scene, split: SplitScreen): void {
+    // As sombras são iguais em todas as vistas: calculam-se uma vez (ou já vêm da câmara principal).
+    const shadows = this.renderer.shadowMap;
+    shadows.autoUpdate = false;
+    shadows.needsUpdate = split.cover;
+    for (const v of split.list)
+      this.renderRect(new DOMRect(area.x + v.x * area.width, area.y + v.y * area.height, v.w * area.width, v.h * area.height), scene, v.camera);
+    shadows.autoUpdate = true;
   }
 
   /** Muda de palco. O anterior só é destruído se `disposePrevious`. */
@@ -253,7 +289,9 @@ export class Engine {
     this.last = now;
     this.step(dt);
     if (!this.stage) return;
-    if (this.composer && this.renderPass) {
+    const split = this.stage.views?.();
+    if (split?.cover) this.renderer.clear();
+    else if (this.composer && this.renderPass) {
       const { scene, camera } = this.stage;
       this.renderPass.scene = scene;
       this.renderPass.camera = camera;
@@ -263,6 +301,7 @@ export class Engine {
       }
       this.composer.render();
     } else this.renderer.render(this.stage.scene, this.stage.camera);
+    if (split) this.renderViews(this.renderer.domElement.getBoundingClientRect(), this.stage.scene, split);
     this.renderInset();
   }
 

@@ -161,11 +161,12 @@ export abstract class RowMinigame implements MinigameRun {
   }
 
   /** Texto que sobe e desaparece. */
-  protected float(text: string, x: number, y: number, color = '#ffd23f', height = 0.7, z = 0.6): void {
+  protected float(text: string, x: number, y: number, color = '#ffd23f', height = 0.7, z = 0.6): THREE.Sprite {
     const sprite = textSprite(text, { height, color, stroke: '#1d1433' });
     sprite.position.set(x, y, z);
     this.scene.add(sprite);
     this.floaters.push({ sprite, life: 1.2 });
+    return sprite;
   }
 
   protected endGame(): void {
