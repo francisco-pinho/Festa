@@ -6,7 +6,8 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { mesh, textSprite, toonUnique } from '../three/materials';
+import { textSprite, toonUnique } from '../three/materials';
+import { kit, model } from '../three/props';
 import { RowMinigame, type Rower } from './RowMinigame';
 import { TEAM_COLORS } from './ArenaMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
@@ -30,7 +31,7 @@ interface Maze {
 interface Racer {
   team: Team;
   origin: THREE.Vector3;
-  ball: THREE.Mesh;
+  ball: THREE.Object3D;
   x: number;
   z: number;
   /** Quem mexe em cada eixo. */
@@ -83,7 +84,7 @@ class TwinMazeRun extends RowMinigame {
     (['blue', 'red'] as const).forEach((team, ti) => {
       const origin = new THREE.Vector3((ti === 0 ? -1 : 1) * OFFSET_X - (W * C) / 2, 0, -(H * C) / 2 - 1);
       this.buildMaze(origin, team);
-      const ball = mesh(new THREE.SphereGeometry(BALL_R, 16, 12), toonUnique(TEAM_COLORS[team], { emissive: TEAM_COLORS[team], emissiveIntensity: 0.25 }));
+      const ball = model('labirinto', 'bola', { a: toonUnique(TEAM_COLORS[team], { emissive: TEAM_COLORS[team], emissiveIntensity: 0.25 }) });
       this.scene.add(ball);
       const members = this.row.filter((r) => r.seat.team === team);
       // Repartir os eixos: pares mexem para os lados, ímpares para cima/baixo (sozinho mexe nos dois).
@@ -126,41 +127,32 @@ class TwinMazeRun extends RowMinigame {
   }
 
   private buildMaze(o: THREE.Vector3, team: Team): void {
-    const floor = mesh(new THREE.BoxGeometry(W * C + 0.6, 0.3, H * C + 0.6), surface('stone', '#e8dcc0'), { receive: true, cast: false });
-    floor.position.set(o.x + (W * C) / 2, -0.15, o.z + (H * C) / 2);
+    const floor = model('labirinto', 'chao');
+    floor.position.set(o.x + (W * C) / 2, 0, o.z + (H * C) / 2);
     this.scene.add(floor);
     const mat = surface('brick', team === 'blue' ? '#3a5a9a' : '#9a3a4a');
-    const wallH = 0.7;
     for (let i = 0; i < W * H; i++) {
       const cx = i % W;
       const cz = Math.floor(i / W);
       const [n, e, s, w] = this.maze.walls[i]!;
       // Cada parede só uma vez: norte e oeste de todas, sul e este só na borda.
-      if (n) this.addWall(o.x + (cx + 0.5) * C, o.z + cz * C, C + WALL, WALL, wallH, mat);
-      if (w) this.addWall(o.x + cx * C, o.z + (cz + 0.5) * C, WALL, C + WALL, wallH, mat);
-      if (s && cz === H - 1) this.addWall(o.x + (cx + 0.5) * C, o.z + (cz + 1) * C, C + WALL, WALL, wallH, mat);
-      if (e && cx === W - 1) this.addWall(o.x + (cx + 1) * C, o.z + (cz + 0.5) * C, WALL, C + WALL, wallH, mat);
+      if (n) this.addWall(o.x + (cx + 0.5) * C, o.z + cz * C, false, mat);
+      if (w) this.addWall(o.x + cx * C, o.z + (cz + 0.5) * C, true, mat);
+      if (s && cz === H - 1) this.addWall(o.x + (cx + 0.5) * C, o.z + (cz + 1) * C, false, mat);
+      if (e && cx === W - 1) this.addWall(o.x + (cx + 1) * C, o.z + (cz + 0.5) * C, true, mat);
     }
     // Estrela na saída.
-    const star = new THREE.Group();
-    const s = new THREE.Shape();
-    for (let i = 0; i < 10; i++) {
-      const a = Math.PI / 2 + (i / 10) * Math.PI * 2;
-      const r = i % 2 ? 0.18 : 0.42;
-      if (i === 0) s.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-      else s.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-    }
-    s.closePath();
-    const m = mesh(new THREE.ExtrudeGeometry(s, { depth: 0.12, bevelEnabled: false }), toonUnique('#ffd23f', { emissive: '#ffb21e', emissiveIntensity: 0.4 }));
-    star.add(m);
+    const star = model('labirinto', 'estrela');
     star.position.set(o.x + (W - 0.5) * C, 0.7, o.z + (H - 0.5) * C);
     this.scene.add(star);
     this.star.push(star);
   }
 
-  private addWall(x: number, z: number, w: number, d: number, h: number, mat: THREE.Material): void {
-    const m = mesh(new THREE.BoxGeometry(w, h, d), mat);
-    m.position.set(x, h / 2, z);
+  /** Um troço de muro (ao longo de x, ou de z se `alongZ`), com o tijolo da equipa. */
+  private addWall(x: number, z: number, alongZ: boolean, mat: THREE.Material): void {
+    const m = model('labirinto', 'muro', { a: mat });
+    if (alongZ) m.rotation.y = Math.PI / 2;
+    m.position.set(x, 0, z);
     this.scene.add(m);
   }
 
@@ -302,5 +294,6 @@ export const TwinMaze: MinigameDef = {
   controls: '🕹️ O teu eixo (◀ ▶ ou ▲ ▼)',
   stick: true,
   buttons: [],
+  props: [kit('labirinto')],
   create: (ctx) => new TwinMazeRun(ctx),
 };

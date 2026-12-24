@@ -177,7 +177,6 @@ class TagRun extends ArenaMinigame {
     if (this.layout.sweeper > 0) {
       const g = model('apanha', 'barra');
       this.scene.add(g);
-      this.scene.add(g);
       this.sweeper = g;
     }
 

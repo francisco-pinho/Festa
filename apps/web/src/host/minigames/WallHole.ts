@@ -12,6 +12,7 @@ import { teamWinners } from './rank';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { themeScenery } from './scenery';
 import { surface } from '../three/surfaces';
+import { kit, model } from '../three/props';
 
 const HALF = 8;
 const THICK = 0.8;
@@ -40,17 +41,8 @@ class WallHoleRun extends ArenaMinigame {
   constructor(ctx: MinigameContext) {
     super(ctx);
     this.round = Math.max(1, ctx.round ?? 1);
-    const floor = mesh(new THREE.BoxGeometry(HALF * 2, 1, HALF * 2), surface('tiles', '#9ad0ff', { rough: 0.5 }), { cast: false, receive: true });
-    floor.position.y = -0.5;
-    this.scene.add(floor);
-    // Xadrez no chão para se perceber bem onde se está
-    for (let i = -HALF + 1; i < HALF; i += 2)
-      for (let j = -HALF + 1; j < HALF; j += 2) {
-        if (((i + j) / 2) % 2 === 0) continue;
-        const tile = mesh(new THREE.BoxGeometry(2, 0.02, 2), surface('tiles', '#7fbdf0', { rough: 0.5 }), { cast: false, receive: true });
-        tile.position.set(i, 0.01, j);
-        this.scene.add(tile);
-      }
+    // Chão de azulejo com xadrez para se perceber bem onde se está.
+    this.scene.add(model('paredao', 'chao'));
     // Cenário com o tema do mapa à volta (com chão por baixo).
     themeScenery(this.scene, ctx.rng, ctx.theme, HALF * 1.45, { water: true });
     this.spawnActors(3);
@@ -243,5 +235,6 @@ export const WallHole: MinigameDef = {
   controls: '🕹️ Mover · Ⓐ Sprint',
   stick: true,
   buttons: [{ id: 'a', label: 'Sprint' }],
+  props: [kit('paredao')],
   create: (ctx) => new WallHoleRun(ctx),
 };

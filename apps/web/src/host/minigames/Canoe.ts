@@ -5,14 +5,13 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { mesh, toon, toonUnique } from '../three/materials';
-import { pickProp, prop } from '../three/props';
+import { mesh, toonUnique } from '../three/materials';
+import { kit, model, pickProp, prop } from '../three/props';
 import { Water } from '../stages/environment';
 import { TEAM_COLORS } from './ArenaMinigame';
 import { RowMinigame, type Rower } from './RowMinigame';
 import { GroundSpots, themeProps, themeSlab } from './scenery';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
-import { surface } from '../three/surfaces';
 
 const START = -24;
 /** Duração de uma remada (pá à frente → puxa para trás → levanta e volta). */
@@ -83,26 +82,18 @@ class CanoeRun extends RowMinigame {
     for (const side of [-1, 1]) {
       // Bandeira da KayKit a marcar a meta (o modelo vem centrado na caixa: o mastro fica ~0.99 para +z local, que a rotação leva para +x),
       // com o pano virado para trás (-x), para a linha de partida.
-      const flag = prop('kaykit-platformer/flag_A_red', { height: 4 });
-      if (flag) {
-        flag.rotation.y = Math.PI / 2;
-        flag.position.set(FINISH - 0.99, 0, side * 6.5);
-        this.scene.add(flag);
-        continue;
-      }
-      const post = mesh(new THREE.CylinderGeometry(0.15, 0.15, 4, 8), surface('paint', '#ff3b5c'));
-      post.position.set(FINISH, 2, side * 6.5);
-      this.scene.add(post);
+      const flag = prop('kaykit-platformer/flag_A_red', { height: 4 }) ?? new THREE.Group();
+      flag.rotation.y = Math.PI / 2;
+      flag.position.set(FINISH - 0.99, 0, side * 6.5);
+      this.scene.add(flag);
     }
     (['blue', 'red'] as const).forEach((team, i) => {
       const crew = this.row.filter((r) => r.seat.team === team);
       if (!crew.length) return;
       const group = new THREE.Group();
       const len = 1.4 + crew.length * 1.3;
-      const hull = mesh(new THREE.CapsuleGeometry(0.75, len, 6, 14), toonUnique(TEAM_COLORS[team]));
-      hull.rotation.z = Math.PI / 2;
-      hull.scale.set(1, 1, 0.6);
-      group.add(hull);
+      const teamMat = toonUnique(TEAM_COLORS[team]);
+      group.add(model('canoa', `canoa_${Math.min(8, crew.length)}`, { a: teamMat }));
       crew.forEach((r, k) => {
         const x = -len / 2 + 0.9 + k * 1.3;
         r.model.root.position.set(x, 0.1, 0);
@@ -116,22 +107,14 @@ class CanoeRun extends RowMinigame {
         pivot.position.set(x + 0.25, 0.85, side * 0.8);
         const tilt = new THREE.Group();
         tilt.rotation.x = side * 0.3; // inclinado para fora, para a pá chegar à água ao lado do casco
-        const wood = toon('#e0a96a');
-        const shaft = mesh(new THREE.CylinderGeometry(0.075, 0.075, 2.3, 10), wood);
-        shaft.position.y = -0.75;
-        const grip = mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.28, 8), toon('#5b3a1e'));
-        grip.rotation.x = Math.PI / 2;
-        grip.position.y = 0.4;
-        const blade = mesh(new THREE.CapsuleGeometry(0.24, 0.5, 4, 12), toonUnique(TEAM_COLORS[team]));
-        blade.scale.set(1, 1, 0.25);
-        blade.rotation.y = Math.PI / 2; // a pá de frente para a água (empurra para trás)
-        blade.position.y = -1.85;
+        // Cabo, punho e pá (de frente para a água: empurra para trás).
+        const paddle = model('canoa', 'remo', { a: teamMat });
         // Pontos onde as mãos agarram: a de fora mais abaixo no cabo, a de dentro no punho.
         const lowHold = new THREE.Object3D();
         lowHold.position.y = -0.45;
         const topHold = new THREE.Object3D();
         topHold.position.y = 0.32;
-        tilt.add(shaft, grip, blade, lowHold, topHold);
+        tilt.add(paddle, lowHold, topHold);
         pivot.add(tilt);
         group.add(pivot);
         // A direita do boneco é +z (olha para +x): quem rema à direita tem a mão direita em baixo.
@@ -266,6 +249,6 @@ export const Canoe: MinigameDef = {
   controls: 'Ⓐ Remar (alternem!)',
   stick: false,
   buttons: [{ id: 'a', label: 'Remar' }],
-  props: ['kaykit-platformer/flag_A_red'],
+  props: [kit('canoa'), 'kaykit-platformer/flag_A_red'],
   create: (ctx) => new CanoeRun(ctx),
 };

@@ -11,13 +11,13 @@ import { sound } from '../audio/Sound';
 import * as THREE from 'three';
 import { getCharacter } from '@festa/game';
 import { CharacterModel } from '../three/CharacterModel';
-import { disposeObject, mesh, textSprite, toon, toonUnique } from '../three/materials';
+import { disposeObject, mesh, textSprite, toonUnique } from '../three/materials';
 import { damp } from '../three/tweens';
 import { setupSky } from '../stages/environment';
 import { ropeTexture } from './JumpRope';
 import { teamRing, themeFloor, themeScenery } from './scenery';
 import type { MinigameContext, MinigameDef, MinigameRun, MinigameScore, MinigameSeat } from './types';
-import { surface } from '../three/surfaces';
+import { kit, model } from '../three/props';
 
 /** Raio do buraco. */
 const HOLE_R = 1.3;
@@ -138,17 +138,8 @@ class TugOfWarRun implements MinigameRun {
     groundGeo.rotateX(-Math.PI / 2);
     this.scene.add(mesh(groundGeo, themeFloor(this.ctx.theme), { cast: false, receive: true }));
 
-    // Lama à volta (anel mais escuro) e orla levantada.
-    const mudGeo = new THREE.RingGeometry(HOLE_R, HOLE_R + 1.1, 48);
-    mudGeo.rotateX(-Math.PI / 2);
-    const mud = mesh(mudGeo, surface('dirt', '#6b4a2a', { rough: 0.5 }), { cast: false, receive: true });
-    mud.position.y = 0.01;
-    this.scene.add(mud);
-    const lip = mesh(new THREE.TorusGeometry(HOLE_R + 0.04, 0.11, 6, 48), surface('dirt', '#5a3b20'), { cast: false });
-    lip.rotation.x = Math.PI / 2;
-    lip.scale.z = 0.5;
-    lip.position.y = 0.03;
-    this.scene.add(lip);
+    // Lama à volta, orla levantada, torrões e as linhas das equipas (Blender).
+    this.scene.add(model('puxa', 'buraco'));
 
     // Paredes do buraco: terra castanha em cima, a ficar preta lá em baixo.
     const DEPTH = 3.2;
@@ -171,23 +162,6 @@ class TugOfWarRun implements MinigameRun {
     const floor = new THREE.Mesh(floorGeo, new THREE.MeshBasicMaterial({ color: '#0a0604' }));
     floor.position.y = -DEPTH + 0.01;
     this.scene.add(floor);
-
-    // Torrões de terra e pedrinhas à volta.
-    for (let i = 0; i < 16; i++) {
-      const a = this.ctx.rng.next() * Math.PI * 2;
-      const r = HOLE_R + 0.25 + this.ctx.rng.next() * 1.1;
-      const clod = mesh(new THREE.DodecahedronGeometry(0.08 + this.ctx.rng.next() * 0.1, 0), toon(i % 3 ? '#5a3b20' : '#7a6a5a'), { cast: false });
-      clod.position.set(Math.cos(a) * r, 0.04, Math.sin(a) * r);
-      clod.scale.y = 0.6;
-      clod.rotation.set(this.ctx.rng.next() * 3, this.ctx.rng.next() * 3, 0);
-      this.scene.add(clod);
-    }
-    // Linhas das equipas no chão.
-    for (const side of [-1, 1]) {
-      const line = mesh(new THREE.BoxGeometry(0.15, 0.03, 3), toonUnique(side < 0 ? '#2f7dff' : '#ff3b5c'), { cast: false });
-      line.position.set(side * (HOLE_R + 1.4), 0.02, 0);
-      this.scene.add(line);
-    }
   }
 
   start(): void {
@@ -450,6 +424,7 @@ export const TugOfWar: MinigameDef = {
   controls: CONTROLS,
   stick: false,
   buttons: BUTTONS,
+  props: [kit('puxa')],
   create: (ctx) => new TugOfWarRun(ctx),
 };
 
@@ -466,5 +441,6 @@ export const TugOfWarTeams: MinigameDef = {
   controls: CONTROLS,
   stick: false,
   buttons: BUTTONS,
+  props: [kit('puxa')],
   create: (ctx) => new TugOfWarRun(ctx),
 };
