@@ -7,25 +7,15 @@
  */
 import * as THREE from 'three';
 import { getSpace, tollKey, type Board, type Gate, type Space } from '@festa/game';
-import { canvasTexture, disposeObject, mesh, textSprite, toon, toonUnique } from '../three/materials';
+import { disposeObject, textSprite } from '../three/materials';
 import { damp } from '../three/tweens';
-import { prop } from '../three/props';
+import { model, prop } from '../three/props';
 
 /** Direção da casa `a` para a `b` (no plano) e a perpendicular à direita. */
 function frame(a: Space, b: Space): { dir: THREE.Vector2; perp: THREE.Vector2 } {
   const dir = new THREE.Vector2(b.x - a.x, b.z - a.z).normalize();
   return { dir, perp: new THREE.Vector2(-dir.y, dir.x) };
 }
-
-const stripes = (a: string, b: string) =>
-  new THREE.MeshToonMaterial({
-    map: canvasTexture(64, (ctx, s) => {
-      for (let i = 0; i < 6; i++) {
-        ctx.fillStyle = i % 2 ? b : a;
-        ctx.fillRect((i * s) / 6, 0, s / 6, s);
-      }
-    }),
-  });
 
 interface Barrier {
   gate: Gate;
@@ -45,18 +35,7 @@ function distToSegment(px: number, pz: number, a: Space, b: Space): number {
 
 /** Estante com livros (a da passagem secreta e as da biblioteca do castelo). Virada para +Z. */
 export function bookcase(): THREE.Group {
-  const shelf = new THREE.Group();
-  const body = mesh(new THREE.BoxGeometry(2.3, 3, 0.6), toon('#5a3a22'));
-  body.position.y = 1.5;
-  shelf.add(body);
-  const colors = ['#c0392b', '#2f7dff', '#25c26b', '#ffd23f', '#7b3fd1'];
-  for (let row = 0; row < 3; row++)
-    for (let i = 0; i < 7; i++) {
-      const book = mesh(new THREE.BoxGeometry(0.22, 0.6 + ((i * 7 + row) % 3) * 0.08, 0.4), toon(colors[(i + row) % colors.length]!), { cast: false });
-      book.position.set(-0.85 + i * 0.28, 0.55 + row * 0.9, 0.12);
-      shelf.add(book);
-    }
-  return shelf;
+  return model('tabuleiro', 'estante');
 }
 
 export class BoardObjects {
@@ -64,7 +43,7 @@ export class BoardObjects {
   private readonly barriers: Barrier[] = [];
   private readonly levers = new Map<number, { stick: THREE.Object3D; target: number }>();
   private readonly tolls = new Map<string, { arm: THREE.Object3D; target: number; label: THREE.Sprite; cost: number; at: THREE.Vector3 }>();
-  private readonly cannons = new Map<number, { obj: THREE.Object3D; kick: number; jet: THREE.Mesh | null }>();
+  private readonly cannons = new Map<number, { obj: THREE.Object3D; kick: number; jet: THREE.Object3D | null }>();
   private bank: THREE.Group | null = null;
   private bankLabel: THREE.Sprite | null = null;
   private bankAt = new THREE.Vector3();
@@ -118,8 +97,7 @@ export class BoardObjects {
     if (isTunnel) {
       // Estante que desliza e mostra uma porta escura (passagem secreta).
       const g = new THREE.Group();
-      const hole = mesh(new THREE.BoxGeometry(1.8, 2.6, 0.1), toon('#0d0718'), { cast: false });
-      hole.position.set(0, 1.3, -0.1);
+      const hole = model('tabuleiro', 'passagem');
       const shelf = bookcase();
       g.add(hole, shelf);
       // Ao lado da casa, virada para ela.
@@ -135,20 +113,12 @@ export class BoardObjects {
     g.position.set(a.x + dir.x * 1.8, y, a.z + dir.y * 1.8);
     g.rotation.y = Math.atan2(dir.x, dir.y); // x local atravessa o caminho
     // Postes de cada lado e braço às riscas que sobe quando abre.
-    for (const side of [-1, 1]) {
-      const post = mesh(new THREE.BoxGeometry(0.25, 1.4, 0.25), toon('#3b3b48'));
-      post.position.set(side * 1.25, 0.7, 0);
-      g.add(post);
-    }
-    const pivot = new THREE.Group();
-    pivot.position.set(-1.25, 1.2, 0);
-    const arm = mesh(new THREE.BoxGeometry(2.6, 0.22, 0.14), stripes('#ff3b5c', '#ffffff'));
-    arm.position.x = 1.3;
-    pivot.add(arm);
+    const gate3d = model('tabuleiro', 'cancela');
+    const pivot = gate3d.getObjectByName('braco')!;
     const sign = textSprite('🚧', { height: 0.7, inWorld: true });
     sign.position.set(1.3, 0.6, 0);
     pivot.add(sign);
-    g.add(pivot);
+    g.add(gate3d);
     this.group.add(g);
     this.barriers.push({ gate, moving: pivot, kind: 'arm', target: 0 });
   }
@@ -160,28 +130,13 @@ export class BoardObjects {
     g.position.set(pos.x, s.y ?? 0, pos.y);
     g.rotation.y = Math.atan2(out.x, out.y);
     // Alavanca do pack (KayKit Platformer): o manípulo é um nó à parte, com o eixo na base.
-    const model = prop('kaykit-platformer/lever_floor_base_red', { height: 1.6 });
-    const handle = model?.getObjectByName('lever_floor_red');
-    if (model && handle) {
-      handle.rotation.x = -0.6;
-      g.add(model);
-      this.group.add(g);
-      this.levers.set(spaceId, { stick: handle, target: -0.6 });
-      return;
-    }
-    const base = mesh(new THREE.BoxGeometry(0.9, 0.45, 0.6), toon('#5b5f6b'));
-    base.position.y = 0.22;
-    const pivot = new THREE.Group();
-    pivot.position.y = 0.45;
-    const stick = mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.3, 8), toon('#c9ccd4'));
-    stick.position.y = 0.65;
-    const knob = mesh(new THREE.SphereGeometry(0.2, 12, 8), toonUnique('#ff3b5c', { emissive: '#ff3b5c', emissiveIntensity: 0.3 }));
-    knob.position.y = 1.35;
-    pivot.add(stick, knob);
-    pivot.rotation.x = -0.6;
-    g.add(base, pivot);
+    const lever = prop('kaykit-platformer/lever_floor_base_red', { height: 1.6 });
+    const handle = lever?.getObjectByName('lever_floor_red');
+    if (!lever || !handle) return;
+    handle.rotation.x = -0.6;
+    g.add(lever);
     this.group.add(g);
-    this.levers.set(spaceId, { stick: pivot, target: -0.6 });
+    this.levers.set(spaceId, { stick: handle, target: -0.6 });
   }
 
   private buildToll(from: number, to: number, cost: number, key: string): void {
@@ -190,26 +145,14 @@ export class BoardObjects {
     const { dir, perp } = frame(a, b);
     const y = a.y ?? 0;
     const at = new THREE.Vector3(a.x + dir.x * 1.9, y, a.z + dir.y * 1.9);
-    const booth = new THREE.Group();
-    const body = mesh(new THREE.BoxGeometry(1.1, 1.7, 1.1), toon('#ffd23f'));
-    body.position.y = 0.85;
-    const roof = mesh(new THREE.BoxGeometry(1.4, 0.18, 1.4), toon('#ff3b5c'));
-    roof.position.y = 1.8;
-    const glass = mesh(new THREE.BoxGeometry(1.12, 0.6, 0.8), toonUnique('#bfe9ff', { transparent: true, opacity: 0.7 }), { cast: false });
-    glass.position.y = 1.2;
-    booth.add(body, roof, glass);
+    const booth = model('tabuleiro', 'portagem');
     const side = this.clearance(at.x + perp.x * 1.9, at.z + perp.y * 1.9) >= this.clearance(at.x - perp.x * 1.9, at.z - perp.y * 1.9) ? 1 : -1;
     booth.position.set(at.x + perp.x * 1.9 * side, y, at.z + perp.y * 1.9 * side);
     this.group.add(booth);
-    const g = new THREE.Group();
+    const g = model('tabuleiro', 'cancela_portagem');
     g.position.copy(at);
     g.rotation.y = Math.atan2(dir.x, dir.y);
-    const pivot = new THREE.Group();
-    pivot.position.set(1.2, 1, 0);
-    const arm = mesh(new THREE.BoxGeometry(2.4, 0.16, 0.12), stripes('#ffd23f', '#1b1b24'));
-    arm.position.x = -1.2;
-    pivot.add(arm);
-    g.add(pivot);
+    const pivot = g.getObjectByName('braco')!;
     this.group.add(g);
     const label = textSprite(`💰 ${cost} 🪙`, { height: 0.75, inWorld: true });
     label.position.set(booth.position.x, y + 2.7, booth.position.z);
@@ -225,42 +168,18 @@ export class BoardObjects {
     const { pos } = this.beside(s, 2.6);
     const g = new THREE.Group();
     g.position.set(pos.x, s.y ?? 0, pos.y);
-    let jet: THREE.Mesh | null = null;
+    let jet: THREE.Object3D | null = null;
     if (this.board.theme === 'volcano') {
       // Géiser: boca de rocha com brilho e um jato que sobe quando dispara.
-      const rim = mesh(new THREE.TorusGeometry(0.8, 0.35, 8, 16), toon('#3a2f2a'));
-      rim.rotation.x = Math.PI / 2;
-      rim.position.y = 0.3;
-      const glow = mesh(new THREE.CircleGeometry(0.7, 16), toonUnique('#ff7a1a', { emissive: '#ff5a1f', emissiveIntensity: 1.2 }), { cast: false });
-      glow.rotation.x = -Math.PI / 2;
-      glow.position.y = 0.35;
-      jet = mesh(new THREE.CylinderGeometry(0.45, 0.7, 1, 12, 1, true), toonUnique('#e8f4ff', { transparent: true, opacity: 0.75 }), { cast: false });
-      jet.position.y = 0.5;
+      const geyser = model('tabuleiro', 'geiser');
+      jet = geyser.getObjectByName('jato')!;
       jet.scale.y = 0.01;
-      g.add(rim, glow, jet);
+      g.add(geyser);
     } else {
-      const model = this.board.theme === 'park' ? null : prop('kenney-pirate/cannon', { width: 2.2 });
-      if (model) {
-        model.rotation.y = aim;
-        g.add(model);
-      } else {
-        // Canhão feito à mão (às riscas no parque).
-        const barrel = mesh(new THREE.CylinderGeometry(0.35, 0.5, 2.2, 14), this.board.theme === 'park' ? stripes('#ff3b5c', '#ffd23f') : toon('#2b2b33'));
-        barrel.rotation.x = Math.PI / 2 - 0.6;
-        barrel.position.y = 1;
-        const carriage = mesh(new THREE.BoxGeometry(1, 0.5, 1.4), toon('#7a4f28'));
-        carriage.position.y = 0.4;
-        const holder = new THREE.Group();
-        holder.add(carriage, barrel);
-        for (const sx of [-0.6, 0.6]) {
-          const wheel = mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.15, 14), toon('#4a2f18'));
-          wheel.rotation.z = Math.PI / 2;
-          wheel.position.set(sx, 0.4, 0);
-          holder.add(wheel);
-        }
-        holder.rotation.y = aim;
-        g.add(holder);
-      }
+      // Canhão pirata do pack; no parque, o feito no Blender às riscas.
+      const cannon = this.board.theme === 'park' ? model('tabuleiro', 'canhao_parque') : prop('kenney-pirate/cannon', { width: 2.2 }) ?? new THREE.Group();
+      cannon.rotation.y = aim;
+      g.add(cannon);
     }
     this.group.add(g);
     this.cannons.set(spaceId, { obj: g, kick: 0, jet });
@@ -272,24 +191,10 @@ export class BoardObjects {
     g.position.set(pos.x, s.y ?? 0, pos.y);
     g.rotation.y = Math.atan2(-out.x, -out.y);
     g.scale.setScalar(0.85);
-    const base = mesh(new THREE.BoxGeometry(3, 1.6, 2.2), toon('#e9e2d0'), { receive: true });
-    base.position.y = -0.5; // desce abaixo do chão: num declive não fica nenhum canto no ar
-    const body = mesh(new THREE.BoxGeometry(2.6, 1.9, 1.8), toon('#f4efe2'));
-    body.position.y = 1.25;
-    const roof = mesh(new THREE.ConeGeometry(2.1, 0.9, 4), toon('#c9a227'));
-    roof.rotation.y = Math.PI / 4;
-    roof.scale.z = 0.7;
-    roof.position.y = 2.65;
-    g.add(base, body, roof);
-    for (const x of [-0.9, -0.3, 0.3, 0.9]) {
-      const col = mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.9, 10), toon('#ffffff'));
-      col.position.set(x, 1.25, 0.95);
-      g.add(col);
-    }
+    // Edifício (a base desce abaixo do chão: num declive não fica nenhum canto no ar).
+    g.add(model('tabuleiro', 'banco'));
     // Moeda do pack (KayKit Board Game), de pé na fachada: deitada, roda para ficar virada para a frente.
-    const coin =
-      prop('kaykit-boardgame/coin_gold', { width: 0.9 }) ??
-      mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.1, 20), toonUnique('#ffd23f', { emissive: '#c98a00', emissiveIntensity: 0.4 }));
+    const coin = prop('kaykit-boardgame/coin_gold', { width: 0.9 }) ?? new THREE.Group();
     coin.rotation.x = Math.PI / 2;
     coin.position.set(0, 2.45, 0.75);
     g.add(coin);
