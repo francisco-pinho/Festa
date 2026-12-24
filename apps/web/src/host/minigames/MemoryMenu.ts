@@ -10,10 +10,10 @@ import type { ButtonId } from '@festa/shared';
 import { CharacterModel } from '../three/CharacterModel';
 import { NARRATOR } from '../three/characterAssets';
 import { disposeObject, mesh, textSprite, toon } from '../three/materials';
+import { kit, model, prop } from '../three/props';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { rankBy } from './rank';
-import { surface } from '../three/surfaces';
 
 type Food = 'burger' | 'pizza' | 'icecream' | 'donut';
 const FOODS: Food[] = ['burger', 'pizza', 'icecream', 'donut'];
@@ -25,53 +25,14 @@ const TRAY_Y = 3.3;
 
 /** Comida de desenho animado com cerca de 1 m de largura, assente em y = 0. */
 function foodModel(f: Food): THREE.Group {
-  const g = new THREE.Group();
-  if (f === 'burger') {
-    const bottom = mesh(new THREE.CylinderGeometry(0.5, 0.45, 0.18, 16), toon('#d9933f'));
-    bottom.position.y = 0.09;
-    const patty = mesh(new THREE.CylinderGeometry(0.53, 0.53, 0.15, 16), toon('#6b3a1f'));
-    patty.position.y = 0.26;
-    const cheese = mesh(new THREE.BoxGeometry(0.8, 0.05, 0.8), toon('#ffd23f'));
-    cheese.position.y = 0.35;
-    cheese.rotation.y = Math.PI / 4;
-    const lettuce = mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.05, 16), toon('#4fb548'));
-    lettuce.position.y = 0.39;
-    const top = mesh(new THREE.SphereGeometry(0.5, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), toon('#e0a04a'));
-    top.scale.y = 0.65;
-    top.position.y = 0.41;
-    g.add(bottom, patty, cheese, lettuce, top);
-  } else if (f === 'pizza') {
-    const slice = mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.1, 12, 1, false, -Math.PI / 6, Math.PI / 3), toon('#ffcf5a'));
-    slice.position.set(0, 0.05, -0.4);
-    const crust = mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.76, 8), toon('#c98a3a'));
-    crust.rotation.z = Math.PI / 2;
-    crust.position.set(0, 0.1, 0.28);
-    g.add(slice, crust);
-    for (const [x, z] of [[0, 0.05], [-0.12, -0.2], [0.13, -0.15]] as const) {
-      const pep = mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.03, 10), toon('#d6452f'), { cast: false });
-      pep.position.set(x, 0.12, z);
-      g.add(pep);
-    }
-  } else if (f === 'icecream') {
-    const cone = mesh(new THREE.ConeGeometry(0.24, 0.65, 12), toon('#e0a860'));
-    cone.rotation.x = Math.PI;
-    cone.position.y = 0.33;
-    const scoop = mesh(new THREE.SphereGeometry(0.29, 14, 10), toon('#ff9ecb'));
-    scoop.position.y = 0.72;
-    const cherry = mesh(new THREE.SphereGeometry(0.07, 8, 6), toon('#e8333c'));
-    cherry.position.y = 1.02;
-    g.add(cone, scoop, cherry);
-  } else {
-    const dough = mesh(new THREE.TorusGeometry(0.32, 0.15, 10, 20), toon('#c98a4a'));
-    dough.rotation.x = Math.PI / 2;
-    dough.position.y = 0.15;
-    const glaze = mesh(new THREE.TorusGeometry(0.32, 0.12, 10, 20), toon('#5ab4ff'));
-    glaze.rotation.x = Math.PI / 2;
-    glaze.position.y = 0.22;
-    g.add(dough, glaze);
-  }
-  return g;
+  // Hambúrguer do pack KayKit Restaurant (já vem com prato); o resto feito no Blender.
+  if (f === 'burger') return prop(BURGER, { width: 1 }) ?? new THREE.Group();
+  return model('menu', f === 'icecream' ? 'gelado' : f);
 }
+
+const BURGER = 'kaykit-restaurant/food_burger';
+/** Módulos de balcão do pack (2 x 1 x 2 m): portas e gavetas alternadas. */
+const COUNTERS = ['kaykit-restaurant/kitchencounter_straight_B', 'kaykit-restaurant/kitchencounter_straight_A'];
 
 interface Player {
   r: Rower;
@@ -101,11 +62,13 @@ class MemoryMenuRun extends RowMinigame {
     super(ctx, { spacing: SPACING });
     for (const r of this.row) r.model.root.position.z = 2.2;
     // Balcão do cozinheiro ao fundo.
-    const counter = mesh(new THREE.BoxGeometry(8, 1, 1.6), surface('planks', '#b8743f', { along: 'y' }), { receive: true });
-    counter.position.set(0, 0.5, -3);
-    const top = mesh(new THREE.BoxGeometry(8.2, 0.1, 1.8), surface('tiles', '#f2efe6'), { receive: true });
-    top.position.set(0, 1.05, -3);
-    this.scene.add(counter, top);
+    // Quatro módulos do pack com o tampo a 1,1 m (onde assenta a comida).
+    for (let i = 0; i < 4; i++) {
+      const counter = prop(COUNTERS[i % 2]!, { height: 1.1 });
+      if (!counter) continue;
+      counter.position.set((i - 1.5) * 2.2, 0, -3);
+      this.scene.add(counter);
+    }
     this.chef = new CharacterModel(NARRATOR);
     this.chef.root.position.set(0, 0, -4.6);
     this.chef.faceYaw(0, true);
@@ -113,9 +76,7 @@ class MemoryMenuRun extends RowMinigame {
     this.players = this.row.map((r) => {
       const tray = new THREE.Group();
       tray.position.set(r.x, TRAY_Y, 2.2);
-      const board = mesh(new THREE.BoxGeometry(COL * 4 + 0.2, 0.06, 0.55), toon('#7a8a99'), { cast: false });
-      board.position.y = -0.05;
-      tray.add(board);
+      tray.add(model('menu', 'bandeja'));
       FOODS.forEach((f, i) => {
         const m = foodModel(f);
         m.scale.setScalar(0.42);
@@ -365,5 +326,6 @@ export const MemoryMenu: MinigameDef = {
   controls: '✚ ◀▶ comida · ▲▼ quantos · Ⓐ servir',
   stick: 'dpad',
   buttons: [{ id: 'a', label: 'Servir' }],
+  props: [kit('menu'), BURGER, ...COUNTERS],
   create: (ctx) => new MemoryMenuRun(ctx),
 };

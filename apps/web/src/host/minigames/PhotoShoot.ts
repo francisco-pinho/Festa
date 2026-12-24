@@ -7,8 +7,8 @@
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
 import { getCharacter } from '@festa/game';
-import { disposeObject, mesh, textSprite, toon, toonUnique } from '../three/materials';
-import { hasProp, prop } from '../three/props';
+import { disposeObject, textSprite } from '../three/materials';
+import { kit, model, prop } from '../three/props';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { rankBy } from './rank';
@@ -39,46 +39,13 @@ interface Subject {
 }
 
 function makeSubject(kind: Kind): THREE.Group {
-  const g = new THREE.Group();
-  if (kind === 'sheepWhite' || kind === 'sheepBlack') {
-    const wool = toon(kind === 'sheepWhite' ? '#f7f5ef' : '#2b2733');
-    const body = mesh(new THREE.SphereGeometry(0.7, 14, 10), wool);
-    body.scale.set(1.3, 0.9, 0.9);
-    body.position.y = 0.9;
-    const head = mesh(new THREE.SphereGeometry(0.3, 10, 8), toon('#3a3340'));
-    head.position.set(0.9, 1.05, 0);
-    g.add(body, head);
-    for (const lx of [-0.45, 0.45]) {
-      const leg = mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.6, 6), toon('#3a3340'));
-      leg.position.set(lx, 0.3, 0);
-      g.add(leg);
-    }
-  } else if (kind === 'butterfly') {
-    for (const s of [-1, 1]) {
-      const wing = mesh(new THREE.CircleGeometry(0.45, 12), toonUnique('#ff6fb5', { side: THREE.DoubleSide }), { cast: false });
-      wing.position.set(0, 0, s * 0.3);
-      wing.rotation.y = Math.PI / 2;
-      wing.userData.wing = s;
-      g.add(wing);
-    }
-    const body = mesh(new THREE.CapsuleGeometry(0.06, 0.4, 4, 8), toon('#3a3150'));
-    body.rotation.z = Math.PI / 2;
-    g.add(body);
-  } else {
-    const color = kind === 'birdYellow' ? '#ffd23f' : '#3fa7ff';
-    const body = mesh(new THREE.SphereGeometry(0.4, 12, 10), toon(color));
-    body.scale.set(1.3, 1, 1);
-    const beak = mesh(new THREE.ConeGeometry(0.1, 0.25, 6), toon('#ff8c1a'));
-    beak.rotation.z = -Math.PI / 2;
-    beak.position.set(0.6, 0.05, 0);
-    g.add(body, beak);
-    for (const s of [-1, 1]) {
-      const wing = mesh(new THREE.BoxGeometry(0.5, 0.06, 0.6), toon(color), { cast: false });
-      wing.position.set(0, 0.15, s * 0.45);
-      wing.userData.wing = s;
-      g.add(wing);
-    }
-  }
+  if (kind === 'sheepWhite' || kind === 'sheepBlack') return model('ovelhas', kind === 'sheepWhite' ? 'ovelha_branca' : 'ovelha_preta');
+  const g = model('fotos', kind === 'butterfly' ? 'borboleta' : kind === 'birdYellow' ? 'passaro_amarelo' : 'passaro_azul');
+  // Asas que batem (rotation.x): +1 do lado +z, −1 do lado −z.
+  const left = g.getObjectByName('asa_e');
+  const right = g.getObjectByName('asa_d');
+  if (left) left.userData.wing = 1;
+  if (right) right.userData.wing = -1;
   return g;
 }
 
@@ -126,20 +93,13 @@ class PhotoRun extends RowMinigame {
       this.aim.set(r.seat.id, new THREE.Vector2(-6 + i * 3, 2.5));
     });
     // Cercas e flores no prado
-    // Troços de cerca da KayKit (compridos em z: rodam para ficar ao longo de x), ou só as estacas.
-    if (hasProp('kaykit-medieval/fence_wood_straight')) {
-      for (let i = -10; i < 10; i += 2) {
-        const fence = prop('kaykit-medieval/fence_wood_straight', { width: 2 })!;
-        fence.rotation.y = Math.PI / 2;
-        fence.position.set(i + 1, 0, -13);
-        this.scene.add(fence);
-      }
-    } else {
-      for (let i = -10; i <= 10; i += 2) {
-        const post = mesh(new THREE.BoxGeometry(0.15, 1, 0.15), toon('#a8743f'));
-        post.position.set(i, 0.5, -13);
-        this.scene.add(post);
-      }
+    // Troços de cerca da KayKit (compridos em z: rodam para ficar ao longo de x).
+    for (let i = -10; i < 10; i += 2) {
+      const fence = prop('kaykit-medieval/fence_wood_straight', { width: 2 });
+      if (!fence) break;
+      fence.rotation.y = Math.PI / 2;
+      fence.position.set(i + 1, 0, -13);
+      this.scene.add(fence);
     }
     this.flash = new THREE.Mesh(new THREE.PlaneGeometry(60, 40), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthTest: false }));
     this.flash.renderOrder = 30;
@@ -326,5 +286,6 @@ export const PhotoShoot: MinigameDef = {
   controls: '🕹️ Apontar · Ⓐ Fotografar',
   stick: true,
   buttons: [{ id: 'a', label: 'Fotografar' }],
+  props: [kit('fotos'), kit('ovelhas')],
   create: (ctx) => new PhotoRun(ctx),
 };

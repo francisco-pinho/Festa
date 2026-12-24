@@ -8,10 +8,10 @@ import { sound } from '../audio/Sound';
 import * as THREE from 'three';
 import { getCharacter } from '@festa/game';
 import { disposeObject, mesh, textSprite, toonUnique } from '../three/materials';
+import { kit, model } from '../three/props';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { rankBy } from './rank';
-import { surface } from '../three/surfaces';
 
 const R = 8.5; // raio da mesa
 const HOLE = 0.36; // meia abertura do buraco (rad)
@@ -31,15 +31,15 @@ interface Seat {
   angle: number; // onde está o buraco
   paddle: number; // ângulo da raquete
   lives: number;
-  paddleMesh: THREE.Mesh;
-  cover: THREE.Mesh;
+  paddleMesh: THREE.Object3D;
+  cover: THREE.Object3D;
   hearts: THREE.Sprite | null;
 }
 
 interface Ball {
   pos: THREE.Vector2;
   vel: THREE.Vector2;
-  mesh: THREE.Mesh;
+  mesh: THREE.Object3D;
 }
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -48,7 +48,7 @@ class PinballRun extends RowMinigame {
   protected readonly duration = 75;
   private readonly seats: Seat[] = [];
   private readonly balls: Ball[] = [];
-  private readonly bumperMeshes: THREE.Mesh[] = [];
+  private readonly bumperMeshes: THREE.Object3D[] = [];
   private readonly bumperPulse: number[] = BUMPERS.map(() => 0);
   private extra = 0;
   private readonly outAt = new Map<string, number>();
@@ -56,17 +56,10 @@ class PinballRun extends RowMinigame {
   constructor(ctx: MinigameContext) {
     super(ctx, { spacing: 2.5, decor: true });
     // Mesa
-    const table = mesh(new THREE.CylinderGeometry(R + 0.6, R + 0.9, 1, 64), surface('wood', '#2a1f45', { rough: 0.45 }), { receive: true });
-    table.position.y = 0.5;
-    const felt = mesh(new THREE.CircleGeometry(R, 64), surface('felt', '#3a6fd8'), { cast: false, receive: true });
-    felt.rotation.x = -Math.PI / 2;
-    felt.position.y = 1.01;
-    this.scene.add(table, felt);
+    this.scene.add(model('pinball', 'mesa'));
     BUMPERS.forEach((b) => {
-      const m = mesh(new THREE.CylinderGeometry(b.r, b.r, 0.7, 24), toonUnique('#ff6fb5', { emissive: '#ff6fb5', emissiveIntensity: 0.4 }));
+      const m = model('pinball', b.r > 1 ? 'bumper_grande' : 'bumper');
       m.position.set(b.x, 1.35, b.z);
-      const cap = mesh(new THREE.CylinderGeometry(b.r * 0.6, b.r * 0.6, 0.72, 20), toonUnique('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.3 }), { cast: false });
-      m.add(cap);
       this.scene.add(m);
       this.bumperMeshes.push(m);
     });
@@ -81,9 +74,9 @@ class PinballRun extends RowMinigame {
       mouth.rotation.z = -(angle + HOLE);
       mouth.position.y = 1.05;
       this.scene.add(mouth);
-      const paddleMesh = mesh(new THREE.BoxGeometry(2 * PADDLE * (R - 0.5), 0.5, 0.35), toonUnique(color, { emissive: color, emissiveIntensity: 0.3 }));
+      const paddleMesh = model('pinball', 'raquete', { a: toonUnique(color, { emissive: color, emissiveIntensity: 0.3 }) });
       this.scene.add(paddleMesh);
-      const cover = mesh(new THREE.BoxGeometry(2 * HOLE * R, 0.6, 0.4), surface('metal', '#9aa3ad'));
+      const cover = model('pinball', 'tampa');
       cover.position.set(Math.cos(angle) * (R + 0.1), 1.3, Math.sin(angle) * (R + 0.1));
       cover.rotation.y = -angle + Math.PI / 2;
       cover.visible = false;
@@ -112,7 +105,7 @@ class PinballRun extends RowMinigame {
   }
 
   private addBall(): void {
-    const m = mesh(new THREE.SphereGeometry(BALL, 18, 12), toonUnique('#d9dde3', { emissive: '#ffffff', emissiveIntensity: 0.15 }));
+    const m = model('pinball', 'bola');
     this.scene.add(m);
     const a = this.ctx.rng.next() * Math.PI * 2;
     this.balls.push({ pos: new THREE.Vector2(0, 0), vel: new THREE.Vector2(Math.cos(a), Math.sin(a)).multiplyScalar(7), mesh: m });
@@ -270,10 +263,6 @@ class PinballRun extends RowMinigame {
     });
   }
 
-  override dispose(): void {
-    for (const b of this.balls) b.mesh.geometry.dispose();
-    super.dispose();
-  }
 }
 
 export const Pinball: MinigameDef = {
@@ -286,5 +275,6 @@ export const Pinball: MinigameDef = {
   controls: '🕹️ Mexer a raquete',
   stick: true,
   buttons: [],
+  props: [kit('pinball')],
   create: (ctx) => new PinballRun(ctx),
 };

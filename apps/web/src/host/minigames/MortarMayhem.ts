@@ -7,7 +7,8 @@
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
 import type { ButtonId } from '@festa/shared';
-import { disposeObject, mesh, textSprite, toon } from '../three/materials';
+import { disposeObject, textSprite } from '../three/materials';
+import { kit, model } from '../three/props';
 import { explode } from '../three/explosion';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
@@ -28,15 +29,21 @@ interface Player {
   r: Rower;
   col: number;
   row: number;
-  tiles: THREE.Mesh[];
+  tiles: Tile[];
   points: number;
   /** Bot: quando dá o próximo passo nesta batida e para onde. */
   botWait: number;
   botDir: Dir | null;
 }
 
+/** Ladrilho e o material dele (pisca quando cai um obus). */
+interface Tile {
+  obj: THREE.Object3D;
+  mat: THREE.MeshStandardMaterial;
+}
+
 interface Shell {
-  m: THREE.Mesh;
+  m: THREE.Object3D;
   x: number;
   z: number;
   t: number;
@@ -59,23 +66,22 @@ class MortarMayhemRun extends RowMinigame {
   private readonly arrowY: number;
   private readonly arrowH: number;
   private readonly shells: Shell[] = [];
-  private readonly shellGeo = new THREE.SphereGeometry(0.22, 10, 8);
-  private readonly shellMat = toon('#2b2733');
-  private readonly flashes = new Map<THREE.Mesh, number>();
+  private readonly flashes = new Map<Tile, number>();
 
   constructor(ctx: MinigameContext) {
     super(ctx, { spacing: SPACING });
     this.players = this.row.map((r) => {
-      const base = mesh(new THREE.BoxGeometry(T * 3 + 0.3, 0.3, T * 3 + 0.3), surface('stone', '#6b5a48'), { receive: true });
-      base.position.set(r.x, 0.05, 0);
+      const base = model('morteiro', 'base');
+      base.position.set(r.x, 0, 0);
       this.scene.add(base);
-      const tiles: THREE.Mesh[] = [];
+      const tiles: Tile[] = [];
       for (let row = 0; row < 3; row++)
         for (let col = 0; col < 3; col++) {
-          const tile = mesh(new THREE.BoxGeometry(T - 0.08, 0.12, T - 0.08), surface('pavement', TILE, { unique: true }), { receive: true, cast: false });
-          tile.position.set(r.x + (col - 1) * T, 0.26, (row - 1) * T);
-          this.scene.add(tile);
-          tiles.push(tile);
+          const mat = surface('pavement', TILE, { unique: true });
+          const obj = model('morteiro', 'ladrilho', { a: mat });
+          obj.position.set(r.x + (col - 1) * T, 0.26, (row - 1) * T);
+          this.scene.add(obj);
+          tiles.push({ obj, mat });
         }
       r.model.root.position.y = 0.32;
       return { r, col: 1, row: 1, tiles, points: 0, botWait: 0, botDir: null };
@@ -95,7 +101,7 @@ class MortarMayhemRun extends RowMinigame {
     return this.survivorsWin();
   }
 
-  private tileAt(p: Player, col: number, row: number): THREE.Mesh {
+  private tileAt(p: Player, col: number, row: number): Tile {
     return p.tiles[row * 3 + col]!;
   }
 
@@ -180,11 +186,11 @@ class MortarMayhemRun extends RowMinigame {
       for (let row = 0; row < 3; row++)
         for (let col = 0; col < 3; col++) {
           if (col === tc && row === tr) continue;
-          const tile = this.tileAt(p, col, row);
-          const m = new THREE.Mesh(this.shellGeo, this.shellMat);
-          m.position.set(tile.position.x, 14, tile.position.z);
+          const { obj } = this.tileAt(p, col, row);
+          const m = model('morteiro', 'obus');
+          m.position.set(obj.position.x, 14, obj.position.z);
           this.scene.add(m);
-          this.shells.push({ m, x: tile.position.x, z: tile.position.z, t: 0 });
+          this.shells.push({ m, x: obj.position.x, z: obj.position.z, t: 0 });
         }
     }
     sound.play('whoosh', { vol: 0.5, pitch: 0.6 });
@@ -308,7 +314,7 @@ class MortarMayhemRun extends RowMinigame {
       }
     }
     for (const [tile, v] of this.flashes) {
-      const mat = tile.material as THREE.MeshStandardMaterial;
+      const mat = tile.mat;
       const left = v > 0 ? Math.max(0, v - dt) : Math.min(0, v + dt);
       mat.color.set(TILE).lerp(new THREE.Color(v > 0 ? '#ff7a2a' : '#4cd964'), Math.abs(left) * 1.6);
       if (left === 0) this.flashes.delete(tile);
@@ -316,10 +322,6 @@ class MortarMayhemRun extends RowMinigame {
     }
   }
 
-  override dispose(): void {
-    this.shellGeo.dispose();
-    super.dispose();
-  }
 }
 
 export const MortarMayhem: MinigameDef = {
@@ -330,5 +332,6 @@ export const MortarMayhem: MinigameDef = {
   controls: '✚ Dar um passo',
   stick: 'dpad',
   buttons: [],
+  props: [kit('morteiro')],
   create: (ctx) => new MortarMayhemRun(ctx),
 };

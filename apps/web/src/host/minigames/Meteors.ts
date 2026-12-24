@@ -4,7 +4,7 @@
  * (se saírem todos, ganham os últimos a cair). Ⓐ dá um sprint para fugir à pressa.
  */
 import * as THREE from 'three';
-import { mesh, toonUnique } from '../three/materials';
+import { mesh } from '../three/materials';
 import { ArenaMinigame, type Actor } from './ArenaMinigame';
 import { ringDecor } from './scenery';
 import { teamWinners } from './rank';
@@ -47,7 +47,6 @@ class MeteorsRun extends ArenaMinigame {
   private readonly flashes: { m: THREE.Mesh; t: number; r: number }[] = [];
   private next = 1;
   private readonly outAt = new Map<string, number>();
-  private readonly rockGeo = new THREE.DodecahedronGeometry(1, 0);
   private readonly warnGeo = new THREE.CircleGeometry(1, 32);
   private readonly wander = new Map<string, THREE.Vector2>();
 
@@ -103,11 +102,8 @@ class MeteorsRun extends ArenaMinigame {
     const big = this.ctx.rng.next() < 0.25 + pace * 0.25;
     const r = big ? 2.4 : 1.5;
     const fall = 1.6 - pace * 0.6;
-    let rock = rockModel(r, this.ctx.rng.next());
-    if (!rock) {
-      rock = mesh(this.rockGeo, toonUnique('#5a3d2b', { emissive: '#ff5a1f', emissiveIntensity: 0.6 }));
-      rock.scale.setScalar(r * 0.45);
-    }
+    // As pedras da KayKit carregam sempre com os minijogos (MINIGAME_PROPS).
+    const rock = rockModel(r, this.ctx.rng.next()) ?? new THREE.Group();
     rock.position.set(x, 18, z);
     const warn = new THREE.Mesh(this.warnGeo, new THREE.MeshBasicMaterial({ color: '#ff3b5c', transparent: true, opacity: 0.2, depthWrite: false }));
     warn.rotation.x = -Math.PI / 2;
@@ -211,7 +207,6 @@ class MeteorsRun extends ArenaMinigame {
   }
 
   override dispose(): void {
-    this.rockGeo.dispose();
     this.warnGeo.dispose();
     super.dispose();
   }
