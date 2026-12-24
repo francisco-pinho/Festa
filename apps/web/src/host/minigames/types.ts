@@ -3,6 +3,7 @@ import type { Stage } from '../three/Engine';
 import type { Engine } from '../three/Engine';
 import type { BotPad, PadInput } from '../game/Seats';
 import type { Theme } from './scenery';
+import type { PadShapes } from '@festa/shared';
 
 export interface MinigameSeat {
   id: string;
@@ -25,6 +26,8 @@ export interface MinigameContext {
   botPad(id: string): BotPad;
   isBot(id: string): boolean;
   vibrate(id: string, ms: number): void;
+  /** Mostra opções desenhadas no telemóvel (tocar numa = carregar no botão dela); sem `shapes`, tira-as. */
+  showShapes(id: string, shapes?: PadShapes): void;
   /** Tema do mapa onde se está a jogar (o cenário do minijogo segue-o). */
   theme?: Theme;
   /** Ronda atual (1, 2, …) e total de rondas: os minijogos podem ficar mais difíceis a cada ronda. */

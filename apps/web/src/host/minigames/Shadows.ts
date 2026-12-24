@@ -1,12 +1,13 @@
 /**
  * «Sombras» (todos contra todos e duelo, inspirado nas Sombras superpuestas do Jamboree): no ecrã
  * aparece uma sombra feita de várias formas umas por cima das outras. Por baixo há quatro grupos
- * de formas (⬅ ⬆ ⬇ ➡): carrega na seta do grupo que faz aquela sombra (a primeira seta conta).
+ * de formas, que aparecem também no telemóvel, pela mesma ordem: toca no que faz aquela sombra
+ * (o primeiro toque conta).
  * Quem acertar ganha pontos (mais depressa, mais pontos). Quatro sombras.
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import type { ButtonId } from '@festa/shared';
+import type { ButtonId, PadShapes } from '@festa/shared';
 import { disposeObject, mesh, textSprite, toon } from '../three/materials';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
@@ -27,8 +28,8 @@ const COLORS: Record<ShapeId, string> = {
   house: '#a0703c',
   drop: '#5ab4ff',
 };
+/** Botão que cada opção envia do telemóvel, da esquerda para a direita. */
 const KEYS: ButtonId[] = ['left', 'up', 'down', 'right'];
-const ARROWS = ['⬅', '⬆', '⬇', '➡'];
 const ROUNDS = 4;
 const ANSWER = 9;
 const SCREEN_Y = 4.4;
@@ -122,6 +123,11 @@ function outline(id: ShapeId): THREE.Shape {
   return s;
 }
 
+/** O mesmo contorno em SVG, para o telemóvel. */
+function svgPath(id: ShapeId): string {
+  return `M${outline(id).getPoints(12).map((p) => `${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join('L')}Z`;
+}
+
 /** Forma em 3D (colorida) para as opções. */
 function solid(id: ShapeId): THREE.Mesh {
   const geo = new THREE.ExtrudeGeometry(outline(id), { depth: 0.15, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2 });
@@ -152,6 +158,8 @@ class ShadowsRun extends RowMinigame {
   private readonly options = new THREE.Group();
   private pieces: Piece[] = [];
   private correct = 0;
+  /** As opções desta ronda, como vão para o telemóvel (mesma ordem do ecrã). */
+  private phone: PadShapes['options'] = [];
   private round = 0;
   private phase: 'pause' | 'answer' | 'reveal' = 'pause';
   private phaseT = 0.3;
@@ -165,6 +173,8 @@ class ShadowsRun extends RowMinigame {
       r.model.faceYaw(Math.PI, true);
     }
     this.players = this.row.map((r) => ({ r, answer: null, at: 0, points: 0, sign: null, botAt: 0 }));
+    // Tira do telemóvel as opções do treino.
+    for (const r of this.row) ctx.showShapes(r.seat.id);
     // Ecrã branco iluminado por trás, numa moldura.
     const screen = model('sombras', 'ecra');
     screen.position.z = SCREEN_Z;
@@ -265,22 +275,23 @@ class ShadowsRun extends RowMinigame {
       const cx = (k - 1.5) * 2.6;
       const board = model('sombras', 'placa');
       board.position.set(cx, 1.05, SCREEN_Z + 0.6);
+      board.userData.option = k;
       this.options.add(board);
       set.forEach((id, i) => {
         const m = solid(id);
         m.scale.setScalar(0.62);
         m.position.set(cx + (i - (set.length - 1) / 2) * 0.72, 1.05, SCREEN_Z + 0.68);
+        m.userData.option = k;
         this.options.add(m);
       });
-      const arrow = textSprite(ARROWS[k]!, { height: 0.45, color: '#ffffff', stroke: '#1d1433' });
-      arrow.position.set(cx, 2.05, SCREEN_Z + 0.7);
-      this.options.add(arrow);
     });
+    this.phone = sets.map((set, k) => ({ id: KEYS[k]!, shapes: set.map((id) => ({ color: COLORS[id], d: svgPath(id) })) }));
     for (const p of this.players) {
       p.answer = null;
       this.setSign(p, null);
       for (const k of KEYS) this.pressed(p.r, k);
       p.botAt = 1.5 + this.ctx.rng.next() * 3.5 - this.ctx.botSkill * 1.2 + count * 0.4;
+      this.ctx.showShapes(p.r.seat.id, { options: this.phone });
       this.ctx.vibrate(p.r.seat.id, 50);
     }
     this.showBanner(`Sombra ${this.round}/${ROUNDS}: que formas são?`, '#ffd23f');
@@ -293,6 +304,7 @@ class ShadowsRun extends RowMinigame {
     if (p.answer !== null) return;
     p.answer = k;
     p.at = this.phaseT;
+    this.ctx.showShapes(p.r.seat.id, { options: this.phone, chosen: KEYS[k] });
     this.setSign(p, '✔', '#4cd964');
     this.ctx.vibrate(p.r.seat.id, 30);
     sound.play('click', { vol: 0.4 });
@@ -316,7 +328,9 @@ class ShadowsRun extends RowMinigame {
         p.r.model.setAnim('sad');
       }
     }
-    this.showBanner(`Era o ${ARROWS[this.correct]}!`, '#4cd964');
+    // Fica só o grupo certo.
+    for (const o of this.options.children) o.visible = o.userData.option === this.correct;
+    this.showBanner('Era este grupo!', '#4cd964');
     sound.play(right.length ? 'cheer' : 'aww', { vol: 0.6 });
     this.phase = 'reveal';
     this.phaseT = 0;
@@ -361,15 +375,15 @@ class ShadowsRun extends RowMinigame {
   }
 }
 
-const description = () => 'No ecrã aparece uma sombra feita de várias formas umas por cima das outras. Carrega na seta do grupo de formas que faz aquela sombra (a primeira seta conta). Quem acertar mais depressa ganha mais pontos.';
+const description = () => 'No ecrã aparece uma sombra feita de várias formas umas por cima das outras. No telemóvel tens os mesmos grupos de formas, pela mesma ordem: toca no que faz aquela sombra (o primeiro toque conta). Quem acertar mais depressa ganha mais pontos.';
 
 export const Shadows: MinigameDef = {
   id: 'sombras',
   name: 'Sombras',
   modes: ['ffa'],
   description,
-  controls: '✚ Seta do grupo certo',
-  stick: 'dpad',
+  controls: 'Toca no grupo certo no telemóvel',
+  stick: false,
   buttons: [],
   props: [kit('sombras')],
   create: (ctx) => new ShadowsRun(ctx),

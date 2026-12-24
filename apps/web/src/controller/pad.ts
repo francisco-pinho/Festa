@@ -24,6 +24,7 @@ export function renderPad(view: HTMLElement, l: PadLayout, send: Send, stickSend
     const legend = l.buttons[id];
     return `<button class="pb pb-${id} ${legend ? '' : 'off'}" data-b="${id}"><span class="glyph">${glyph}</span>${legend ? `<span class="legend">${esc(legend)}</span>` : ''}</button>`;
   };
+  const shapes = l.shapes;
   const motion = l.motion;
   const holdA = motion?.hold === 'a';
   view.innerHTML = `
@@ -33,7 +34,13 @@ export function renderPad(view: HTMLElement, l: PadLayout, send: Send, stickSend
         <div class="pad-title"><b>${esc(l.title)}</b>${l.sub ? `<small>${esc(l.sub)}</small>` : ''}</div>
         ${btn('plus', '+')}
       </div>
-      <div class="pad-main">
+      ${shapes ? `<div class="pad-shapes">${shapes.options
+        .map(
+          (o, i) => `<button class="ps ${shapes.chosen === o.id ? 'on' : ''}" data-d="${o.id}" aria-label="Opção ${i + 1}" ${shapes.chosen ? 'disabled' : ''}>${o.shapes
+            .map((s) => `<svg viewBox="-0.6 -0.6 1.2 1.2"><path transform="scale(1 -1)" fill="${s.color}" d="${s.d}"/></svg>`)
+            .join('')}</button>`,
+        )
+        .join('')}</div>` : `<div class="pad-main">
         <div class="pad-left">
           ${l.stick === 'stick' ? '<div class="stick-zone"></div>' : ''}
           ${l.stick === 'dpad' ? `<div class="dpad">${(['up', 'left', 'right', 'down'] as const).map((d) => `<button class="db db-${d}" data-d="${d}">${{ up: '▲', left: '◀', right: '▶', down: '▼' }[d]}</button>`).join('')}</div>` : ''}
@@ -45,7 +52,7 @@ export function renderPad(view: HTMLElement, l: PadLayout, send: Send, stickSend
           ${l.shake ? '<p class="shake-hint" hidden>📳 …ou abana o telemóvel!</p>' : ''}
         </div>
         <div class="pad-face">${btn('x', 'X')}${btn('y', 'Y')}${btn('a', 'A')}${btn('b', 'B')}</div>
-      </div>
+      </div>`}
       <div class="pad-bottom">${btn('minus', '−')}</div>
     </div>`;
 
@@ -79,7 +86,7 @@ export function renderPad(view: HTMLElement, l: PadLayout, send: Send, stickSend
   };
   const releasers: (() => void)[] = [];
   view.querySelectorAll<HTMLElement>('.pb').forEach((el) => bind(el, el.dataset.b as ButtonId));
-  view.querySelectorAll<HTMLElement>('.db').forEach((el) => bind(el, el.dataset.d as ButtonId));
+  view.querySelectorAll<HTMLElement>('.db, .ps:not(:disabled)').forEach((el) => bind(el, el.dataset.d as ButtonId));
   // Ecrã bloqueado ou app em segundo plano a meio de um toque: larga tudo (o «pointerup» já não vem).
   const releaseAll = () => {
     if (document.visibilityState !== 'hidden') return;

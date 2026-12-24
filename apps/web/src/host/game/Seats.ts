@@ -8,7 +8,7 @@
  */
 import { getCharacter } from '@festa/game';
 import { narrator } from '../audio/Narrator';
-import type { ButtonId, ControllerLayout, MotionAction, PadLayout, SwingInput } from '@festa/shared';
+import type { ButtonId, ControllerLayout, MotionAction, PadLayout, PadShapes, SwingInput } from '@festa/shared';
 import type { Engine } from '../three/Engine';
 import { emptyButtons, type HubPlayer, type PlayerHub } from '../PlayerHub';
 import type { MenuOption, ScreenMenus } from '../ui/ScreenMenu';
@@ -44,6 +44,8 @@ export interface GamepadLayout {
   hint?: string;
   /** Abanar o telemóvel conta como Ⓐ. */
   shake?: boolean;
+  /** Opções desenhadas para tocar (em vez da cruz e dos botões). */
+  shapes?: PadShapes;
 }
 
 /** Desportos com movimento. */
@@ -208,7 +210,7 @@ export class SeatControl {
       }
       case 'gamepad': {
         const b = Object.fromEntries(l.buttons.map((x) => [x.id, x.label]));
-        return pad({ title: l.hint ?? 'Joga!', stick: l.stick === 'dpad' ? 'dpad' : l.stick ? 'stick' : 'none', shake: l.shake, buttons: { a: b.a, b: b.b, plus: 'Menu', minus: narrator.speaking ? 'Saltar' : undefined } });
+        return pad({ title: l.hint ?? 'Joga!', stick: l.stick === 'dpad' ? 'dpad' : l.stick ? 'stick' : 'none', shake: l.shake, shapes: l.shapes, buttons: { a: b.a, b: b.b, plus: 'Menu', minus: narrator.speaking ? 'Saltar' : undefined } });
       }
       case 'motion': {
         const holdA = l.action === 'throw' || l.action === 'pitch';

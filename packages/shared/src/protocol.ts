@@ -28,6 +28,7 @@ export type ControllerInput = z.infer<typeof controllerInputSchema>;
 export type SwingInput = Extract<ControllerInput, { t: 'swing' }>;
 export type MotionAction = z.infer<typeof motionActionSchema>;
 export type PadLayout = Extract<ControllerLayout, { kind: 'pad' }>;
+export type PadShapes = NonNullable<PadLayout['shapes']>;
 export type ControllerLayout = z.infer<typeof controllerLayoutSchema>;
 export type HostToControllerMessage = z.infer<typeof hostToControllerSchema>;
 export type HostSendRequest = z.infer<typeof hostSendSchema>;

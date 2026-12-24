@@ -174,6 +174,23 @@ export const controllerLayoutSchema = z.discriminatedUnion('kind', [
     stickLabel: z.string().max(30).optional(),
     /** Legendas dos botões ativos (ausente = botão apagado). */
     buttons: z.object({ a: legend, b: legend, x: legend, y: legend, plus: legend, minus: legend }),
+    /** Opções desenhadas (grupos de formas) em vez da cruz e dos botões A/B/X/Y: tocar numa envia a carregadela. */
+    shapes: z
+      .object({
+        options: z
+          .array(
+            z.object({
+              id: buttonIdSchema,
+              /** Contornos SVG (cerca de 1 de largura, centrados na origem, y para cima). */
+              shapes: z.array(z.object({ color: hexColor, d: z.string().max(900).regex(/^[MLZ0-9 .-]+$/) })).min(1).max(4),
+            }),
+          )
+          .min(1)
+          .max(4),
+        /** A que este jogador já escolheu (as outras ficam apagadas). */
+        chosen: buttonIdSchema.optional(),
+      })
+      .optional(),
     /** Abanar o telemóvel = carregar em A. */
     shake: z.boolean().optional(),
     /**

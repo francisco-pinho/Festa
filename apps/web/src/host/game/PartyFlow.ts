@@ -87,7 +87,7 @@ import {
 import type { Engine } from '../three/Engine';
 import type { PlayerHub } from '../PlayerHub';
 import { BoardStage, SPACE_STYLE } from '../stages/BoardStage';
-import type { ControllerLayout } from '@festa/shared';
+import type { ControllerLayout, PadShapes } from '@festa/shared';
 import { ShowcaseStage } from '../stages/ShowcaseStage';
 import { starMesh } from '../stages/environment';
 import { Hud, esc, type ScoreEntry } from '../ui/Hud';
@@ -1594,6 +1594,15 @@ export class PartyFlow {
         .map((c) => `<div class="ctrl">${esc(c)}</div>`)
         .join('')}</div>
       <div class="timerbar"><div style="animation-duration:${INTRO}s"></div></div>`);
+    const setPad = (id: string, shapes?: PadShapes) =>
+      this.ctl.setLayout(this.seat(id), {
+        kind: 'gamepad',
+        stick: def.stick,
+        buttons: def.buttons,
+        shake: def.shake,
+        hint: teams.mode === 'ffa' ? def.name : `${def.name} · equipa ${teamOf(id) === 'blue' ? '🔵 azul' : '🔴 vermelha'}`,
+        shapes,
+      });
     for (const s of this.d.seats) {
       if (!ids.has(s.id))
         this.ctl.setLayout(s, {
@@ -1608,13 +1617,7 @@ export class PartyFlow {
           color: getCharacter(s.characterId).color,
         });
       else
-        this.ctl.setLayout(s, {
-          kind: 'gamepad',
-          stick: def.stick,
-          buttons: def.buttons,
-          shake: def.shake,
-          hint: teams.mode === 'ffa' ? def.name : `${def.name} · equipa ${teamOf(s.id) === 'blue' ? '🔵 azul' : '🔴 vermelha'}`,
-        });
+        setPad(s.id);
     }
     const intro = [
       `${title ? `${title.replace(/[^\p{L}\p{N}!?\s]/gu, '').trim()} ` : ''}${def.name}! ${players.length === 2 ? 'Um contra um.' : MODE_LABEL[teams.mode] + '.'}`,
@@ -1630,6 +1633,7 @@ export class PartyFlow {
       botPad: (id) => this.seat(id).botPad,
       isBot: (id) => this.ctl.needsBot(this.seat(id)),
       vibrate: (id, ms) => this.ctl.vibrate(this.seat(id), ms),
+      showShapes: setPad,
       botSkill: settings.botSkill,
       theme: this.state.board.theme as Theme,
     };
