@@ -33,9 +33,8 @@ import {
   type ShotResult,
 } from '@festa/game/sports/golf';
 import { CharacterModel } from '../../three/CharacterModel';
-import { disposeObject, mesh, textSprite, toon, toonUnique } from '../../three/materials';
-import { bush, palmTree } from '../../stages/environment';
-import { PROPS, pickProp } from '../../three/props';
+import { disposeObject, mesh, textSprite, toonUnique } from '../../three/materials';
+import { PROPS, model, pickProp } from '../../three/props';
 import { SportStage } from '../SportStage';
 import { GolfMiniMap } from './miniMap';
 import { rankBy, type SportContext, type SportStanding } from '../types';
@@ -104,14 +103,7 @@ export class GolfStage extends SportStage {
 
     // Taco de golfe (vai para a mão de quem joga).
     // O taco desce do «ombro» até à bola; as mãos agarram o punho (IK dos braços).
-    this.club3d = new THREE.Group();
-    const grip = mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.26, 8), toon('#2b2440'));
-    grip.position.y = -0.42;
-    const shaft = mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.82, 8), toon('#c0c6d0'));
-    shaft.position.y = -0.94;
-    const head = mesh(new THREE.BoxGeometry(0.22, 0.09, 0.1), toon('#4a4f58'));
-    head.position.set(-0.07, -1.33, 0);
-    this.club3d.add(grip, shaft, head);
+    this.club3d = model('golfe', 'taco');
     this.gripL.position.y = -0.34;
     this.gripR.position.y = -0.47;
     this.club3d.add(this.gripL, this.gripR);
@@ -125,7 +117,7 @@ export class GolfStage extends SportStage {
     const used = new Set(ctx.players.map((p) => p.characterId));
     this.caddie = new CharacterModel(CHARACTERS.find((c) => !used.has(c.id)) ?? CHARACTERS[0]!);
     this.caddie.root.scale.setScalar(0.85);
-    const bag = mesh(new THREE.CylinderGeometry(0.2, 0.18, 0.9, 12), toonUnique('#d9434a'));
+    const bag = model('golfe', 'saco');
     bag.position.set(-0.35, 0.55, -0.25);
     bag.rotation.z = 0.25;
     this.caddie.root.add(bag);
@@ -732,26 +724,16 @@ export class GolfStage extends SportStage {
       }
     }
     // Tee
-    const tee = mesh(new THREE.BoxGeometry(4, 0.12, 4), toon('#6fbf55'), { cast: false, receive: true });
+    const tee = model('golfe', 'saida');
     tee.position.set(0, heightAt(hole, 0, 0) + 0.04, 0);
     g.add(tee);
-    for (const sx of [-1.4, 1.4]) {
-      const marker = mesh(new THREE.SphereGeometry(0.15, 10, 8), toon('#ff3b5c'));
-      marker.position.set(sx, heightAt(hole, sx, 0) + 0.2, 0.6);
-      g.add(marker);
-    }
     // Buraco e bandeira
     const hy = heightAt(hole, hole.hole.x, hole.hole.z);
-    const cup = mesh(new THREE.CircleGeometry(0.24, 20), toon('#1b1033'), { cast: false });
-    cup.rotation.x = -Math.PI / 2;
-    cup.position.set(hole.hole.x, hy + 0.08, hole.hole.z);
-    const pole = mesh(new THREE.CylinderGeometry(0.04, 0.04, 3.2), toon('#ffffff'));
-    pole.position.set(hole.hole.x, hy + 1.6, hole.hole.z);
-    const flag = mesh(new THREE.PlaneGeometry(1.1, 0.7), toonUnique('#ff3b5c', { side: THREE.DoubleSide }));
-    flag.position.set(hole.hole.x + 0.55, hy + 2.8, hole.hole.z);
+    const flag = model('golfe', 'bandeira');
+    flag.position.set(hole.hole.x, hy, hole.hole.z);
     const num = textSprite(String(index + 1), { height: 0.5, color: '#ffffff', stroke: '#ff3b5c' });
     num.position.set(hole.hole.x + 0.55, hy + 2.8, hole.hole.z + 0.02);
-    g.add(cup, pole, flag, num);
+    g.add(flag, num);
 
     // Árvores no rough, longe do fairway e do green
     const rng = createRng(500 + index);
@@ -770,7 +752,7 @@ export class GolfStage extends SportStage {
           : r < 0.85
             ? pickProp(PROPS.plants, rng.next(), { height: 0.7 + rng.next() * 0.8 })
             : pickProp([...PROPS.rocks, ...PROPS.natureBits.filter((k) => /log|cut/i.test(k))], rng.next(), { height: 0.6 + rng.next() * 1 })) ??
-        (rng.next() < 0.6 ? palmTree(rng, 1 + rng.next() * 0.6) : bush(rng));
+        new THREE.Group();
       tree.rotation.y = rng.next() * Math.PI * 2;
       tree.position.set(x, heightAt(hole, x, z), z);
       g.add(tree);

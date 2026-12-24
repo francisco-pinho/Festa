@@ -32,12 +32,12 @@ import {
 import type { SwingInput } from '@festa/shared';
 import { CharacterModel } from '../../three/CharacterModel';
 import { PROPS, model, pickProp, prop } from '../../three/props';
-import { FONT, mesh, textSprite, toon, toonUnique } from '../../three/materials';
+import { FONT, mesh, textSprite, toon } from '../../three/materials';
 import { SportStage } from '../SportStage';
 import type { SportContext, SportStanding } from '../types';
 import type { Seat } from '../../game/Seats';
 
-const { halfW: HALF_W, halfL: HALF_L, service: SERVICE, netH: NET_H, ballR: BALL_R } = TENNIS;
+const { halfW: HALF_W, halfL: HALF_L, service: SERVICE, netH: NET_H } = TENNIS;
 const REACH = 1.6;
 const PLAYER_SPEED = 6.8;
 const REACTION = 0.15;

@@ -42,7 +42,6 @@ interface Shard {
 }
 
 const WATER_Y = -2.3;
-const WOOD = '#7a5230';
 
 class ColorFloorRun extends ArenaMinigame {
   protected readonly duration = 60;

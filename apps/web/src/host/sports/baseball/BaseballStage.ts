@@ -41,7 +41,7 @@ import {
 } from '@festa/game/sports/baseball';
 import { CharacterModel } from '../../three/CharacterModel';
 import { PROPS, model, pickProp, prop } from '../../three/props';
-import { disposeObject, FONT, mesh, textSprite, toon, toonUnique } from '../../three/materials';
+import { disposeObject, FONT, mesh, textSprite, toonUnique } from '../../three/materials';
 import { ease } from '../../three/tweens';
 import { SportStage } from '../SportStage';
 import type { SportContext, SportStanding } from '../types';

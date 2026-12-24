@@ -20,7 +20,7 @@ import { ease } from '../../three/tweens';
 import { SportStage } from '../SportStage';
 import { rankBy, type SportContext, type SportStanding } from '../types';
 import type { Seat } from '../../game/Seats';
-import { BALL_R, DECK_END, GUTTER, LANE_HALF, LANE_LEN, LanePhysics, OIL_END, PIN_Z, pinSpots, type Pose, type Throw } from './lanePhysics';
+import { BALL_R, DECK_END, GUTTER, LANE_HALF, LANE_LEN, LanePhysics, PIN_Z, pinSpots, type Pose, type Throw } from './lanePhysics';
 
 /** Distância entre o centro de duas pistas. */
 const LANE_STEP = 2 * (LANE_HALF + GUTTER) + 0.9;

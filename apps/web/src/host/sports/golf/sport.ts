@@ -1,4 +1,5 @@
 import type { SportDef } from '../types';
+import { kit } from '../../three/props';
 import { GolfStage } from './GolfStage';
 
 const Golf: SportDef = {
@@ -15,6 +16,7 @@ const Golf: SportDef = {
     'Se parares com X dás topspin e a bola rola mais; com Y dás backspin e ela trava. Cuidado com a água, os bunkers e o vento!',
   ],
   seatCount: (humans) => Math.max(2, humans),
+  props: [kit('golfe')],
   create: (ctx) => new GolfStage(ctx),
 };
 

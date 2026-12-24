@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { getCharacter } from '@festa/game';
 import type { ButtonId } from '@festa/shared';
 import { CharacterModel } from '../three/CharacterModel';
-import { disposeObject, mesh, textSprite, toon } from '../three/materials';
+import { disposeObject, mesh, textSprite } from '../three/materials';
 import { setupSky } from '../stages/environment';
 import { TEAM_COLORS } from './ArenaMinigame';
 import { ringDecor, teamRing } from './scenery';

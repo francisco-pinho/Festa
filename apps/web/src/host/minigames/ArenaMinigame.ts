@@ -6,7 +6,7 @@ import { sound } from '../audio/Sound';
 import * as THREE from 'three';
 import { getCharacter } from '@festa/game';
 import { CharacterModel } from '../three/CharacterModel';
-import { disposeObject, mesh, toon } from '../three/materials';
+import { disposeObject } from '../three/materials';
 import { damp } from '../three/tweens';
 import { Water, setupSky } from '../stages/environment';
 import type { MinigameContext, MinigameRun, MinigameScore, MinigameSeat } from './types';

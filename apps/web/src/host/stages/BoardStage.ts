@@ -4,7 +4,7 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { getCharacter, getSpace, type Board, type Space, type SpaceType } from '@festa/game';
+import { getCharacter, getSpace, type Board, type Space } from '@festa/game';
 import type { Engine, Stage } from '../three/Engine';
 import { CharacterModel, type CharacterAnim } from '../three/CharacterModel';
 import { Dice } from '../three/Dice';

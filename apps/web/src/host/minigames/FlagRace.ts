@@ -5,7 +5,6 @@
  * à bandeira ganha.
  */
 import { sound } from '../audio/Sound';
-import * as THREE from 'three';
 import { kit, model } from '../three/props';
 import { DuelMinigame, type Duelist } from './DuelMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
