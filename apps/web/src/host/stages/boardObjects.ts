@@ -1,15 +1,19 @@
 /**
  * Objetos interativos dos tabuleiros (comuns a todos os mapas):
  * cancelas e estantes secretas dos portões com alavanca, as próprias alavancas,
- * portagens, canhões (ou géiseres) e o banco.
+ * portagens, canhões (ou géiseres) e o banco. O cofre tem um placar de chão ao lado e as
+ * portagens um no telhado, com o valor.
  *
  * As regras estão em `@festa/game`; isto só desenha e anima.
  */
 import * as THREE from 'three';
 import { getSpace, tollKey, type Board, type Gate, type Space } from '@festa/game';
-import { disposeObject, textSprite } from '../three/materials';
+import { TextPlate } from '../three/materials';
 import { damp } from '../three/tweens';
 import { model, prop } from '../three/props';
+
+/** Altura (no banco) de onde saem e onde entram as moedas. */
+const BANK_TOP = 2.2;
 
 /** Direção da casa `a` para a `b` (no plano) e a perpendicular à direita. */
 function frame(a: Space, b: Space): { dir: THREE.Vector2; perp: THREE.Vector2 } {
@@ -42,10 +46,11 @@ export class BoardObjects {
   readonly group = new THREE.Group();
   private readonly barriers: Barrier[] = [];
   private readonly levers = new Map<number, { stick: THREE.Object3D; target: number }>();
-  private readonly tolls = new Map<string, { arm: THREE.Object3D; target: number; label: THREE.Sprite; cost: number; at: THREE.Vector3 }>();
+  private readonly tolls = new Map<string, { arm: THREE.Object3D; target: number; plate: TextPlate; cost: number }>();
   private readonly cannons = new Map<number, { obj: THREE.Object3D; kick: number; jet: THREE.Object3D | null }>();
   private bank: THREE.Group | null = null;
-  private bankLabel: THREE.Sprite | null = null;
+  private bankPlate: TextPlate | null = null;
+  private bankBoard: THREE.Object3D | null = null;
   private bankAt = new THREE.Vector3();
 
   constructor(private readonly board: Board) {
@@ -115,9 +120,6 @@ export class BoardObjects {
     // Postes de cada lado e braço às riscas que sobe quando abre.
     const gate3d = model('tabuleiro', 'cancela');
     const pivot = gate3d.getObjectByName('braco')!;
-    const sign = textSprite('🚧', { height: 0.7, inWorld: true });
-    sign.position.set(1.3, 0.6, 0);
-    pivot.add(sign);
     g.add(gate3d);
     this.group.add(g);
     this.barriers.push({ gate, moving: pivot, kind: 'arm', target: 0 });
@@ -154,10 +156,14 @@ export class BoardObjects {
     g.rotation.y = Math.atan2(dir.x, dir.y);
     const pivot = g.getObjectByName('braco')!;
     this.group.add(g);
-    const label = textSprite(`💰 ${cost} 🪙`, { height: 0.75, inWorld: true });
-    label.position.set(booth.position.x, y + 2.7, booth.position.z);
-    this.group.add(label);
-    this.tolls.set(key, { arm: pivot, target: 0, label, cost, at: booth.position.clone().setY(y + 2.7) });
+    // Placar no telhado da cabine (que está sempre virada para a câmara), sem as pernas.
+    const { root, plate } = this.buildBoard();
+    root.getObjectByName('pernas')!.visible = false;
+    root.scale.setScalar(0.85);
+    root.position.y = 1.45;
+    booth.add(root);
+    this.tolls.set(key, { arm: pivot, target: 0, plate, cost });
+    this.setTollOwner(key, null);
   }
 
   private buildCannon(spaceId: number, targets: number[]): void {
@@ -200,8 +206,48 @@ export class BoardObjects {
     g.add(coin);
     this.group.add(g);
     this.bank = g;
-    this.bankAt.set(g.position.x, (s.y ?? 0) + 4, g.position.z);
+    this.bankAt.set(g.position.x, (s.y ?? 0) + BANK_TOP, g.position.z);
+    const { root, plate } = this.buildBoard();
+    this.group.add(root);
+    this.bankBoard = root;
+    this.bankPlate = plate;
     this.setBank(0);
+  }
+
+  /** Placar com o texto por pintar. */
+  private buildBoard(): { root: THREE.Object3D; plate: TextPlate } {
+    const root = model('tabuleiro', 'placar');
+    const plate = new TextPlate(1.68, 0.96, { bg: '#1b2452' });
+    // Encostada ao painel do modelo, com a mesma inclinação (ver 'placar' em blender/modelos/tabuleiro.py).
+    plate.mesh.rotation.x = -0.3;
+    plate.mesh.position.set(0, 1.05, 0).addScaledVector(new THREE.Vector3(0, Math.sin(0.3), Math.cos(0.3)), 0.06);
+    root.add(plate.mesh);
+    return { root, plate };
+  }
+
+  /**
+   * Põe o placar do cofre ao lado ou à frente dele (nunca atrás, que a câmara não o via), sempre
+   * virado para a câmara, no sítio mais longe dos caminhos e sem cenário (`scenery`) nem outros objetos.
+   */
+  placeBankBoard(scenery: THREE.Box3[]): void {
+    const { bank, bankBoard } = this;
+    if (!bank || !bankBoard) return;
+    const box = new THREE.Box3();
+    let best = -Infinity;
+    for (const deg of [0, 180, 30, 150, 60, 120, 90]) {
+      const a = THREE.MathUtils.degToRad(deg);
+      const x = bank.position.x + Math.cos(a) * 2.7;
+      const z = bank.position.z + Math.sin(a) * 2.7;
+      const y = bank.position.y;
+      box.min.set(x - 1.05, y + 0.3, z - 0.4);
+      box.max.set(x + 1.05, y + 1.7, z + 0.4);
+      const taken = scenery.some((b) => b.intersectsBox(box)) || this.group.children.some((o) => o !== bankBoard && o !== bank && Math.hypot(o.position.x - x, o.position.z - z) < 1.9);
+      // Folga do meio e das duas pontas (o placar tem 2,1 m de largo).
+      const score = Math.min(this.clearance(x - 1, z), this.clearance(x, z), this.clearance(x + 1, z), 2) - (taken ? 1.5 : 0);
+      if (score <= best + 0.05) continue;
+      best = score;
+      bankBoard.position.set(x, y, z);
+    }
   }
 
   /** Assenta no terreno do Blender o que está ao lado das casas (o chão aí pode ser mais baixo ou mais alto). */
@@ -209,7 +255,6 @@ export class BoardObjects {
     const ray = new THREE.Raycaster();
     const down = new THREE.Vector3(0, -1, 0);
     for (const o of this.group.children) {
-      if ((o as THREE.Sprite).isSprite) continue;
       const p = o.position;
       const ys = [[0, 0], [0.9, 0], [-0.9, 0], [0, 0.9], [0, -0.9]].flatMap(([dx, dz]) => {
         ray.set(new THREE.Vector3(p.x + dx!, p.y + 20, p.z + dz!), down);
@@ -219,8 +264,7 @@ export class BoardObjects {
       if (ys.length) p.y = ys.reduce((a, y) => a + y, 0) / ys.length;
     }
     if (!this.bank) return;
-    this.bankAt.y = this.bank.position.y + 4;
-    this.bankLabel?.position.copy(this.bankAt);
+    this.bankAt.y = this.bank.position.y + BANK_TOP;
   }
 
   // ── Estado ──────────────────────────────────────────────
@@ -238,14 +282,7 @@ export class BoardObjects {
 
   /** Mostra quanto está no cofre. */
   setBank(amount: number): void {
-    if (!this.board.spaces.some((sp) => sp.type === 'bank')) return;
-    if (this.bankLabel) {
-      this.group.remove(this.bankLabel);
-      disposeObject(this.bankLabel);
-    }
-    this.bankLabel = textSprite(`🏦 ${amount} 🪙`, { height: 0.9, color: '#ffe680', inWorld: true });
-    this.bankLabel.position.copy(this.bankAt);
-    this.group.add(this.bankLabel);
+    this.bankPlate?.paint([{ text: this.board.bankName ?? 'Banco', size: 0.45 }, { text: `${amount} 🪙`, color: '#ffd23f' }]);
   }
 
   bankPosition(): THREE.Vector3 {
@@ -256,11 +293,7 @@ export class BoardObjects {
   setTollOwner(key: string, owner: string | null): void {
     const t = this.tolls.get(key);
     if (!t) return;
-    this.group.remove(t.label);
-    disposeObject(t.label);
-    t.label = textSprite(owner ? `💰 ${t.cost} 🪙 → ${owner}` : `💰 ${t.cost} 🪙`, { height: 0.75, inWorld: true });
-    t.label.position.copy(t.at);
-    this.group.add(t.label);
+    t.plate.paint([{ text: owner ? `Dono: ${owner}` : 'Portagem', size: 0.45 }, { text: `${t.cost} 🪙`, color: '#ffd23f' }]);
   }
 
   /** Levanta a cancela da portagem por uns segundos. */

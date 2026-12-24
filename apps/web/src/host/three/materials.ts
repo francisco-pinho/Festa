@@ -160,6 +160,84 @@ export function textSprite(
   return sprite;
 }
 
+export interface PlateLine {
+  text: string;
+  color?: string;
+  /** Altura em relação às outras linhas da placa. */
+  size?: number;
+}
+
+/**
+ * Texto (e ícones) pintado num plano `w`×`h`, para pregar numa tabuleta, num placar ou numa
+ * barreira: faz parte do cenário, ao contrário do `textSprite`. As linhas encolhem até caberem.
+ */
+export class TextPlate {
+  readonly mesh: THREE.Mesh;
+  private readonly ctx: CanvasRenderingContext2D;
+  private readonly tex: THREE.CanvasTexture;
+
+  constructor(w: number, h: number, private readonly opts: { bg?: string; icon?: string } = {}) {
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(w * 200);
+    canvas.height = Math.round(h * 200);
+    this.ctx = canvas.getContext('2d')!;
+    this.tex = new THREE.CanvasTexture(canvas);
+    this.tex.colorSpace = THREE.SRGBColorSpace;
+    this.tex.anisotropy = 4;
+    this.mesh = mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: this.tex, transparent: !opts.bg }), { cast: false });
+  }
+
+  paint(lines: PlateLine[]): void {
+    const { ctx } = this;
+    const { width: w, height: h } = ctx.canvas;
+    ctx.clearRect(0, 0, w, h);
+    if (this.opts.bg) {
+      ctx.fillStyle = this.opts.bg;
+      ctx.fillRect(0, 0, w, h);
+    }
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    const pad = h * 0.08;
+    let x0 = pad;
+    if (this.opts.icon) {
+      const s = h * 0.8;
+      drawIcon(ctx, this.opts.icon, pad, (h - s) / 2, s);
+      x0 += s + pad;
+    }
+    const room = w - x0 - pad;
+    const total = lines.reduce((s, l) => s + (l.size ?? 1), 0);
+    let y = pad;
+    for (const l of lines) {
+      const lineH = ((h - pad * 2) * (l.size ?? 1)) / total;
+      const parts = splitRich(l.text);
+      const widthAt = (px: number) => {
+        ctx.font = `bold ${px}px ${FONT}`;
+        return parts.reduce((s, p) => s + (p.icon ? px * 1.1 : ctx.measureText(p.text ?? '').width), 0);
+      };
+      let px = lineH * 0.84;
+      // O contorno (0,16 da letra) também conta para a largura.
+      px *= Math.min(1, room / (widthAt(px) + px * 0.16));
+      let x = x0 + (room - widthAt(px)) / 2;
+      const cy = y + lineH / 2;
+      ctx.lineWidth = px * 0.16;
+      for (const p of parts) {
+        if (p.icon) {
+          drawIcon(ctx, p.icon, x + px * 0.05, cy - px / 2, px);
+          x += px * 1.1;
+        } else if (p.text) {
+          ctx.strokeStyle = INK;
+          ctx.strokeText(p.text, x, cy);
+          ctx.fillStyle = l.color ?? '#ffffff';
+          ctx.fillText(p.text, x, cy);
+          x += ctx.measureText(p.text).width;
+        }
+      }
+      y += lineH;
+    }
+    this.tex.needsUpdate = true;
+  }
+}
+
 export function disposeObject(obj: THREE.Object3D): void {
   // Cópias de modelos (props.ts) partilham geometria e texturas com o original em cache: não se libertam.
   if (obj.userData.prop) return;

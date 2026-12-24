@@ -126,7 +126,7 @@ Para ver um modelo sem abrir o Blender (imagem PNG):
 | `sala` | `stages/livingRoom.ts` | a lareira de tijolo (com as chamas chama_0..6, que o jogo faz tremer; origem de cada uma na base), o quadro do QR (o QR é posto pelo jogo à… |
 | `sombras` | `minigames/Shadows.ts` | ecrã com moldura e pernas, e placa das opções |
 | `sumo` | `minigames/Sumo.ts` | ringue de raio 1 (o jogo escala x/z pelo raio) |
-| `tabuleiro` | `stages/boardObjects.ts` | estante (com livros), passagem (vão escuro da passagem secreta), cancela (peça 'braco' que roda em z), cancela_portagem (peça 'braco'), portagem… |
+| `tabuleiro` | `stages/boardObjects.ts` | estante (com livros), passagem (vão escuro da passagem secreta), cancela (peça 'braco' que roda em z), cancela_portagem (peça 'braco'), portagem, banco, placar (peça `pernas`; o jogo pinta o texto no painel)… |
 | `temas` | `stages/boardThemes.ts` | objetos dos cenários dos tabuleiros: lojas, barreiras, gruta, mina, cristais, lustre, braseiros, roldanas, roda gigante, carrossel, balões, semáforos, metro e monumento |
 | `tenis` | `sports/tennis/TennisStage.ts` | raquete (aro = slot a, cor da equipa), bola (com a costura), campo (no lugar: piso, linhas, postes e fita da rede, placas, cadeira do árbitro e… |
 | `treno` | `minigames/Bobsled.ts` | trenó para 1 a 9 tripulantes e a faixa da meta |

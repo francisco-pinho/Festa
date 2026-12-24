@@ -66,15 +66,16 @@ def shop(x, y, z, u, v):
 m.add(kaykit('kaykit-city/building_A_withoutBase', fit=(2.7, 2.38, 2.4), pick=shop), receive=True)
 for sx in (-0.75, 0.75):
     m.add(box('pe', 0.12, 0.5, 0.12, IRON, at=(sx, 2.45, 0.5), bevel=0.03))
-m.add(box('caixa', 2.4, 0.86, 0.14, toon('#1d1830'), at=(0, 2.7, 0.54), bevel=0.05))
-m.add(box('letreiro', 2.2, 0.66, 0.12, team('b'), at=(0, 2.7, 0.6), bevel=0.05))
+m.add(box('caixa', 3.1, 1.12, 0.14, toon('#1d1830'), at=(0, 2.98, 0.54), bevel=0.05))
+m.add(box('letreiro', 2.9, 0.92, 0.12, team('b'), at=(0, 2.98, 0.6), bevel=0.05))
 
+# Origem no chão: a tábua (2.9 x 0.92, centro a 2.35 de altura) em dois postes, por trás da banca.
 m = Model('tabuleta')
-m.add(box('tabua', 2.2, 0.7, 0.12, team('a'), bevel=0.03))
-for y in (-0.4, 0.4):
-    m.add(kaykit('kaykit-resources/Wood_Plank_B', at=(0, y, -0.02), rot=(PI / 2, PI / 2, 0), scale=(0.4, 1, 1.68)))
-for x in (-1.16, 1.16):
-    m.add(kaykit('kaykit-resources/Wood_Plank_A', at=(x, 0, 0), rot=(PI / 2, 0, 0), scale=(0.45, 1, 0.68)))
+m.add(box('tabua', 2.9, 0.92, 0.12, team('a'), at=(0, 2.35, 0), bevel=0.03))
+for y in (1.86, 2.84):
+    m.add(beam('kaykit-resources/Wood_Plank_B', (-1.5, y, 0), (1.5, y, 0), 0.16, 0.2))
+for x in (-1.5, 1.5):
+    m.add(beam('kaykit-resources/Wood_Plank_A', (x, -0.4, 0), (x, 3.02, 0), 0.2, 0.22))
 
 # ── Ilha ────────────────────────────────────────────────
 
@@ -310,8 +311,8 @@ for i in range(5):
     m.add(box('fita', 2.3, 0.05, 0.09, GOLD, at=(0, h + 0.01, 1.19 - i * 0.5), bevel=0), cast=False)
 for x in (-1.3, 1.3):
     m.add(kaykit('kaykit-platformer/pillar_1x1x2', toon('#4b4566'), at=(x, 0, -1.3), fit=(0.3, 2.25, 0.3)))
-m.add(box('caixa', 3.06, 0.52, 0.2, toon('#1d1830'), at=(0, 2.4, -1.34), bevel=0.06), cast=False)
-m.add(box('neon', 2.86, 0.33, 0.2, team('a'), at=(0, 2.4, -1.28), bevel=0.05), cast=False)
+m.add(box('caixa', 3.06, 0.86, 0.2, toon('#1d1830'), at=(0, 2.56, -1.34), bevel=0.06), cast=False)
+m.add(box('neon', 2.86, 0.66, 0.2, team('a'), at=(0, 2.56, -1.28), bevel=0.05), cast=False)
 
 m = Model('monumento')
 # Laje de dois degraus e pilar de pedra da KayKit (Halloween), com a placa de latão.

@@ -37,6 +37,7 @@ const rot = (pts: number[][], turns: number) =>
 const INK = '#1d1433';
 const ARROW = [[12, 2.5], [21, 12], [15.5, 12], [15.5, 21.5], [8.5, 21.5], [8.5, 12], [3, 12]];
 const HEART = 'M12 21C5 15.5 2 12.2 2 8.3 2 5 4.6 3 7.3 3 9.3 3 11 4.2 12 6c1-1.8 2.7-3 4.7-3C19.4 3 22 5 22 8.3 22 12.2 19 15.5 12 21Z';
+const COIN_CROWN = 'M7.6 14.2 7 8l2.8 2.3L12 6.4l2.2 3.9L17 8l-.6 6.2Z';
 const SPEAKER = P([[3, 9], [7, 9], [12, 5], [12, 19], [7, 15], [3, 15]]);
 const PHONE: Layer[] = [
   { d: R(7.5, 2.5, 9, 19, 2.2), fill: '#3a3150', stroke: INK, w: 1.2 },
@@ -45,9 +46,14 @@ const PHONE: Layer[] = [
 
 const ICONS: Record<string, Layer[]> = {
   coin: [
-    { d: C(12, 12, 10), fill: '#e0a100', stroke: '#7a4a00', w: 1.4 },
-    { d: C(12, 12, 7.6), fill: '#ffd23f' },
-    { d: STAR(12, 12.3, 4.8, 2.1), fill: '#fff3a0', stroke: '#e0a100', w: 0.6 },
+    // Moeda grossa: bordo, face com rebordo e cova, coroa em relevo (a estrela é a outra moeda do jogo) e brilho.
+    { d: C(12, 13.7, 9.5), fill: '#d97f00', stroke: '#5a2c00', w: 1.3 },
+    { d: C(12, 10.4, 9.5), fill: '#ffc425', stroke: '#5a2c00', w: 1.3 },
+    { d: C(12, 10.4, 7.2), fill: '#e08e00' },
+    { d: C(12, 11.1, 6.6), fill: '#ffd94a' },
+    { d: COIN_CROWN, fill: '#e08e00', stroke: '#c26a00', w: 1.7 },
+    { d: COIN_CROWN, fill: '#fff3b0' },
+    { d: 'M4.7 8.4A8.1 8.1 0 0 1 9.5 3.1M12.1 2.4h.01', stroke: '#fff6c8', w: 1.4 },
   ],
   star: [
     { d: STAR(12, 12.8, 11, 4.8), fill: '#ffd23f', stroke: '#9a6a00', w: 1.4 },

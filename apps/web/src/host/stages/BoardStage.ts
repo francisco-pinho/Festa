@@ -118,6 +118,7 @@ export class BoardStage implements Stage {
     this.objects.setFlags(board.initialFlags);
     this.scene.add(this.objects.group);
     this.declutter(this.theme.group);
+    this.objects.placeBankBoard(this.occluderBoxes);
     this.buildSpaces();
     this.scene.add(this.mapLabels);
 

@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { createRng, getSpace, type Board, type ShopKind, type Space } from '@festa/game';
-import { batchStatic, canvasTexture, mesh, textSprite, toon, toonUnique } from '../three/materials';
+import { batchStatic, canvasTexture, mesh, textSprite, TextPlate, toon, toonUnique } from '../three/materials';
 import { grassTexture } from '../three/groundDetail';
 import { damp } from '../three/tweens';
 import { Clouds, Water, setupSky } from './environment';
@@ -30,12 +30,30 @@ export interface BoardTheme {
   readonly ground?: Promise<THREE.Mesh | null>;
 }
 
-const SHOP_SIGN: Record<ShopKind, { emoji: string; color: string }> = {
-  geral: { emoji: '🛒', color: '#1fd1c1' },
-  barata: { emoji: '💸', color: '#4cd964' },
-  luxo: { emoji: '💎', color: '#b36bff' },
-  ultimo: { emoji: '🆘', color: '#ff8c1a' },
+const SHOP_SIGN: Record<ShopKind, { icon: string; color: string }> = {
+  geral: { icon: 'cart', color: '#1fd1c1' },
+  barata: { icon: 'coin', color: '#4cd964' },
+  luxo: { icon: 'gem', color: '#b36bff' },
+  ultimo: { icon: 'snail', color: '#ff8c1a' },
 };
+
+/** Parte um nome em duas linhas o mais iguais possível (uma palavra só: fica numa linha). */
+function twoLines(name: string): string[] {
+  const words = name.split(' ');
+  if (words.length < 2) return [name];
+  const cuts = words.slice(1).map((_, i) => [words.slice(0, i + 1).join(' '), words.slice(i + 1).join(' ')]);
+  return cuts.reduce((a, b) => (Math.max(b[0]!.length, b[1]!.length) < Math.max(a[0]!.length, a[1]!.length) ? b : a));
+}
+
+/** Placa pregada ao meio de uma barreira (`blenderModel('temas', 'barreira')`), do lado da câmara. */
+function barrierPlate(barrier: THREE.Object3D, icon: string, text: string): void {
+  const plate = new TextPlate(1.6, 0.56, { bg: '#1d1830', icon });
+  plate.paint([{ text }]);
+  const back = Math.cos(barrier.rotation.y) < 0;
+  plate.mesh.position.set(0, 0.06, back ? -0.09 : 0.09);
+  plate.mesh.rotation.y = back ? Math.PI : 0;
+  barrier.add(plate.mesh);
+}
 
 export function createBoardTheme(board: Board, scene: THREE.Scene): BoardTheme {
   // Mapa feito no Blender: o cenário vem todo do .glb (sem decoração em código).
@@ -200,26 +218,25 @@ const MARKET_STALL: Record<ShopKind, string> = {
 
 /**
  * Loja: banca do pack com a tabuleta na cor da loja ou, na cidade (sem `stall`), a casinha néon
- * do Blender com toldo às riscas e letreiro. Por cima, o ícone e o nome.
+ * do Blender com toldo às riscas e letreiro. O ícone e o nome vêm pintados na tabuleta ou no letreiro.
  */
 function shopBuilding(kind: ShopKind, name: string, stall?: Record<ShopKind, string>): THREE.Group {
   const g = new THREE.Group();
   const sign = SHOP_SIGN[kind];
-  const z = stall ? 0.2 : 0.6;
+  const plate = new TextPlate(2.8, 0.84, { icon: sign.icon });
+  plate.paint(twoLines(name).map((text) => ({ text })));
   if (stall) {
     const banca = prop(stall[kind], { width: 3 });
     if (banca) g.add(banca);
     const board = blenderModel('temas', 'tabuleta', { a: toonUnique(sign.color) });
-    board.position.set(0, 2.7, z);
+    board.position.z = -1.1; // os postes atrás da banca, a tábua por cima do telhado
     g.add(board);
+    plate.mesh.position.set(0, 2.35, -1.1 + 0.07);
   } else {
     g.add(blenderModel('temas', 'loja_neon', { a: toonUnique(sign.color), b: toonUnique(sign.color, { emissive: sign.color, emissiveIntensity: 0.8 }) }));
+    plate.mesh.position.set(0, 2.98, 0.67);
   }
-  const icon = textSprite(sign.emoji, { height: 1.1, inWorld: true });
-  icon.position.set(0, 3.8, z);
-  const label = textSprite(name, { height: 0.45, color: '#ffffff', inWorld: true });
-  label.position.set(0, 2.7, z + 0.15);
-  g.add(icon, label);
+  g.add(plate.mesh);
   return g;
 }
 
@@ -547,9 +564,7 @@ class IslandTheme implements BoardTheme {
       const to = getSpace(board, bridgeGate.to);
       this.bridgeBarrier.position.set((from.x + to.x) / 2, 0.8, (from.z + to.z) / 2);
       this.bridgeBarrier.rotation.y = Math.atan2(to.x - from.x, to.z - from.z);
-      const sign = textSprite('🌊 Maré alta', { height: 0.6, inWorld: true });
-      sign.position.y = 1.2;
-      this.bridgeBarrier.add(sign);
+      barrierPlate(this.bridgeBarrier, 'wave', 'Maré alta');
       this.group.add(this.bridgeBarrier);
     }
 
@@ -570,9 +585,7 @@ class IslandTheme implements BoardTheme {
         const door = blenderModel('temas', 'porta_gruta');
         door.position.set(0, 0.7, -0.4);
         this.caveDoors.push(door);
-        const label = textSprite('🕳️ Gruta', { height: 0.6, inWorld: true });
-        label.position.set(0, 2.6, -1);
-        cave.add(mouth, door, label);
+        cave.add(mouth, door);
         // Fica atrás da casa, na direção do túnel
         cave.position.set(s.x + dir.x * 2.2, 0, s.z + dir.y * 2.2);
         cave.rotation.y = Math.atan2(-dir.x, -dir.y);
@@ -1025,22 +1038,12 @@ class VolcanoTheme implements BoardTheme {
       const b = getSpace(board, gate.to);
       this.barrier.position.set((a.x + b.x) / 2, 0.8, (a.z + b.z) / 2);
       this.barrier.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
-      const sign = textSprite('🌋 Erupção!', { height: 0.6, inWorld: true });
-      sign.position.y = 1.2;
-      this.barrier.add(sign);
+      barrierPlate(this.barrier, 'fire', 'Erupção');
       this.group.add(this.barrier);
     }
 
     // Vagonetas: carris em arco
-    for (const t of board.tunnels) {
-      rails(board, tunnelCurve(board, t), '#9aa3ad', this.group);
-      for (const id of [t.from, t.to]) {
-        const s = getSpace(board, id);
-        const sign = textSprite('🛤️', { height: 1.1, inWorld: true });
-        sign.position.set(s.x, 3, s.z);
-        this.group.add(sign);
-      }
-    }
+    for (const t of board.tunnels) rails(board, tunnelCurve(board, t), '#9aa3ad', this.group);
     // Entradas da galeria da mina: pórticos de madeira a atravessar o caminho, entre duas casas.
     const mine = board.spaces.filter((sp) => sp.zone === 'mine');
     for (const [a, b] of [[mine[0], mine[1]], [mine[mine.length - 2], mine[mine.length - 1]]]) {
@@ -1567,9 +1570,6 @@ class CastleTheme implements BoardTheme {
         pulley.rotation.y = Math.atan2((s === a ? b : a).x - s.x, (s === a ? b : a).z - s.z) + Math.PI / 2;
         this.group.add(mast, arm, pulley);
         this.pulleys.push(pulley.getObjectByName('roda')!);
-        const sign = textSprite('🛗', { height: 1.1, inWorld: true });
-        sign.position.set(mx, cableY + 1.6, mz);
-        this.group.add(sign);
       }
       const pa = new THREE.Vector3(a.x, cableY, a.z);
       const pb = new THREE.Vector3(b.x, cableY, b.z);
@@ -1689,15 +1689,7 @@ class ParkTheme implements BoardTheme {
 
     // Montanha-russa (e pontos do percurso, para não pôr nada por baixo)
     const coasterPts = board.tunnels.flatMap((t) => tunnelCurve(board, t).getSpacedPoints(60));
-    for (const t of board.tunnels) {
-      rails(board, tunnelCurve(board, t), '#ff3b5c', this.group);
-      for (const id of [t.from, t.to]) {
-        const s = getSpace(board, id);
-        const sign = textSprite('🎢', { height: 1.2, inWorld: true });
-        sign.position.set(s.x, 3.2, s.z);
-        this.group.add(sign);
-      }
-    }
+    for (const t of board.tunnels) rails(board, tunnelCurve(board, t), '#ff3b5c', this.group);
 
     // Carrossel ao centro (plataforma, teto às riscas, pilar e varões do Blender) com 6 cavalos.
     this.carousel.add(blenderModel('temas', 'carrossel'));
@@ -1928,9 +1920,10 @@ class CityTheme implements BoardTheme {
       const neon = toonUnique('#3fd0ff', { emissive: '#3fd0ff', emissiveIntensity: 1.2 });
       this.neon.push(neon);
       const st = blenderModel('temas', 'metro', { a: neon });
-      const sign = textSprite('Ⓜ️', { height: 1, inWorld: true });
-      sign.position.set(0, 3.2, -1.3);
-      st.add(sign);
+      const plate = new TextPlate(2.7, 0.6);
+      plate.paint([{ text: 'Metro' }]);
+      plate.mesh.position.set(0, 2.56, -1.17); // na trave de néon
+      st.add(plate.mesh);
       st.position.set(s.x + out.x * 3.6, 0, s.z + out.y * 3.6);
       st.userData.solid = true;
       st.rotation.y = Math.atan2(-out.x, -out.y);

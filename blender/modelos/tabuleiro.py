@@ -2,8 +2,8 @@
 passagem (vão escuro da passagem secreta), cancela (peça 'braco' que roda em z), cancela_portagem
 (peça 'braco'), portagem (cabine), géiser (peça 'jato' que o jogo estica), canhao_parque (às riscas)
 e banco (o cofre). Também do palco do tabuleiro (stages/BoardStage.ts): a seta dos cruzamentos
-(slot a = corpo, b = contorno; deitada, a apontar para +z, com a cauda em z -1) e a armadilha de
-mandíbulas aberta."""
+(slot a = corpo, b = contorno; deitada, a apontar para +z, com a cauda em z -1), a armadilha de
+mandíbulas aberta e o placar do banco e das portagens (o jogo pinta o texto no painel)."""
 import os
 import random
 import sys
@@ -109,6 +109,14 @@ def arrow(p):
 m = Model('seta')
 m.add(prism('contorno', arrow(0.12), 0.06, team('b'), at=(0, 0.01, 0), rot=(PI / 2, 0, 0), bevel=0), cast=False)
 m.add(prism('corpo', arrow(0), 0.12, team('a'), at=(0, 0.06, 0), rot=(PI / 2, 0, 0), bevel=0.015), cast=False)
+
+# Placar: moldura deitada da KayKit em duas pernas de tábua (peça 'pernas'; no telhado das portagens não se
+# veem), inclinada para a câmara. O painel tem 1.68 x 0.96 e o centro em (0, 1.05, 0); as pernas entram no
+# chão, para os declives.
+m = Model('placar')
+TILT = -0.3
+m.add(move(kaykit('kaykit-furniture/pictureframe_large_A', at=(1.05, 0, 0), rot=(0, 0, PI / 2), fit=(1.25, 2.1, 0.2)), at=(0, 1.05, 0), rot=(TILT, 0, 0)))
+m.part('pernas', *(move(beam('kaykit-resources/Wood_Plank_A', (sx, -1.5, -0.16), (sx, 0.45, -0.16), 0.24, 0.12), at=(0, 1.05, 0), rot=(TILT, 0, 0)) for sx in (-0.72, 0.72)))
 
 # Armadilha de urso da KayKit, aberta.
 m = Model('armadilha')
