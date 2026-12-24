@@ -2,8 +2,7 @@
  * Dado 3D de 6 faces. Gira no ar até ser "batido"; depois assenta a mostrar
  * o valor virado para cima (e ligeiramente para a câmara).
  *
- * O modelo é nosso (blender/modelos/dado.py): cantos redondos e um número em relevo, de cor
- * diferente, em cada face.
+ * O modelo é nosso (blender/modelos/dado.py): cantos redondos e um número em relevo em cada face.
  */
 import * as THREE from 'three';
 import { model } from './props';
@@ -19,8 +18,8 @@ const UP_ROTATION: Record<number, THREE.Euler> = {
   4: new THREE.Euler(Math.PI / 2, 0, 0),
 };
 
-/** Corpo, botões e números 1 a 6: a ordem das colunas nas UV do modelo. */
-const COLORS = ['#1f7ae0', '#ffffff', '#ff3b5c', '#ff8c1a', '#22b14c', '#00a9c7', '#2f5bff', '#8a3ffc'];
+/** Corpo, botões e números: a ordem das colunas nas UV do modelo. */
+const COLORS = ['#1f7ae0', '#ffffff', '#000000'];
 
 let material: THREE.MeshStandardMaterial | null = null;
 /** Um só material para todos os dados: as cores vêm de uma tira com um pixel por cor. */

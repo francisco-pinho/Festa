@@ -1,7 +1,6 @@
 """Dado de 6 faces (three/Dice.ts), de lado 1 (o tamanho vem da escala): corpo de cantos redondos, um botão
-redondo em cada face e o número em relevo (letra Lilita One, a dos números do tabuleiro), com uma cor por
-número. É tudo um só material (slot a): o u das UV aponta para a coluna da cor na tira que o jogo cria
-(0 = corpo, 1 = botões, 2 a 7 = números 1 a 6; ver COLORS em Dice.ts)."""
+redondo em cada face e o número em relevo (letra Lilita One, a dos números do tabuleiro). É tudo um só material (slot a): o u das UV aponta para a coluna da cor na tira que o jogo cria
+(0 = corpo, 1 = botões, 2 = números; ver COLORS em Dice.ts)."""
 import os
 import sys
 
@@ -11,7 +10,7 @@ from kit import _obj  # noqa: E402
 
 reset()
 
-COLUMNS = 8
+COLUMNS = 3
 LILITA = bpy.data.fonts.load(os.path.join(HERE, 'fontes', 'lilita-one.ttf'))
 
 # Face de cada valor no jogo: normal e para onde fica o cimo do número (UP_ROTATION de Dice.ts).
@@ -57,7 +56,7 @@ def button(r=0.352, z0=0.42, z1=0.503, bevel=0.02, seg=36):
     return _obj('botao', bm, team('a'))
 
 
-def digit(value, size=0.76, z0=0.49, height=0.05, bevel=0.008):
+def digit(value, size=0.86, z0=0.49, height=0.05, bevel=0.008):
     """O número em relevo, ao centro e virado para +z."""
     cu = bpy.data.curves.new('numero', 'FONT')
     cu.body = str(value)
@@ -89,7 +88,7 @@ m.add(paint(body(), 0))
 for value, (normal, up) in FACES.items():
     n, u = V(*normal), V(*up)
     turn = Matrix((u.cross(n), u, n)).transposed().to_4x4()
-    for o, column in ((button(), 1), (digit(value), 1 + value)):
+    for o, column in ((button(), 1), (digit(value), 2)):
         o.matrix_world = turn
         m.add(paint(o, column))
 
