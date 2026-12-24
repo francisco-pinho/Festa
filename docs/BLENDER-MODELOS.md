@@ -85,7 +85,7 @@ Para ver um modelo sem abrir o Blender (imagem PNG):
 | `corda` | `minigames/JumpRope.ts` | poste onde a corda está presa |
 | `cores` | `minigames/ColorFloor.ts` | azulejo, pedaço, cais, barra do tempo, barco a motor e ilhota |
 | `coroa` | `minigames/CrownCapture.ts` | coroa, pedestal e aro dourado da arena |
-| `dado` | `three/Dice.ts` | dado de 6 faces de lado 1 (o tamanho vem da escala); slots a (miolo), b (arestas), p1..p6 (faces) |
+| `dado` | `three/Dice.ts` | dado de 6 faces de lado 1 (o tamanho vem da escala), com botões e números em relevo; slot a: um só material, as UV escolhem a cor (`COLORS` em `Dice.ts`) |
 | `diferencas` | `minigames/Differences.ts` | 18 brinquedos, cada um com um gémeo quase igual (`<nome>_b`), estante, travessa, molduras e círculo |
 | `duelo` | `minigames/QuickDraw.ts` | banana esborrachada, pistola de bandeira, estrado e mastro |
 | `escalada` | `minigames/Climb.ts` | parede (1 m de largura, o jogo estica), presas de uma pista, risca entre pistas, beiral, bandeira do topo, pedra que cai e aviso |

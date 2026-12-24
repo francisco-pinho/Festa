@@ -404,16 +404,15 @@ export class BoardStage implements Stage {
   // ── Dados ───────────────────────────────────────────────
 
   /** Dados a girar por cima da cabeça. Com `append`, junta-os por cima dos que já lá estão. */
-  spawnDice(id: string, count: number, append = false, numbers = 0): void {
+  spawnDice(id: string, count: number, append = false): void {
     if (!append) this.clearDice();
     const root = this.token(id).root;
     const yaw = this.cameraYawTo(root.position.x, root.position.z);
-    const lift = numbers ? 1.1 : 0;
     const total = this.dice.length + count;
     // Lugar de cada dado numa fila centrada por cima da cabeça.
     const slot = (i: number) => {
       const side = (i - (total - 1) / 2) * 1.25;
-      return new THREE.Vector3(root.position.x + Math.cos(yaw) * side, root.position.y + HEAD_Y + 0.6 + lift, root.position.z - Math.sin(yaw) * side);
+      return new THREE.Vector3(root.position.x + Math.cos(yaw) * side, root.position.y + HEAD_Y + 0.6, root.position.z - Math.sin(yaw) * side);
     };
     // Ao juntar um dado (dados iguais), os que já lá estavam deslizam para o lado e o novo fica
     // na mesma fila (antes ia para cima e saía do ecrã).
@@ -424,7 +423,7 @@ export class BoardStage implements Stage {
         void this.engine.tween(0.3, (k) => d.root.position.lerpVectors(from, to, k), ease.out);
       });
     for (let i = 0; i < count; i++) {
-      const d = new Dice(numbers ? 1.15 : 0.95, { numbers });
+      const d = new Dice(0.95);
       d.root.position.copy(slot(this.dice.length));
       d.root.scale.setScalar(0.01);
       this.engine.tween(0.35, (k) => d.root.scale.setScalar(Math.max(0.01, k)), ease.backOut);
@@ -512,10 +511,7 @@ export class BoardStage implements Stage {
         d.root.scale.setScalar(1 - k * 0.99);
       });
     }, ease.in);
-    for (const d of roll.dice) {
-      this.scene.remove(d.root);
-      d.dispose();
-    }
+    for (const d of roll.dice) this.scene.remove(d.root);
     roll.dice = [];
     roll.label = textSprite(String(total), { height: 1, color: '#ffffff', stroke: '#2f7dff', number: true });
     roll.label.position.copy(to);
@@ -524,10 +520,7 @@ export class BoardStage implements Stage {
 
   clearOrderDice(): void {
     for (const roll of this.orderRolls.values()) {
-      for (const d of roll.dice) {
-        this.scene.remove(d.root);
-        d.dispose();
-      }
+      for (const d of roll.dice) this.scene.remove(d.root);
       if (roll.label) {
         this.scene.remove(roll.label);
         disposeObject(roll.label);
@@ -537,10 +530,7 @@ export class BoardStage implements Stage {
   }
 
   clearDice(): void {
-    for (const d of this.dice) {
-      this.scene.remove(d.root);
-      d.dispose();
-    }
+    for (const d of this.dice) this.scene.remove(d.root);
     this.dice.length = 0;
   }
 

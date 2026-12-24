@@ -283,7 +283,7 @@ def kaykit(key, mat=None, at=(0, 0, 0), rot=(0, 0, 0), scale=None, skip=(), keep
     """Um modelo de um pack (ex.: 'kaykit-city/bench'), numa só malha, com as UV e a textura do pack.
     `mat` troca o material (ex.: team('a')). `at`/`rot`/`scale` como em `place`. `skip`: nós do
     modelo a deixar de fora (ex.: a porta de uma parede com porta). `keep_uv`: com `mat`, fica com as
-    UV do pack (quando o jogo põe uma textura feita para elas, ex.: o dado).
+    UV do pack (quando o jogo põe uma textura feita para elas).
     `fit=(largura, altura, fundo)`: estica o modelo para essas medidas e passa a origem para o centro da
     base (None num eixo: segue a escala dos outros). `pick(x, y, z, u, v)`: recebe o centro de cada face
     (nas medidas do pack) e o sítio dela na imagem (v 0 em cima), e diz o material dela (ex.: team('a') nas luzes), None para a deixar como está ou
@@ -772,7 +772,7 @@ def export(name):
         export_materials='EXPORT',
         export_image_format='NONE',
         export_normals=True,
-        export_texcoords=True,  # só as malhas com UV (ex.: placas do dado, onde o jogo põe o número)
+        export_texcoords=True,  # só as malhas com UV (ex.: o dado, onde escolhem a cor)
         export_tangents=False,
         export_animations=False,
         export_cameras=False,

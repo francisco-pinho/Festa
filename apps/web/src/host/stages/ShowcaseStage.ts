@@ -270,10 +270,7 @@ export class ShowcaseStage implements Stage {
   }
 
   private dropDice(roll: Roll): void {
-    for (const d of roll.dice) {
-      this.scene.remove(d.root);
-      d.dispose();
-    }
+    for (const d of roll.dice) this.scene.remove(d.root);
     roll.dice = [];
   }
 
