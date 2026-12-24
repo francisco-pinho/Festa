@@ -1,4 +1,5 @@
 import type { SportDef } from '../types';
+import { kit } from '../../three/props';
 import { BowlingStage } from './BowlingStage';
 
 const Bowling: SportDef = {
@@ -16,6 +17,7 @@ const Bowling: SportDef = {
     'Se rodares o pulso no fim, a bola curva. Dez pinos à primeira é strike!',
   ],
   seatCount: (humans) => Math.max(2, humans),
+  props: [kit('bowling')],
   create: (ctx) => new BowlingStage(ctx),
 };
 

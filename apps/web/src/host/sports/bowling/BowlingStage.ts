@@ -15,7 +15,7 @@ import type { SwingInput } from '@festa/shared';
 import { CharacterModel } from '../../three/CharacterModel';
 import { disposeObject, FONT, mesh, textSprite, toon, toonUnique } from '../../three/materials';
 import { loadRapier } from '../../three/physics';
-import { prop } from '../../three/props';
+import { model, prop } from '../../three/props';
 import { ease } from '../../three/tweens';
 import { SportStage } from '../SportStage';
 import { rankBy, type SportContext, type SportStanding } from '../types';
@@ -37,7 +37,7 @@ interface RecordedFrame {
 interface Neighbor {
   x: number;
   model: CharacterModel;
-  ball: THREE.Mesh;
+  ball: THREE.Object3D;
   pins: THREE.Group[];
   timer: number;
   phase: 'wait' | 'roll' | 'fall' | 'reset';
@@ -48,11 +48,11 @@ interface Neighbor {
 export class BowlingStage extends SportStage {
   private phys: LanePhysics | null = null;
   private readonly pinMeshes: THREE.Group[] = [];
-  private readonly ball: THREE.Mesh;
+  private readonly ball: THREE.Object3D;
   private readonly ballMat: THREE.MeshStandardMaterial;
-  private readonly handBall: THREE.Mesh;
+  private readonly handBall: THREE.Object3D;
   private readonly aimLine = new THREE.Group();
-  private readonly sweepBar: THREE.Mesh;
+  private readonly sweepBar: THREE.Object3D;
   private readonly board: { canvas: HTMLCanvasElement; texture: THREE.CanvasTexture; mesh: THREE.Mesh };
   private readonly neighbors: Neighbor[] = [];
   private readonly benchSpots: THREE.Vector3[] = [];
@@ -82,11 +82,10 @@ export class BowlingStage extends SportStage {
     this.buildHall();
 
     this.ballMat = new THREE.MeshStandardMaterial({ color: '#3fa7ff', roughness: 0.12, metalness: 0.25 });
-    this.ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 32, 20), this.ballMat);
-    this.ball.castShadow = true;
+    this.ball = makeBall(this.ballMat);
     this.ball.visible = false;
     this.scene.add(this.ball);
-    this.handBall = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 24, 16), this.ballMat);
+    this.handBall = makeBall(this.ballMat);
 
     for (const s of pinSpots()) {
       const pin = makePin();
@@ -102,7 +101,7 @@ export class BowlingStage extends SportStage {
     this.aimLine.visible = false;
     this.scene.add(this.aimLine);
 
-    this.sweepBar = mesh(new THREE.BoxGeometry(LANE_HALF * 2 + GUTTER * 2, 0.25, 0.12), toon('#30343c'));
+    this.sweepBar = model('bowling', 'varredor');
     this.sweepBar.position.set(0, 1.9, PIN_Z + 1);
     this.scene.add(this.sweepBar);
 
@@ -672,29 +671,15 @@ export class BowlingStage extends SportStage {
 
     // Retorno de bolas entre pistas.
     for (const x of [-LANE_STEP / 2, LANE_STEP / 2]) {
-      const hood = mesh(new THREE.BoxGeometry(0.7, 0.9, 1.4), toon('#3b3f6b'));
-      hood.position.set(x, 0.45, 5.2);
-      const top = mesh(new THREE.SphereGeometry(0.45, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), toonUnique('#ff6fb5', { emissive: '#ff6fb5', emissiveIntensity: 0.3 }));
-      top.position.set(x, 0.9, 5.2);
-      const rail = mesh(new THREE.BoxGeometry(0.5, 0.15, 2.6), toon('#8a8f99'));
-      rail.position.set(x, 0.6, 6.9);
-      this.scene.add(hood, top, rail);
-      ['#3fa7ff', '#ff5a5f', '#4cd964', '#ffd23f'].forEach((c, i) => {
-        const b = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 20, 14), new THREE.MeshStandardMaterial({ color: c, roughness: 0.15, metalness: 0.2 }));
-        b.position.set(x, 0.6 + BALL_R, 6 + i * 0.48);
-        b.castShadow = true;
-        this.scene.add(b);
-      });
+      const ret = model('bowling', 'retorno');
+      ret.position.x = x;
+      this.scene.add(ret);
     }
 
     // Bancos (sofás) de frente para a pista, onde os jogadores esperam.
+    this.scene.add(model('bowling', 'sofas'));
     for (const row of [0, 1]) {
       const z = 9 + row * 2.2;
-      const sofa = mesh(new THREE.BoxGeometry(9, 0.45, 0.9), toon(row ? '#5b3a8a' : '#ff5a5f'));
-      sofa.position.set(0, 0.22, z);
-      const back = mesh(new THREE.BoxGeometry(9, 0.9, 0.25), toon(row ? '#4a2f72' : '#d9434a'));
-      back.position.set(0, 0.6, z + 0.5);
-      this.scene.add(sofa, back);
       for (let i = 0; i < 5; i++) this.benchSpots.push(new THREE.Vector3(-3.6 + i * 1.8, 0.45, z - 0.05));
     }
     // Mobília da sala de espera (KayKit Furniture e Restaurant).
@@ -716,25 +701,11 @@ export class BowlingStage extends SportStage {
     place('kaykit-furniture/table_low', { width: 2.2 }, 0, 13.4, 0);
     place('kaykit-restaurant/food_burger', { height: 0.5 }, 0.3, 13.4, 0.4);
     place('kaykit-furniture/shelf_B_large_decorated', { width: 3 }, -12, 14, Math.PI / 2);
-    // Mesinha redonda (KayKit Restaurant); sem o modelo, a feita à mão.
-    if (!place('kaykit-restaurant/table_round_A_small_decorated', { height: 1 }, 5.6, 9.2, 0)) {
-      const table = mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.08, 20), toon('#e8e2f0'));
-      table.position.set(5.6, 0.75, 9.2);
-      const leg = mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.75), toon('#8a8f99'));
-      leg.position.set(5.6, 0.37, 9.2);
-      this.scene.add(table, leg);
-    }
+    // Mesinha redonda (KayKit Restaurant).
+    place('kaykit-restaurant/table_round_A_small_decorated', { height: 1 }, 5.6, 9.2, 0);
 
-    // Teto escuro com faixas de luz e luzes ao longo da pista.
-    const ceiling = mesh(new THREE.PlaneGeometry(40, 70), toon('#120a24'), { cast: false });
-    ceiling.rotation.x = Math.PI / 2;
-    ceiling.position.set(0, 7.5, -16);
-    this.scene.add(ceiling);
-    for (let z = 8; z > PIN_Z - 2; z -= 6) {
-      const strip = mesh(new THREE.BoxGeometry(14, 0.06, 0.25), toonUnique('#fff1d6', { emissive: '#fff1d6', emissiveIntensity: 1 }), { cast: false });
-      strip.position.set(0, 7.4, z);
-      this.scene.add(strip);
-    }
+    // Teto escuro com faixas de luz, paredes com néon e máquinas de jogos (Blender); luzes ao longo da pista.
+    this.scene.add(model('bowling', 'sala'));
     for (let z = 2; z > PIN_Z - 2; z -= 9) {
       const lamp = new THREE.PointLight('#fff1d6', 14, 16);
       lamp.position.set(0, 5, z);
@@ -745,37 +716,10 @@ export class BowlingStage extends SportStage {
     pinLight.target.position.set(0, 0, PIN_Z - 0.5);
     this.scene.add(pinLight, pinLight.target);
 
-    // Parede do fundo com néon.
-    const back = mesh(new THREE.BoxGeometry(40, 8, 0.4), toon('#24163f'));
-    back.position.set(0, 3.5, DECK_END - 2.6);
-    this.scene.add(back);
     const neon = textSprite('🎳 FESTA BOWL', { height: 1.3, color: '#ff6fb5', stroke: '#2b0a3d' });
     neon.position.set(-2.2 * LANE_STEP, 2.6, DECK_END - 2.3);
     (neon.material as THREE.SpriteMaterial).depthTest = true;
     this.scene.add(neon);
-    for (const side of [-1, 1]) {
-      const stripe = mesh(new THREE.BoxGeometry(14, 0.12, 0.05), toonUnique(side < 0 ? '#3fd0ff' : '#ffd23f', { emissive: side < 0 ? '#3fd0ff' : '#ffd23f', emissiveIntensity: 1.2 }), { cast: false });
-      stripe.position.set(side * 9, 4.6, DECK_END - 2.35);
-      this.scene.add(stripe);
-    }
-    // Paredes laterais com máquinas de jogos.
-    for (const side of [-1, 1]) {
-      const wall = mesh(new THREE.BoxGeometry(0.4, 8, 70), toon('#2c1c52'));
-      wall.position.set(side * (2.5 * LANE_STEP + 1.8), 3.5, -16);
-      this.scene.add(wall);
-      for (let i = 0; i < 3; i++) {
-        const cab = new THREE.Group();
-        const body = mesh(new THREE.BoxGeometry(0.9, 1.9, 0.8), toon(['#ff5a5f', '#3fa7ff', '#4cd964'][i]!));
-        body.position.y = 0.95;
-        const scr = mesh(new THREE.PlaneGeometry(0.6, 0.45), toonUnique('#7fffd4', { emissive: '#7fffd4', emissiveIntensity: 0.9 }), { cast: false });
-        scr.position.set(0, 1.4, 0.41);
-        cab.add(body, scr);
-        cab.position.set(side * (2.5 * LANE_STEP + 1.1), -0.2, 8 + i * 1.3);
-        cab.rotation.y = -side * Math.PI / 2;
-        this.scene.add(cab);
-      }
-    }
-
     // Jogadores das pistas vizinhas.
     const free = CHARACTERS.filter((c) => !this.players.some((p) => p.characterId === c.id));
     const pool = free.length >= 4 ? free : CHARACTERS;
@@ -785,7 +729,7 @@ export class BowlingStage extends SportStage {
       model.root.position.set(x, 0, RELEASE_Z + 0.4);
       model.faceYaw(Math.PI, true);
       this.scene.add(model.root);
-      const ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 20, 14), new THREE.MeshStandardMaterial({ color: ['#ff5a5f', '#4cd964', '#b36bff', '#ffd23f'][i]!, roughness: 0.2 }));
+      const ball = makeBall(new THREE.MeshStandardMaterial({ color: ['#ff5a5f', '#4cd964', '#b36bff', '#ffd23f'][i]!, roughness: 0.2 }));
       ball.visible = false;
       this.scene.add(ball);
       const pins = pinSpots().map((s) => {
@@ -799,63 +743,16 @@ export class BowlingStage extends SportStage {
   }
 
   private buildLane(x: number, main: boolean): void {
-    const total = 4 - DECK_END;
+    // Pista, calhas, divisórias, capota e fosso (Blender): madeira e faixa da capota mais vivas na nossa.
     const wood = toonUnique(main ? '#e0ad6e' : '#cf9c5f');
-    const lane = mesh(new THREE.BoxGeometry(LANE_HALF * 2, 0.2, total), wood, { cast: false, receive: true });
-    lane.position.set(x, -0.1, 4 - total / 2);
+    const face = toonUnique(main ? '#ffd23f' : '#3fd0ff', { emissive: main ? '#ffd23f' : '#3fd0ff', emissiveIntensity: 0.9 });
+    const lane = model('bowling', 'pista', { a: wood, b: face });
+    lane.position.x = x;
     this.scene.add(lane);
-    // Brilho do óleo na primeira parte.
-    const oil = mesh(new THREE.PlaneGeometry(LANE_HALF * 2 - 0.1, 4 - OIL_END), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.07 }), { cast: false });
-    oil.rotation.x = -Math.PI / 2;
-    oil.position.set(x, 0.004, (4 + OIL_END) / 2);
-    this.scene.add(oil);
-    // Linha de falta, pontos e setas.
-    const foul = mesh(new THREE.BoxGeometry(LANE_HALF * 2, 0.01, 0.05), toon('#ff3b5c'), { cast: false });
-    foul.position.set(x, 0.005, 0);
-    this.scene.add(foul);
-    for (let i = -3; i <= 3; i++) {
-      const arrow = mesh(new THREE.ConeGeometry(0.06, 0.25, 3), toon('#7a4a1f'), { cast: false });
-      arrow.rotation.x = -Math.PI / 2;
-      arrow.position.set(x + i * 0.25, 0.01, -5 - Math.abs(i) * 0.3);
-      const dot = mesh(new THREE.CircleGeometry(0.035, 10), toon('#7a4a1f'), { cast: false });
-      dot.rotation.x = -Math.PI / 2;
-      dot.position.set(x + i * 0.25, 0.006, -2);
-      this.scene.add(arrow, dot);
-    }
-    // Zona de aproximação (madeira clara).
-    const approach = mesh(new THREE.BoxGeometry(LANE_HALF * 2 + GUTTER * 2 + 0.6, 0.2, 4.5), toon('#f0c98f'), { cast: false, receive: true });
-    approach.position.set(x, -0.1, 4 + 2.25);
-    this.scene.add(approach);
-    // Calhas e divisórias.
-    for (const side of [-1, 1]) {
-      const gutter = mesh(new THREE.CylinderGeometry(GUTTER / 2, GUTTER / 2, total, 12, 1, true, 0, Math.PI), toonUnique('#9aa3ad', { side: THREE.DoubleSide }), { cast: false, receive: true });
-      gutter.rotation.set(Math.PI / 2, 0, Math.PI);
-      gutter.position.set(x + side * (LANE_HALF + GUTTER / 2), -0.02, 4 - total / 2);
-      this.scene.add(gutter);
-      const divider = mesh(new THREE.BoxGeometry(0.2, 0.35, total), toon('#3b2566'), { receive: true });
-      divider.position.set(x + side * (LANE_HALF + GUTTER + 0.1), 0.05, 4 - total / 2);
-      this.scene.add(divider);
-      // Paredes da zona dos pinos.
-      const kick = mesh(new THREE.BoxGeometry(0.2, 1.2, 3.4), toon('#2a2a3a'));
-      kick.position.set(x + side * (LANE_HALF + GUTTER + 0.1), 0.6, PIN_Z - 0.9);
-      this.scene.add(kick);
-    }
-    // Máquina de pinos (capota) com o número da pista e luzes.
-    const hood = mesh(new THREE.BoxGeometry(LANE_HALF * 2 + GUTTER * 2 + 0.4, 1.6, 3.6), toon('#1c1f2e'));
-    hood.position.set(x, 3.1, PIN_Z - 1);
-    const face = mesh(new THREE.BoxGeometry(LANE_HALF * 2 + GUTTER * 2 + 0.4, 0.5, 0.05), toonUnique(main ? '#ffd23f' : '#3fd0ff', { emissive: main ? '#ffd23f' : '#3fd0ff', emissiveIntensity: 0.9 }), { cast: false });
-    face.position.set(x, 2.55, PIN_Z + 0.83);
-    this.scene.add(hood, face);
     const number = textSprite(String(Math.round(x / LANE_STEP) + 7), { height: 0.55, color: '#ffffff', stroke: '#1c1f2e' });
     number.position.set(x, 3.4, PIN_Z + 0.9);
     (number.material as THREE.SpriteMaterial).depthTest = true;
     this.scene.add(number);
-    // Fosso.
-    const pit = mesh(new THREE.BoxGeometry(LANE_HALF * 2 + GUTTER * 2, 0.1, 2.4), toon('#0d0820'), { cast: false });
-    pit.position.set(x, -0.85, DECK_END - 1.2);
-    const cushion = mesh(new THREE.BoxGeometry(LANE_HALF * 2 + GUTTER * 2 + 0.4, 2.2, 0.2), toon('#0b0b12'));
-    cushion.position.set(x, 0.6, DECK_END - 2.2);
-    this.scene.add(pit, cushion);
   }
 
   override dispose(): void {
@@ -870,16 +767,12 @@ export class BowlingStage extends SportStage {
 }
 
 function makePin(): THREE.Group {
-  const g = new THREE.Group();
-  const profile = [
-    [0, 0], [0.09, 0], [0.12, 0.08], [0.13, 0.18], [0.11, 0.3], [0.06, 0.42], [0.055, 0.48], [0.075, 0.56], [0.06, 0.64], [0, 0.66],
-  ] as const;
-  const pts = profile.map(([r, y]) => new THREE.Vector2(r * 1.15, y * 1.15));
-  const body = mesh(new THREE.LatheGeometry(pts, 16), toon('#ffffff'));
-  const stripe = mesh(new THREE.CylinderGeometry(0.068, 0.07, 0.06, 16), toon('#ff3b5c'));
-  stripe.position.y = 0.5;
-  g.add(body, stripe);
-  return g;
+  return model('bowling', 'pino');
+}
+
+/** Bola com os três furos; `mat` dá-lhe a cor. */
+function makeBall(mat: THREE.Material): THREE.Group {
+  return model('bowling', 'bola', { a: mat });
 }
 
 /** Padrão de alcatifa de salão de bowling (formas néon sobre fundo escuro). */
