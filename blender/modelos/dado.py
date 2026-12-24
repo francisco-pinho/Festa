@@ -1,98 +1,89 @@
-"""Dado de 6 faces (three/Dice.ts), de lado 1 (o tamanho vem da escala). Corpo almofadado (slot a),
-molduras e rebites (slot b) e uma placa por face (slots p1..p6, com a textura do número desenhada
-pelo jogo; UV 0..1 em cada placa). Cada placa fica na face que o jogo vira para cima com esse valor."""
+"""Dado de 6 faces (three/Dice.ts), de lado 1 (o tamanho vem da escala): o dado numerado da KayKit
+(Board Game Bits, D6_C). A KayKit tem os números noutra ordem (ao espelho da nossa), por isso as UV
+das 6 faces são trocadas: cada face mostra o valor que o jogo lá espera, direito. Slot a: o jogo põe
+a textura dos números (dice_blue.png / dice_yellow.png do pack, com os números mais claros)."""
 import os
 import sys
 
+import numpy as np
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *  # noqa: E402,F403
-from kit import _obj, finish  # noqa: E402
 
 reset()
-PANEL = 0.32
+
+o = kaykit('kaykit-boardgame/D6_C_blue', team('a'))
+o.data.transform(Matrix.Scale(1 / 0.75, 4))  # lado 0.75 → 1
+me = o.data
+uv = me.uv_layers.active.data
 
 
-def to_game(o, M):
-    o.matrix_world = C @ M @ CI @ o.matrix_world
-    return o
+def g(v):
+    """Blender → jogo."""
+    return Vector((v.x, v.z, -v.y))
 
 
-def rounded(h, r, n=8):
-    """Quadrado de cantos redondos (meia-largura h, raio r), em sentido anti-horário, começando no canto (+,+)."""
-    a = h - r
-    pts = []
-    for cx, cy, a0 in ((a, a, 0), (-a, a, PI / 2), (-a, -a, PI), (a, -a, PI * 1.5)):
-        for i in range(n + 1):
-            t = a0 + (PI / 2) * i / n
-            pts.append((cx + r * math.cos(t), cy + r * math.sin(t)))
-    return pts
-
-
-def slab(name, pts, z0, z1, mat, hole=None):
-    """Forma no plano xy do jogo, de z0 a z1 (frente em z1). `hole`: contorno de dentro (mesmo nº de pontos)."""
-    bm = bmesh.new()
-    n = len(pts)
-    fo = [bm.verts.new(V(x, y, z1)) for x, y in pts]
-    bo = [bm.verts.new(V(x, y, z0)) for x, y in pts]
-    for i in range(n):
-        j = (i + 1) % n
-        bm.faces.new((fo[i], bo[i], bo[j], fo[j]))
-    if hole is None:
-        bm.faces.new(fo)
-        bm.faces.new(list(reversed(bo)))
-    else:
-        fi = [bm.verts.new(V(x, y, z1)) for x, y in hole]
-        bi = [bm.verts.new(V(x, y, z0)) for x, y in hole]
-        for i in range(n):
-            j = (i + 1) % n
-            bm.faces.new((fi[j], bi[j], bi[i], fi[i]))
-            bm.faces.new((fo[i], fo[j], fi[j], fi[i]))
-            bm.faces.new((bo[j], bo[i], bi[i], bi[j]))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    return _obj(name, bm, mat)
-
-
-def panel_uv(o):
-    """UV pela posição (como o jogo fazia): u = x/(2P) + 0.5; v ao contrário (o glTF inverte o v)."""
-    me = o.data
-    uv = me.uv_layers.new(name='UVMap')
-    for loop in me.loops:
-        p = me.vertices[loop.vertex_index].co  # Blender (x, -z, y) → jogo x = p.x, y = p.z
-        uv.data[loop.index].uv = (p.x / (2 * PANEL) + 0.5, 0.5 - p.z / (2 * PANEL))
-    return o
-
-
-# Rotação que põe a face com o valor virada para +y (igual ao UP_ROTATION do jogo).
-UP = {
-    1: Matrix.Rotation(PI / 2, 4, 'Z'),
-    6: Matrix.Rotation(-PI / 2, 4, 'Z'),
-    2: Matrix.Identity(4),
-    5: Matrix.Rotation(PI, 4, 'X'),
-    3: Matrix.Rotation(-PI / 2, 4, 'X'),
-    4: Matrix.Rotation(PI / 2, 4, 'X'),
+# Face de cada valor no jogo: normal e para onde fica o cimo do número (UP_ROTATION de Dice.ts).
+WANT = {
+    1: ((1, 0, 0), (0, 0, -1)),
+    6: ((-1, 0, 0), (0, 0, -1)),
+    2: ((0, 1, 0), (0, 0, -1)),
+    5: ((0, -1, 0), (0, 0, 1)),
+    3: ((0, 0, 1), (0, 1, 0)),
+    4: ((0, 0, -1), (0, -1, 0)),
 }
-TO_TOP = Matrix.Rotation(-PI / 2, 4, 'X')
+
+# As faces planas (2 triângulos cada) com o número: na fila de cima da textura (1 a 6, 128 px cada).
+faces = {}
+for p in me.polygons:
+    n = g(p.normal)
+    ax = max(range(3), key=lambda i: abs(n[i]))
+    if abs(n[ax]) < 0.99:
+        continue
+    li = list(p.loop_indices)
+    cu = sum(uv[i].uv.x for i in li) / len(li)
+    cv = sum(uv[i].uv.y for i in li) / len(li)
+    if (1 - cv) * 1024 > 128:
+        continue
+    key = tuple(round(c) for c in n)
+    faces.setdefault(key, {'digit': int(cu * 1024 // 128) + 1, 'polys': []})['polys'].append(p.index)
+assert len(faces) == 6 and sorted(f['digit'] for f in faces.values()) == [1, 2, 3, 4, 5, 6], faces
+
+
+def frame(nrm, up):
+    n = Vector(nrm)
+    u = Vector(up)
+    return n * 0.5, u.cross(n), u  # centro, direita, cima (vista de fora)
+
+
+def pos(i):
+    return g(me.vertices[me.loops[i].vertex_index].co)
+
+
+# Mapa afim (a, b) → UV de cada número, tirado da face onde a KayKit o pôs.
+maps = {}
+for nrm, f in faces.items():
+    li = [i for pi in f['polys'] for i in me.polygons[pi].loop_indices]
+    # Cimo do número nesta face: para onde cresce o v (a imagem tem o cimo em v = 1 no Blender).
+    p = me.polygons[f['polys'][0]]
+    l0, l1, l2 = list(p.loop_indices)[:3]
+    e1, e2 = pos(l1) - pos(l0), pos(l2) - pos(l0)
+    d1, d2 = uv[l1].uv - uv[l0].uv, uv[l2].uv - uv[l0].uv
+    det = d1.x * d2.y - d2.x * d1.y
+    up = ((e2 * d1.x - e1 * d2.x) / det).normalized()
+    up = tuple(round(c) for c in up)
+    c, r, u = frame(nrm, up)
+    A = np.array([[(pos(i) - c).dot(r), (pos(i) - c).dot(u), 1] for i in li])
+    B = np.array([tuple(uv[i].uv) for i in li])
+    maps[f['digit']] = np.linalg.lstsq(A, B, rcond=None)[0]
+
+for value, (nrm, up) in WANT.items():
+    c, r, u = frame(nrm, up)
+    for pi in faces[tuple(nrm)]['polys']:
+        for i in me.polygons[pi].loop_indices:
+            a = np.array([(pos(i) - c).dot(r), (pos(i) - c).dot(u), 1])
+            uv[i].uv = tuple(a @ maps[value])
 
 m = Model('dado')
-CORE = team('a')
-TRIM = team('b')
-m.add(box('corpo', 1, 1, 1, CORE, bevel=0.2, segs=5, smooth=40))
-# Moldura: 0.448–0.55 à frente da face (tapa a curva da aresta); o painel fica em 0.51–0.53.
-outer = rounded(0.406, 0.146)
-inner = rounded(0.284, 0.064)
-for v in range(1, 7):
-    M = UP[v].inverted() @ TO_TOP
-    fr = slab('moldura', outer, 0.448, 0.55, TRIM, hole=inner)
-    finish(fr, bevel=0.016, segs=3, smooth=35)
-    m.add(to_game(fr, M))
-    pn = slab('placa', rounded(PANEL, 0.1), 0.51, 0.53, team(f'p{v}'))
-    panel_uv(pn)
-    finish(pn, smooth=35)
-    m.add(to_game(pn, M), cast=False)
-# Rebites nos 8 cantos, entre as placas.
-for x in (-1, 1):
-    for y in (-1, 1):
-        for z in (-1, 1):
-            m.add(sphere('rebite', 0.055, TRIM, seg=12, rings=8, at=(x * 0.425, y * 0.425, z * 0.425)))
-
+m.add(o)
 export('dado')

@@ -2,7 +2,8 @@
  * «Labirinto a Dois» (equipas): cada equipa leva a sua bola por um labirinto até à estrela, mas o
  * comando está repartido: uns só mexem para os lados (◀ ▶) e os outros só para cima e para baixo
  * (▲ ▼). Têm de se entender! O labirinto é igual para as duas equipas. A primeira a chegar ganha
- * (se o tempo acabar, ganha a que estiver mais perto da saída).
+ * (se o tempo acabar, ganha a que estiver mais perto da saída). São 3 rondas, e em cada uma o
+ * labirinto tem mais casas (7×7, 9×9, 11×11) no mesmo espaço.
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
@@ -13,9 +14,11 @@ import { TEAM_COLORS } from './ArenaMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { surface } from '../three/surfaces';
 
-const W = 7;
-const H = 7;
+/** Casas por lado em cada ronda (os desempates usam a última). */
+const SIZES = [7, 9, 11];
 const C = 1.4;
+/** Lado do chão (o modelo foi feito para 7 casas): os labirintos maiores encolhem para caber nele. */
+const SIDE = 7 * C;
 const WALL = 0.16;
 const BALL_R = 0.3;
 const SPEED = 3.6;
@@ -30,7 +33,8 @@ interface Maze {
 
 interface Racer {
   team: Team;
-  origin: THREE.Vector3;
+  /** Labirinto, bola e estrela, à escala da ronda (x e z da bola são locais a este grupo). */
+  group: THREE.Group;
   ball: THREE.Object3D;
   x: number;
   z: number;
@@ -40,27 +44,27 @@ interface Racer {
 }
 
 /** Labirinto perfeito (um só caminho entre duas casas), feito com «backtracking». */
-function makeMaze(rng: () => number): Maze {
-  const walls = Array.from({ length: W * H }, () => [true, true, true, true]);
+function makeMaze(n: number, rng: () => number): Maze {
+  const walls = Array.from({ length: n * n }, () => [true, true, true, true]);
   const seen = new Set<number>([0]);
   const stack = [0];
   const DX = [0, 1, 0, -1];
   const DZ = [-1, 0, 1, 0];
   while (stack.length) {
     const cur = stack[stack.length - 1]!;
-    const cx = cur % W;
-    const cz = Math.floor(cur / W);
+    const cx = cur % n;
+    const cz = Math.floor(cur / n);
     const opts = [0, 1, 2, 3].filter((d) => {
       const nx = cx + DX[d]!;
       const nz = cz + DZ[d]!;
-      return nx >= 0 && nx < W && nz >= 0 && nz < H && !seen.has(nz * W + nx);
+      return nx >= 0 && nx < n && nz >= 0 && nz < n && !seen.has(nz * n + nx);
     });
     if (!opts.length) {
       stack.pop();
       continue;
     }
     const d = opts[Math.floor(rng() * opts.length)]!;
-    const next = (cz + DZ[d]!) * W + cx + DX[d]!;
+    const next = (cz + DZ[d]!) * n + cx + DX[d]!;
     walls[cur]![d] = false;
     walls[next]![(d + 2) % 4] = false;
     seen.add(next);
@@ -70,7 +74,11 @@ function makeMaze(rng: () => number): Maze {
 }
 
 class TwinMazeRun extends RowMinigame {
-  protected readonly duration = 60;
+  private readonly level = Math.min(SIZES.length, Math.max(1, this.ctx.round ?? 1)) - 1;
+  /** Casas por lado nesta ronda. */
+  private readonly n = SIZES[this.level]!;
+  /** Mais tempo nas rondas com o labirinto maior. */
+  protected readonly duration = 60 + this.level * 20;
   private readonly maze: Maze;
   private readonly racers: Racer[] = [];
   private readonly dist: number[];
@@ -79,26 +87,26 @@ class TwinMazeRun extends RowMinigame {
 
   constructor(ctx: MinigameContext) {
     super(ctx, { spacing: 1.6, decor: false });
-    this.maze = makeMaze(() => ctx.rng.next());
+    this.maze = makeMaze(this.n, () => ctx.rng.next());
     this.dist = this.distances();
     (['blue', 'red'] as const).forEach((team, ti) => {
-      const origin = new THREE.Vector3((ti === 0 ? -1 : 1) * OFFSET_X - (W * C) / 2, 0, -(H * C) / 2 - 1);
-      this.buildMaze(origin, team);
+      const origin = new THREE.Vector3((ti === 0 ? -1 : 1) * OFFSET_X - SIDE / 2, 0, -SIDE / 2 - 1);
+      const group = this.buildMaze(origin, team);
       const ball = model('labirinto', 'bola', { a: toonUnique(TEAM_COLORS[team], { emissive: TEAM_COLORS[team], emissiveIntensity: 0.25 }) });
-      this.scene.add(ball);
+      group.add(ball);
       const members = this.row.filter((r) => r.seat.team === team);
       // Repartir os eixos: pares mexem para os lados, ímpares para cima/baixo (sozinho mexe nos dois).
       const horiz = members.length > 1 ? members.filter((_, i) => i % 2 === 0) : members;
       const vert = members.length > 1 ? members.filter((_, i) => i % 2 === 1) : members;
       // A equipa fica à frente do seu labirinto, virada para a câmara.
       members.forEach((r, i) => {
-        r.model.root.position.set(origin.x + (W * C) / 2 + (i - (members.length - 1) / 2) * 1.5, 0, origin.z + H * C + 1.6);
+        r.model.root.position.set(origin.x + SIDE / 2 + (i - (members.length - 1) / 2) * 1.5, 0, origin.z + SIDE + 1.6);
         r.model.faceYaw(0, true);
         const tag = textSprite(horiz.includes(r) && vert.includes(r) ? '✚' : horiz.includes(r) ? '◀▶' : '▲▼', { height: 0.4, color: '#ffd23f', stroke: '#1d1433' });
         tag.position.y = 3.1;
         r.model.root.add(tag);
       });
-      this.racers.push({ team, origin, ball, x: C / 2, z: C / 2, horiz, vert });
+      this.racers.push({ team, group, ball, x: C / 2, z: C / 2, horiz, vert });
     });
     this.camera.position.set(0, 17, 12.5);
     this.camera.lookAt(0, 0, 0.6);
@@ -106,8 +114,8 @@ class TwinMazeRun extends RowMinigame {
 
   /** Distância (em casas) de cada casa até à saída (canto oposto). */
   private distances(): number[] {
-    const exit = W * H - 1;
-    const d = Array<number>(W * H).fill(Infinity);
+    const exit = this.n * this.n - 1;
+    const d = Array<number>(this.n * this.n).fill(Infinity);
     d[exit] = 0;
     const queue = [exit];
     const DX = [0, 1, 0, -1];
@@ -116,7 +124,7 @@ class TwinMazeRun extends RowMinigame {
       const cur = queue.shift()!;
       for (let k = 0; k < 4; k++) {
         if (this.maze.walls[cur]![k]) continue;
-        const next = cur + DZ[k]! * W + DX[k]!;
+        const next = cur + DZ[k]! * this.n + DX[k]!;
         if (d[next]! > d[cur]! + 1) {
           d[next] = d[cur]! + 1;
           queue.push(next);
@@ -126,40 +134,46 @@ class TwinMazeRun extends RowMinigame {
     return d;
   }
 
-  private buildMaze(o: THREE.Vector3, team: Team): void {
+  private buildMaze(o: THREE.Vector3, team: Team): THREE.Group {
+    const size = this.n;
     const floor = model('labirinto', 'chao');
-    floor.position.set(o.x + (W * C) / 2, 0, o.z + (H * C) / 2);
+    floor.position.set(o.x + SIDE / 2, 0, o.z + SIDE / 2);
     this.scene.add(floor);
+    const group = new THREE.Group();
+    group.position.copy(o);
+    group.scale.setScalar(SIDE / (size * C));
+    this.scene.add(group);
     const mat = surface('brick', team === 'blue' ? '#3a5a9a' : '#9a3a4a');
-    for (let i = 0; i < W * H; i++) {
-      const cx = i % W;
-      const cz = Math.floor(i / W);
+    for (let i = 0; i < size * size; i++) {
+      const cx = i % size;
+      const cz = Math.floor(i / size);
       const [n, e, s, w] = this.maze.walls[i]!;
       // Cada parede só uma vez: norte e oeste de todas, sul e este só na borda.
-      if (n) this.addWall(o.x + (cx + 0.5) * C, o.z + cz * C, false, mat);
-      if (w) this.addWall(o.x + cx * C, o.z + (cz + 0.5) * C, true, mat);
-      if (s && cz === H - 1) this.addWall(o.x + (cx + 0.5) * C, o.z + (cz + 1) * C, false, mat);
-      if (e && cx === W - 1) this.addWall(o.x + (cx + 1) * C, o.z + (cz + 0.5) * C, true, mat);
+      if (n) this.addWall(group, (cx + 0.5) * C, cz * C, false, mat);
+      if (w) this.addWall(group, cx * C, (cz + 0.5) * C, true, mat);
+      if (s && cz === size - 1) this.addWall(group, (cx + 0.5) * C, (cz + 1) * C, false, mat);
+      if (e && cx === size - 1) this.addWall(group, (cx + 1) * C, (cz + 0.5) * C, true, mat);
     }
     // Estrela na saída.
     const star = model('labirinto', 'estrela');
-    star.position.set(o.x + (W - 0.5) * C, 0.7, o.z + (H - 0.5) * C);
-    this.scene.add(star);
+    star.position.set((size - 0.5) * C, 0.7, (size - 0.5) * C);
+    group.add(star);
     this.star.push(star);
+    return group;
   }
 
   /** Um troço de muro (ao longo de x, ou de z se `alongZ`), com o tijolo da equipa. */
-  private addWall(x: number, z: number, alongZ: boolean, mat: THREE.Material): void {
+  private addWall(group: THREE.Group, x: number, z: number, alongZ: boolean, mat: THREE.Material): void {
     const m = model('labirinto', 'muro', { a: mat });
     if (alongZ) m.rotation.y = Math.PI / 2;
     m.position.set(x, 0, z);
-    this.scene.add(m);
+    group.add(m);
   }
 
   private cellOf(r: Racer): number {
-    const cx = Math.min(W - 1, Math.max(0, Math.floor(r.x / C)));
-    const cz = Math.min(H - 1, Math.max(0, Math.floor(r.z / C)));
-    return cz * W + cx;
+    const cx = Math.min(this.n - 1, Math.max(0, Math.floor(r.x / C)));
+    const cz = Math.min(this.n - 1, Math.max(0, Math.floor(r.z / C)));
+    return cz * this.n + cx;
   }
 
   /** Casas que faltam até à saída (com a fração da casa atual, para desempatar). */
@@ -189,21 +203,21 @@ class TwinMazeRun extends RowMinigame {
   /** Bot: segue o caminho mais curto e só mexe no seu eixo (com hesitações conforme a dificuldade). */
   private botAxis(r: Racer, axis: 'x' | 'z'): number {
     const cur = this.cellOf(r);
-    const cx = cur % W;
-    const cz = Math.floor(cur / W);
+    const cx = cur % this.n;
+    const cz = Math.floor(cur / this.n);
     let best = cur;
     const DX = [0, 1, 0, -1];
     const DZ = [-1, 0, 1, 0];
     for (let k = 0; k < 4; k++) {
       if (this.maze.walls[cur]![k]) continue;
-      const next = cur + DZ[k]! * W + DX[k]!;
+      const next = cur + DZ[k]! * this.n + DX[k]!;
       if (this.dist[next]! < this.dist[best]!) best = next;
     }
-    const tx = ((best % W) + 0.5) * C;
-    const tz = (Math.floor(best / W) + 0.5) * C;
+    const tx = ((best % this.n) + 0.5) * C;
+    const tz = (Math.floor(best / this.n) + 0.5) * C;
     // Primeiro centra-se na casa atual no eixo que não é o do movimento.
-    const moveX = best % W !== cx;
-    const moveZ = Math.floor(best / W) !== cz;
+    const moveX = best % this.n !== cx;
+    const moveZ = Math.floor(best / this.n) !== cz;
     const want = axis === 'x' ? (moveX ? tx - r.x : (cx + 0.5) * C - r.x) : moveZ ? tz - r.z : (cz + 0.5) * C - r.z;
     const sloppy = this.ctx.rng.next() < (1 - this.ctx.botSkill) * 0.08;
     return sloppy ? 0 : Math.max(-1, Math.min(1, want * 3));
@@ -227,8 +241,8 @@ class TwinMazeRun extends RowMinigame {
   private slide(r: Racer, axis: 'x' | 'z', delta: number): void {
     if (!delta) return;
     const cell = this.cellOf(r);
-    const cx = cell % W;
-    const cz = Math.floor(cell / W);
+    const cx = cell % this.n;
+    const cz = Math.floor(cell / this.n);
     const [n, e, s, w] = this.maze.walls[cell]!;
     if (axis === 'x') {
       let x = r.x + delta;
@@ -239,7 +253,7 @@ class TwinMazeRun extends RowMinigame {
       // Fora do meio do corredor? Não passa para a casa ao lado (bate na esquina).
       const off = Math.abs(r.z - (cz + 0.5) * C);
       if (off > C / 2 - BALL_R - WALL / 2 && (x < cx * C || x > (cx + 1) * C)) x = Math.min(Math.max(x, cx * C + 0.01), (cx + 1) * C - 0.01);
-      r.x = Math.min(W * C - BALL_R, Math.max(BALL_R, x));
+      r.x = Math.min(this.n * C - BALL_R, Math.max(BALL_R, x));
     } else {
       let z = r.z + delta;
       const minZ = cz * C + BALL_R + WALL / 2;
@@ -248,7 +262,7 @@ class TwinMazeRun extends RowMinigame {
       if (s && z > maxZ) z = maxZ;
       const off = Math.abs(r.x - (cx + 0.5) * C);
       if (off > C / 2 - BALL_R - WALL / 2 && (z < cz * C || z > (cz + 1) * C)) z = Math.min(Math.max(z, cz * C + 0.01), (cz + 1) * C - 0.01);
-      r.z = Math.min(H * C - BALL_R, Math.max(BALL_R, z));
+      r.z = Math.min(this.n * C - BALL_R, Math.max(BALL_R, z));
     }
   }
 
@@ -258,14 +272,15 @@ class TwinMazeRun extends RowMinigame {
       const iz = this.axisInput(r, 'z');
       // Ajuda: ao andar num eixo, a bola vai-se centrando no corredor do outro.
       const cell = this.cellOf(r);
-      if (Math.abs(ix) > 0.2 && Math.abs(iz) < 0.2) r.z += (((Math.floor(cell / W) + 0.5) * C - r.z) * Math.min(1, dt * 6));
-      if (Math.abs(iz) > 0.2 && Math.abs(ix) < 0.2) r.x += (((cell % W) + 0.5) * C - r.x) * Math.min(1, dt * 6);
+      if (Math.abs(ix) > 0.2 && Math.abs(iz) < 0.2) r.z += (((Math.floor(cell / this.n) + 0.5) * C - r.z) * Math.min(1, dt * 6));
+      if (Math.abs(iz) > 0.2 && Math.abs(ix) < 0.2) r.x += (((cell % this.n) + 0.5) * C - r.x) * Math.min(1, dt * 6);
       this.slide(r, 'x', ix * SPEED * dt);
       this.slide(r, 'z', iz * SPEED * dt);
-      if (this.cellOf(r) === W * H - 1 && !this.winner) {
+      if (this.cellOf(r) === this.n * this.n - 1 && !this.winner) {
         this.winner = r.team;
         sound.play('cheer');
-        this.float('⭐', r.origin.x + (W - 0.5) * C, 2, '#ffd23f', 1.2, r.origin.z + (H - 0.5) * C);
+        const at = r.group.localToWorld(new THREE.Vector3((this.n - 0.5) * C, 0, (this.n - 0.5) * C));
+        this.float('⭐', at.x, 2, '#ffd23f', 1.2, at.z);
         for (const m of [...r.horiz, ...r.vert]) this.ctx.vibrate(m.seat.id, 200);
         this.endGame();
       }
@@ -275,7 +290,7 @@ class TwinMazeRun extends RowMinigame {
   protected override animate(_dt: number, time: number): void {
     for (const r of this.racers) {
       const prev = r.ball.position.clone();
-      r.ball.position.set(r.origin.x + r.x, BALL_R, r.origin.z + r.z);
+      r.ball.position.set(r.x, BALL_R, r.z);
       // A bola rola.
       const dx = r.ball.position.x - prev.x;
       const dz = r.ball.position.z - prev.z;
@@ -290,7 +305,8 @@ export const TwinMaze: MinigameDef = {
   id: 'labirinto-dois',
   name: 'Labirinto a Dois',
   modes: ['teams'],
-  description: () => 'Levem a bola da equipa até à estrela! O comando está repartido: uns só mexem para os lados (◀ ▶), os outros só para cima e para baixo (▲ ▼) — está por cima da cabeça de cada um. Primeira equipa a chegar ganha.',
+  rounds: 3,
+  description: () => 'Levem a bola da equipa até à estrela! O comando está repartido: uns só mexem para os lados (◀ ▶), os outros só para cima e para baixo (▲ ▼) — está por cima da cabeça de cada um. A primeira equipa a chegar ganha a ronda, e em cada ronda o labirinto fica mais complicado.',
   controls: '🕹️ O teu eixo (◀ ▶ ou ▲ ▼)',
   stick: true,
   buttons: [],

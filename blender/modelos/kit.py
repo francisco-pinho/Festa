@@ -33,7 +33,8 @@ from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
-OUT = os.path.join(ROOT, 'apps', 'web', 'public', 'models', 'festa')
+PACKS = os.path.join(ROOT, 'apps', 'web', 'public', 'models')
+OUT = os.path.join(PACKS, 'festa')
 
 TAU = math.pi * 2
 PI = math.pi
@@ -142,6 +143,18 @@ def std(c, rough=0.5, metal=0.0, e=None, ei=None, op=None):
     return material(s)
 
 
+def packmat(image):
+    """Material com a textura de um pack (ex.: 'kaykit-city/citybits_texture.png'), como os modelos do pack no jogo."""
+    m = material({'t': 'pack', 'k': image, 'c': '#ffffff'})
+    if not m.get('img'):
+        m['img'] = 1
+        nt = m.node_tree
+        tex = nt.nodes.new('ShaderNodeTexImage')
+        tex.image = bpy.data.images.load(os.path.join(PACKS, *image.split('/')), check_existing=True)
+        nt.links.new(tex.outputs['Color'], nt.nodes['Principled BSDF'].inputs['Base Color'])
+    return m
+
+
 def team(slot='a'):
     """Cor da equipa/jogador, posta pelo código (o jogo troca este material)."""
     return material({'t': 'slot', 'k': slot, 'c': '#ff00ff'}, preview='#ff3bd5')
@@ -210,6 +223,32 @@ def finish(o, bevel=0.0, segs=2, smooth=35, angle=None):
     if smooth:
         _smooth(o, smooth)
     return o
+
+
+def kaykit(key, mat=None, at=(0, 0, 0), rot=(0, 0, 0), scale=None, skip=()):
+    """Um modelo de um pack (ex.: 'kaykit-city/bench'), numa só malha, com as UV e a textura do pack.
+    `mat` troca o material (ex.: team('a')). `at`/`rot`/`scale` como em `place`. `skip`: nós do
+    modelo a deixar de fora (ex.: a porta de uma parede com porta)."""
+    pack, name = key.split('/')
+    ext = 'glb' if pack.startswith('kenney') else 'gltf'
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(PACKS, pack, f'{name}.{ext}'))
+    new = [o for o in bpy.data.objects if o not in before]
+    bpy.context.view_layer.update()
+    meshes = [o for o in new if o.type == 'MESH' and o.name.split('.')[0] not in skip]
+    for o in meshes:
+        mw = o.matrix_world.copy()
+        o.parent = None
+        o.matrix_world = mw
+        for slot in o.material_slots:
+            img = next((n.image for n in (slot.material.node_tree.nodes if slot.material and slot.material.node_tree else [])
+                        if n.type == 'TEX_IMAGE' and n.image), None)
+            slot.material = mat if mat is not None else packmat(f'{pack}/{os.path.basename(img.filepath)}') if img else slot.material
+    for o in new:
+        if o not in meshes:
+            bpy.data.objects.remove(o)
+    o = _join(meshes, name)
+    return place(o, at, rot, scale)
 
 
 def place(o, at=(0, 0, 0), rot=(0, 0, 0), scale=None):

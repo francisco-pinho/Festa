@@ -2,12 +2,12 @@
  * Dado 3D de 6 faces. Gira no ar até ser "batido"; depois assenta a mostrar
  * o valor virado para cima (e ligeiramente para a câmara).
  *
- * Corpo almofadado e brilhante com uma placa em relevo em cada face (moldura, painel claro com
- * meio-tom e o número com contorno) e rebites nos cantos. Modelo do Blender (blender/modelos/dado.py),
- * partilhado por todos; as texturas das placas são desenhadas aqui.
+ * É o dado numerado da KayKit (Board Game Bits, D6_C), com as faces na ordem do jogo
+ * (blender/modelos/dado.py). A textura é a do pack, com os números mais claros para se lerem de
+ * longe; o bloco da ordem de jogo é o amarelo, com o número sorteado em todas as faces.
  */
 import * as THREE from 'three';
-import { canvasTexture, FONT } from './materials';
+import { FONT } from './materials';
 import { model } from './props';
 import { damp } from './tweens';
 
@@ -21,126 +21,98 @@ const UP_ROTATION: Record<number, THREE.Euler> = {
   4: new THREE.Euler(Math.PI / 2, 0, 0),
 };
 
-interface Theme {
-  core: string;
-  trim: string;
-  panelTop: string;
-  panelBottom: string;
-  dots: string;
-  numTop: string;
-  numBottom: string;
+interface Look {
+  /** Imagem do pack (models/kaykit-boardgame/<image>.png). */
+  image: string;
+  /** Cor do dado enquanto a imagem carrega. */
+  fill: string;
+  /** Cor dos números. */
+  ink: string;
 }
 
-/** Dado normal: corpo azul, molduras douradas, números dourados. */
-const DICE: Theme = {
-  core: '#2f6bff',
-  trim: '#ffc83d',
-  panelTop: '#f7faff',
-  panelBottom: '#cfe0ff',
-  dots: 'rgba(47, 107, 255, 0.4)',
-  numTop: '#fff2a8',
-  numBottom: '#ffa514',
-};
+/** Dado normal: azul, números creme. */
+const DICE: Look = { image: 'dice_blue', fill: '#2b93d6', ink: '#fff4d6' };
+/** Bloco da ordem de jogo: amarelo, números azul-escuros. */
+const BLOCK: Look = { image: 'dice_yellow', fill: '#e0a23c', ink: '#1b2452' };
 
-/** Bloco numerado (ordem de jogo): corpo dourado, molduras cor de pérola, números azuis. */
-const BLOCK: Theme = {
-  core: '#ffb800',
-  trim: '#fff1d6',
-  panelTop: '#fffdf6',
-  panelBottom: '#ffe3a1',
-  dots: 'rgba(255, 170, 0, 0.45)',
-  numTop: '#9fdcff',
-  numBottom: '#2f6bff',
-};
+/** A textura do pack tem 1024 px; chega metade. Os números 1 a 6 estão na fila de cima, um por célula. */
+const TEX = 512;
+const CELL = TEX / 8;
 
-const INK = '#1b2452';
-const TEX = 256;
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
-/** Painel: fundo em gradiente, meio-tom a crescer para baixo, reflexo de vidro e o número. */
-function drawFace(ctx: CanvasRenderingContext2D, s: number, text: string, t: Theme): void {
-  const bg = ctx.createLinearGradient(0, 0, 0, s);
-  bg.addColorStop(0, t.panelTop);
-  bg.addColorStop(1, t.panelBottom);
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, s, s);
+interface Painted {
+  canvas: HTMLCanvasElement;
+  /** Cor do fundo das faces (para apagar um número). */
+  bg: string;
+}
 
-  ctx.fillStyle = t.dots;
-  const step = s / 20;
-  const from = s * 0.42;
-  for (let row = 0, y = from; y < s + step; row++, y += step) {
-    const r = step * 0.46 * Math.min(1, (y - from) / (s - from));
-    for (let x = ((row % 2) * step) / 2; x < s + step; x += step) {
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
+const painted = new Map<Look, Promise<Painted>>();
+/** A imagem do pack com os números (os pixéis mais escuros que o fundo) passados para a cor `ink`. */
+function paint(look: Look): Promise<Painted> {
+  let p = painted.get(look);
+  if (!p) {
+    p = new Promise<HTMLImageElement>((ok, fail) => {
+      const img = new Image();
+      img.onload = () => ok(img);
+      img.onerror = fail;
+      img.src = `/models/kaykit-boardgame/${look.image}.png`;
+    }).then((img) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = TEX;
+      const ctx = canvas.getContext('2d')!;
+      ctx.drawImage(img, 0, 0, TEX, TEX);
+      const band = ctx.getImageData(0, 0, CELL * 6, CELL);
+      const d = band.data;
+      const lum = (i: number) => d[i]! * 0.3 + d[i + 1]! * 0.59 + d[i + 2]! * 0.11;
+      const bg = [d[0]!, d[1]!, d[2]!];
+      const top = lum(0);
+      let low = top;
+      for (let i = 0; i < d.length; i += 4) low = Math.min(low, lum(i));
+      const ink = rgb(look.ink);
+      for (let i = 0; i < d.length; i += 4) {
+        const t = Math.min(1, Math.max(0, ((top - lum(i)) / Math.max(1, top - low)) * 1.25));
+        for (let c = 0; c < 3; c++) d[i + c] = bg[c]! + (ink[c]! - bg[c]!) * t;
+      }
+      ctx.putImageData(band, 0, 0);
+      return { canvas, bg: `rgb(${bg.join(',')})` };
+    });
+    painted.set(look, p);
   }
-
-  const sheen = ctx.createLinearGradient(0, 0, s * 0.62, s * 0.62);
-  sheen.addColorStop(0, 'rgba(255,255,255,0.8)');
-  sheen.addColorStop(0.5, 'rgba(255,255,255,0.2)');
-  sheen.addColorStop(0.52, 'rgba(255,255,255,0)');
-  ctx.fillStyle = sheen;
-  ctx.fillRect(0, 0, s, s);
-
-  // Número: sombra, contorno escuro grosso, enchimento em gradiente e metade de cima mais clara.
-  const size = s * (text.length > 1 ? 0.5 : 0.66);
-  const x = s / 2;
-  const y = s / 2 + s * 0.035;
-  ctx.font = `700 ${size}px ${FONT}`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.lineJoin = 'round';
-  ctx.lineWidth = s * 0.1;
-  ctx.strokeStyle = 'rgba(27, 36, 82, 0.35)';
-  ctx.strokeText(text, x + s * 0.02, y + s * 0.035);
-  ctx.strokeStyle = INK;
-  ctx.strokeText(text, x, y);
-  const fill = ctx.createLinearGradient(0, y - size * 0.4, 0, y + size * 0.4);
-  fill.addColorStop(0, t.numTop);
-  fill.addColorStop(1, t.numBottom);
-  ctx.fillStyle = fill;
-  ctx.fillText(text, x, y);
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(0, 0, s, y - size * 0.06);
-  ctx.clip();
-  ctx.fillStyle = 'rgba(255,255,255,0.35)';
-  ctx.fillText(text, x, y);
-  ctx.restore();
-
-  // Aro de vidro junto à moldura.
-  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-  ctx.lineWidth = s * 0.018;
-  ctx.beginPath();
-  ctx.roundRect(s * 0.075, s * 0.075, s * 0.85, s * 0.85, s * 0.11);
-  ctx.stroke();
+  return p;
 }
 
-function panelMaterial(map: THREE.Texture): THREE.MeshStandardMaterial {
-  // Cor abaixo do branco: o painel quase branco ao sol estourava com o bloom.
-  return new THREE.MeshStandardMaterial({ map, color: '#e4e0dc', roughness: 0.5, envMapIntensity: 0.3 });
+function texture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
+  const t = new THREE.CanvasTexture(canvas);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.flipY = false; // UV do glTF
+  t.anisotropy = 4;
+  return t;
 }
 
-const bodyCache = new Map<Theme, [THREE.Material, THREE.Material]>();
-function bodyMaterials(t: Theme): [THREE.Material, THREE.Material] {
-  let m = bodyCache.get(t);
-  if (!m) {
-    m = [
-      new THREE.MeshPhysicalMaterial({ color: t.core, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.2 }),
-      new THREE.MeshStandardMaterial({ color: t.trim, metalness: 0.25, roughness: 0.35 }),
-    ];
-    bodyCache.set(t, m);
+/** Tela com a cor do dado, até a imagem chegar. */
+function blankCanvas(look: Look): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = TEX;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = look.fill;
+  ctx.fillRect(0, 0, TEX, TEX);
+  return canvas;
+}
+
+let diceMaterial: THREE.MeshStandardMaterial | null = null;
+/** Material do dado normal (partilhado por todos). */
+function getDiceMaterial(): THREE.MeshStandardMaterial {
+  if (!diceMaterial) {
+    const canvas = blankCanvas(DICE);
+    const map = texture(canvas);
+    diceMaterial = new THREE.MeshStandardMaterial({ map, roughness: 0.5 });
+    void paint(DICE).then((p) => {
+      canvas.getContext('2d')!.drawImage(p.canvas, 0, 0);
+      map.needsUpdate = true;
+    });
   }
-  return m;
-}
-
-let faceMaterials: THREE.MeshStandardMaterial[] | null = null;
-function getFaceMaterials(): THREE.MeshStandardMaterial[] {
-  faceMaterials ??= [1, 2, 3, 4, 5, 6].map((v) =>
-    panelMaterial(canvasTexture(TEX, (ctx, s) => drawFace(ctx, s, String(v), DICE))),
-  );
-  return faceMaterials;
+  return diceMaterial;
 }
 
 export class Dice {
@@ -156,35 +128,48 @@ export class Dice {
   private numberCanvas: HTMLCanvasElement | null = null;
   private numberTexture: THREE.CanvasTexture | null = null;
   private numberMaterial: THREE.MeshStandardMaterial | null = null;
+  private block: Painted | null = null;
   private shown = 0;
   private nextChange = 0;
 
   constructor(size = 0.9, opts: { numbers?: number } = {}) {
     this.numbers = opts.numbers ?? 0;
-    let faces: THREE.Material[] = getFaceMaterials();
+    let mat = getDiceMaterial();
     if (this.numbers) {
-      this.numberCanvas = document.createElement('canvas');
-      this.numberCanvas.width = this.numberCanvas.height = TEX;
-      this.numberTexture = new THREE.CanvasTexture(this.numberCanvas);
-      this.numberTexture.colorSpace = THREE.SRGBColorSpace;
-      this.numberTexture.anisotropy = 4;
-      // Um só material: as 6 placas mostram o mesmo número.
-      this.numberMaterial = panelMaterial(this.numberTexture);
-      faces = Array(6).fill(this.numberMaterial);
+      // Um só material: as 6 faces mostram o mesmo número.
+      this.numberCanvas = blankCanvas(BLOCK);
+      this.numberTexture = texture(this.numberCanvas);
+      this.numberMaterial = mat = new THREE.MeshStandardMaterial({ map: this.numberTexture, roughness: 0.5 });
       this.drawNumber(1 + Math.floor(Math.random() * this.numbers));
+      void paint(BLOCK).then((p) => {
+        this.block = p;
+        const n = this.shown;
+        this.shown = 0;
+        this.drawNumber(n);
+      });
     }
-    const [core, trim] = bodyMaterials(this.numbers ? BLOCK : DICE);
-    const slots: Record<string, THREE.Material> = { a: core, b: trim };
-    faces.forEach((m, i) => (slots[`p${i + 1}`] = m));
-    this.body.add(model('dado', 'dado', slots));
+    this.body.add(model('dado', 'dado', { a: mat }));
     this.body.scale.setScalar(size);
     this.root.add(this.body);
   }
 
+  /** Escreve `n` nas 6 células dos números (cada face mostra uma). */
   private drawNumber(n: number): void {
     if (!this.numberCanvas || n === this.shown) return;
     this.shown = n;
-    drawFace(this.numberCanvas.getContext('2d')!, TEX, String(n), BLOCK);
+    if (!this.block) return;
+    const ctx = this.numberCanvas.getContext('2d')!;
+    ctx.drawImage(this.block.canvas, 0, 0);
+    const text = String(n);
+    ctx.font = `600 ${CELL * (text.length > 1 ? 0.5 : 0.66)}px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let k = 0; k < 6; k++) {
+      ctx.fillStyle = this.block.bg;
+      ctx.fillRect(k * CELL, 0, CELL, CELL);
+      ctx.fillStyle = BLOCK.ink;
+      ctx.fillText(text, k * CELL + CELL / 2, CELL / 2 + CELL * 0.04);
+    }
     this.numberTexture!.needsUpdate = true;
   }
 
@@ -224,7 +209,7 @@ export class Dice {
     }
   }
 
-  /** A geometria e os materiais do corpo são partilhados; só o bloco numerado tem textura própria. */
+  /** A geometria e o material do dado normal são partilhados; só o bloco numerado tem textura própria. */
   dispose(): void {
     this.numberTexture?.dispose();
     this.numberMaterial?.dispose();

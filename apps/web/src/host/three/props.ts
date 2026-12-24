@@ -46,7 +46,7 @@ export const kit = (group: string): string => `${FESTA}/${group}`;
 
 /** Receita do material, gravada no Blender (blender/modelos/kit.py). */
 interface MatSpec {
-  t: 'toon' | 'surface' | 'basic' | 'std' | 'slot';
+  t: 'toon' | 'surface' | 'basic' | 'std' | 'slot' | 'pack';
   c: string;
   k?: string;
   o?: SurfaceOpts;
@@ -60,6 +60,19 @@ interface MatSpec {
 }
 
 const kitMats = new Map<string, THREE.Material>();
+const textureLoader = new THREE.TextureLoader();
+/** Texturas dos packs usadas por peças dos modelos do Blender (o grupo só fica pronto quando chegam). */
+const packTextures = new Map<string, Promise<unknown>>();
+
+/** Material de uma peça tirada de um pack (kit.py: `kaykit(...)`), com a textura do pack, como no próprio pack. */
+function packMaterial(image: string): THREE.Material {
+  let done!: () => void;
+  packTextures.set(image, new Promise<void>((ok) => (done = ok)));
+  const map = textureLoader.load(`/models/${image}`, () => done(), undefined, () => done());
+  map.flipY = false; // UV do glTF
+  map.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshStandardMaterial({ map, roughness: 0.6, metalness: 0 });
+}
 
 function kitMaterial(key: string): THREE.Material {
   const hit = kitMats.get(key);
@@ -72,7 +85,8 @@ function kitMaterial(key: string): THREE.Material {
     ...(s.side ? { side } : {}),
   };
   let m: THREE.Material;
-  if (s.t === 'surface') m = surface(s.k as SurfaceKind, s.c, s.o ?? {});
+  if (s.t === 'pack') m = packMaterial(s.k!);
+  else if (s.t === 'surface') m = surface(s.k as SurfaceKind, s.c, s.o ?? {});
   else if (s.t === 'toon' && !s.e && s.op === undefined && !s.u && !s.side) m = toon(s.c);
   else if (s.t === 'toon' || s.t === 'slot') m = toonUnique(s.c, extra);
   else if (s.t === 'basic') m = new THREE.MeshBasicMaterial({ color: s.c, ...extra });
@@ -161,7 +175,7 @@ export function loadProps(keys: readonly string[]): Promise<void> {
             if (key.startsWith(`${FESTA}/`)) {
               prepareKit(scene);
               assets.set(key, { scene, size: new THREE.Vector3(), center: new THREE.Vector3(), min: new THREE.Vector3() });
-              return;
+              return Promise.all(packTextures.values()).then(() => undefined);
             }
             scene.traverse((o) => {
               const m = o as THREE.Mesh;
