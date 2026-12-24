@@ -40,9 +40,12 @@ inteiros (~90 MB), não só os modelos usados, para se poderem usar mais sem vol
   e algumas usam os nossos acessórios (orelhas, coroa, folha…) em vez do chapéu do modelo.
 - Mapeamento personagem → modelo base: `apps/web/src/host/three/characterAssets.ts` (`LOOKS`).
 - Animações: nomes do pack de animações em `apps/web/src/host/three/CharacterModel.ts` (`ANIMS`).
-- Sala de estar: mobília e paredes KayKit (Restaurant); a lareira e o chão são feitos em código.
+- Sala de estar: mobília KayKit (Furniture, Mixed Bag 2, Holiday) e a TV do Sketchfab; a lareira, o quadro
+  do QR e o móvel da TV são do Blender; as paredes e o soalho são desenhados em código.
 - Cenários: carregam-se por tema em `apps/web/src/host/three/props.ts`
-  (`THEME_PROPS`), assentam no chão e ganham a altura pedida; se algum faltar, o cenário usa a versão feita em código.
+  (`THEME_PROPS`), assentam no chão e ganham a altura pedida; se algum faltar, fica de fora (o jogo continua).
+- Modelos nossos (tudo o que não é de um pack): feitos no Blender com scripts em `blender/modelos/`, gravados em
+  `apps/web/public/models/festa/`. Ver [BLENDER-MODELOS.md](BLENDER-MODELOS.md).
 
 ## Para acrescentar um recurso
 
