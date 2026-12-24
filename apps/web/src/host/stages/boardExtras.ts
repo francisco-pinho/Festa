@@ -19,7 +19,7 @@ import * as THREE from 'three';
 import { createRng, getSpace, type Board, type Rng, type Space } from '@festa/game';
 import { canvasTexture, FONT, mesh, toon, toonUnique } from '../three/materials';
 import { PROPS, hasProp, pickProp, prop } from '../three/props';
-import { palmTree, waterNormalMap } from './environment';
+import { waterNormalMap } from './environment';
 import { CASTLE_TOWER, boundsOf, castleFloors, castleHallBounds, volcanoPit, interactiveSpaces, distToSegment, segmentsOf, tunnelCurve } from './boardThemes';
 import { bunting, swayBunting } from '../minigames/scenery';
 import { START_SCALE } from './spaceTiles';
@@ -648,7 +648,7 @@ function island(k: Kit): void {
     mound.position.set(h.x, -0.05, h.z);
     group.add(mound);
     const top = R * 0.26;
-    const palm = pickProp(PROPS.palms, rng.next(), { height: 4.5 + rng.next() * 2 }) ?? palmTree(rng, 1);
+    const palm = pickProp(PROPS.palms, rng.next(), { height: 4.5 + rng.next() * 2 }) ?? new THREE.Group();
     palm.position.set(h.x + R * 0.15, top * 0.92, h.z);
     palm.rotation.y = rng.next() * 6;
     group.add(palm);

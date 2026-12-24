@@ -8,9 +8,11 @@ import { sound } from '../audio/Sound';
 import type { Stage } from '../three/Engine';
 import { CharacterModel, type CharacterAnim } from '../three/CharacterModel';
 import { Dice } from '../three/Dice';
-import { disposeObject, mesh, textSprite, toon } from '../three/materials';
+import { disposeObject, textSprite } from '../three/materials';
+// `model` sozinho chocava com as variáveis `model` (CharacterModel) deste ficheiro.
+import { PROPS, model as blenderModel, pickProp } from '../three/props';
 import { damp, ease } from '../three/tweens';
-import { Clouds, Water, palmTree, setupSky } from './environment';
+import { Clouds, Water, setupSky } from './environment';
 import { ROOM_SEATS, buildLivingRoom, type LivingRoom } from './livingRoom';
 
 interface Slot {
@@ -103,16 +105,15 @@ export class ShowcaseStage implements Stage {
     setupSky(this.scene, { fog: [60, 160] });
     this.scene.add(this.water.mesh, this.clouds.group, this.podium);
 
-    const sand = mesh(new THREE.CylinderGeometry(16, 17.5, 2, 48), toon('#f2d58b'), { cast: false, receive: true });
-    sand.position.y = -1;
-    const grass = mesh(new THREE.CylinderGeometry(14, 14.5, 2, 48), toon('#7ccf5b'), { cast: false, receive: true });
-    grass.position.y = -0.85;
-    this.scene.add(sand, grass);
+    // Ilha: areia com o topo em y 0 e relva com o topo em y 0,15 (blender/modelos/resultados.py).
+    this.scene.add(blenderModel('resultados', 'ilha'));
 
     const rng = createRng(11);
     for (let i = 0; i < 9; i++) {
       const a = Math.PI * 0.95 + (i / 8) * Math.PI * 1.1;
-      const tree = palmTree(rng, 1 + rng.next() * 0.4);
+      // Palmeiras do pack Pirate da Kenney (carregadas com a sala, ROOM_PROPS).
+      const tree = pickProp(PROPS.palms, rng.next(), { height: 4.5 + rng.next() * 2 });
+      if (!tree) continue;
       tree.position.set(Math.cos(a) * (10 + rng.next() * 2.5), 0.1, Math.sin(a) * (9 + rng.next() * 2));
       this.scene.add(tree);
     }
@@ -301,14 +302,15 @@ export class ShowcaseStage implements Stage {
     this.setLineup([]);
     disposeObject(this.podium);
     this.podium.clear();
+    // Degraus podio_1..3 (2,4 × 2,4, com as alturas daqui) do Blender.
     const places = [
-      { x: 0, h: 2.4, color: '#ffd23f' },
-      { x: -2.6, h: 1.6, color: '#d6dde6' },
-      { x: 2.6, h: 1.0, color: '#e0975a' },
+      { x: 0, h: 2.4 },
+      { x: -2.6, h: 1.6 },
+      { x: 2.6, h: 1.0 },
     ];
     for (const [i, p] of places.entries()) {
-      const block = mesh(new THREE.BoxGeometry(2.4, p.h, 2.4), toon(p.color), { receive: true });
-      block.position.set(p.x, p.h / 2, 3);
+      const block = blenderModel('resultados', `podio_${i + 1}`);
+      block.position.set(p.x, 0, 3);
       const num = textSprite(String(i + 1), { height: 0.9, color: '#ffffff' });
       num.position.set(p.x, p.h / 2, 4.3);
       this.podium.add(block, num);

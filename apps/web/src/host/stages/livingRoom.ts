@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { CharacterAnim } from '../three/CharacterModel';
 import { canvasTexture, mesh, toon, toonUnique } from '../three/materials';
-import { kit, prop } from '../three/props';
+import { PROPS, kit, prop } from '../three/props';
 import { CrtScreen } from './crtScreen';
 
 /** Lugares por ordem de chegada: posição, para onde olha e o que está a fazer. */
@@ -60,8 +60,9 @@ export const ROOM_PROPS: readonly string[] = [
   kit('dado'),
   kit('acessorios'),
   kit('narrador'),
-  // O pódio do ecrã de resultados.
+  // Os pódios (resultados e fim da festa) e a ilha da montra, com palmeiras da Kenney.
   kit('resultados'),
+  ...PROPS.palms,
 ];
 
 /** Parede de trás (face da frente do lambrim): onde se encostam estantes, quadros e a lareira. */
