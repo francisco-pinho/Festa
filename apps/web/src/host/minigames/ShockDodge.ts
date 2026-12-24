@@ -6,17 +6,16 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { disposeObject, mesh, textSprite, toon, toonUnique } from '../three/materials';
+import { disposeObject, mesh, textSprite, toonUnique } from '../three/materials';
+import { kit, model } from '../three/props';
 import { ArenaMinigame, type Actor } from './ArenaMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { themeScenery, themeSlab } from './scenery';
-import { surface } from '../three/surfaces';
 
 const R = 7.5;
 const POLE_R = 0.7;
 const LIVES = 3;
 const SAFE = 1.5;
-const SPARK_R = 0.35;
 const MAX_SPARKS = 7;
 
 interface Spark {
@@ -29,16 +28,7 @@ interface Spark {
 }
 
 function sparkModel(): THREE.Group {
-  const g = new THREE.Group();
-  const core = mesh(new THREE.SphereGeometry(SPARK_R, 12, 10), toonUnique('#fff7a0', { emissive: '#ffd23f', emissiveIntensity: 1 }), { cast: false });
-  g.add(core);
-  // Raios em ziguezague à volta.
-  for (let i = 0; i < 3; i++) {
-    const bolt = mesh(new THREE.BoxGeometry(1.1, 0.06, 0.06), toonUnique('#7fe3ff', { emissive: '#3fa7ff', emissiveIntensity: 1 }), { cast: false });
-    bolt.rotation.set(i * 1.1, i * 0.7, i * 0.9);
-    g.add(bolt);
-  }
-  return g;
+  return model('choque', 'faisca');
 }
 
 class ShockDodgeRun extends ArenaMinigame {
@@ -60,31 +50,10 @@ class ShockDodgeRun extends ArenaMinigame {
     floor.position.y = -0.5;
     this.scene.add(floor);
     // Cerca elétrica: postes e dois cabos amarelos.
-    for (let i = 0; i < 28; i++) {
-      const a = (i / 28) * Math.PI * 2;
-      const post = mesh(new THREE.CylinderGeometry(0.08, 0.1, 1, 6), surface('metal', '#5a5f6b', { along: 'y' }));
-      post.position.set(Math.cos(a) * (R + 0.2), 0.5, Math.sin(a) * (R + 0.2));
-      this.scene.add(post);
-    }
-    for (const y of [0.45, 0.85]) {
-      const wire = mesh(new THREE.TorusGeometry(R + 0.2, 0.035, 6, 64), toon('#ffd23f'), { cast: false });
-      wire.rotation.x = Math.PI / 2;
-      wire.position.y = y;
-      this.scene.add(wire);
-    }
+    this.scene.add(model('choque', 'cerca'));
     // Poste no meio, com uma bola que brilha quando vai disparar.
-    const pole = mesh(new THREE.CylinderGeometry(0.25, POLE_R, 3, 12), surface('metal', '#6b7280', { along: 'y' }));
-    pole.position.y = 1.5;
     this.glow = toonUnique('#7fe3ff', { emissive: '#3fa7ff', emissiveIntensity: 0.2 });
-    const ball = mesh(new THREE.SphereGeometry(0.55, 16, 12), this.glow);
-    ball.position.y = 3.3;
-    for (const s of [-1, 1]) {
-      const arm = mesh(new THREE.BoxGeometry(1.6, 0.12, 0.12), surface('metal', '#6b7280'));
-      arm.position.y = 2.6;
-      arm.rotation.y = s > 0 ? 0 : Math.PI / 2;
-      this.scene.add(arm);
-    }
-    this.scene.add(pole, ball);
+    this.scene.add(model('choque', 'torre', { a: this.glow }));
     themeScenery(this.scene, ctx.rng, ctx.theme, R + 1.5);
     this.spawnActors(4.5);
     for (const a of this.actors) this.lives.set(a.seat.id, LIVES);
@@ -291,5 +260,6 @@ export const ShockDodge: MinigameDef = {
   controls: '🕹️ Correr · Ⓐ Arranque',
   stick: true,
   buttons: [{ id: 'a', label: 'Arranque' }],
+  props: [kit('choque')],
   create: (ctx) => new ShockDodgeRun(ctx),
 };

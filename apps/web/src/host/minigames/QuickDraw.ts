@@ -12,12 +12,11 @@ import * as THREE from 'three';
 import { CharacterModel } from '../three/CharacterModel';
 import { NARRATOR } from '../three/characterAssets';
 import { disposeObject, mesh, textSprite, toon, toonUnique } from '../three/materials';
-import { PROPS, pickProp } from '../three/props';
+import { PROPS, kit, model, pickProp } from '../three/props';
 import { damp } from '../three/tweens';
 import { DuelMinigame, type Duelist } from './DuelMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { bunting, swayBunting } from './scenery';
-import { surface } from '../three/surfaces';
 
 const LIVES = 3;
 /** Altura do estrado onde estão os duelistas. */
@@ -51,52 +50,15 @@ interface Reaction {
  * com o pé verde-acastanhado numa ponta e a pontinha escura na outra.
  */
 function banana(scale = 1): THREE.Group {
-  const g = new THREE.Group();
-  const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(-0.34, 0.1, 0), new THREE.Vector3(0, -0.2, 0), new THREE.Vector3(0.34, 0.1, 0));
-  const SEG = 24;
-  const RAD = 8;
-  const geo = new THREE.TubeGeometry(curve, SEG, 0.1, RAD, false);
-  // Afina as pontas: cada anel do tubo encolhe conforme a distância ao meio.
-  const pos = geo.attributes.position!;
-  const c = new THREE.Vector3();
-  const v = new THREE.Vector3();
-  for (let i = 0; i <= SEG; i++) {
-    const t = i / SEG;
-    curve.getPoint(t, c);
-    const k = 0.25 + 0.75 * Math.pow(Math.sin(t * Math.PI), 0.7);
-    for (let j = 0; j <= RAD; j++) {
-      const idx = i * (RAD + 1) + j;
-      v.fromBufferAttribute(pos, idx).sub(c).multiplyScalar(k).add(c);
-      pos.setXYZ(idx, v.x, v.y, v.z);
-    }
-  }
-  geo.computeVertexNormals();
-  const body = mesh(geo, toonUnique('#ffd93b', { emissive: '#ffcc00', emissiveIntensity: 0.12 }));
-  const stem = mesh(new THREE.CylinderGeometry(0.022, 0.03, 0.12, 6), toon('#6b7a2a'), { cast: false });
-  stem.position.set(0.37, 0.15, 0);
-  stem.rotation.z = -0.7;
-  const tip = mesh(new THREE.SphereGeometry(0.03, 8, 6), toon('#4a2f18'), { cast: false });
-  tip.position.set(-0.35, 0.11, 0);
-  g.add(body, stem, tip);
-  g.scale.setScalar(scale);
+  // A banana de frutas.py tem ~0,85 de largura; a daqui tinha ~0,7.
+  const g = model('frutas', 'banana');
+  g.scale.setScalar(scale * 0.82);
   return g;
 }
 
 /** Banana esborrachada (casca aberta e polpa) para colar na cara. Fica virada para +Z. */
 function bananaSplat(): THREE.Group {
-  const g = new THREE.Group();
-  const pulp = mesh(new THREE.SphereGeometry(0.16, 12, 8), toon('#fff3b0'), { cast: false });
-  pulp.scale.set(1, 0.85, 0.35);
-  g.add(pulp);
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2 + 0.4;
-    const peel = mesh(new THREE.SphereGeometry(0.1, 10, 6), toon('#ffd93b'), { cast: false });
-    peel.scale.set(0.7, 2.1, 0.3);
-    peel.position.set(Math.sin(a) * 0.2, Math.cos(a) * 0.2, -0.02);
-    peel.rotation.z = -a;
-    g.add(peel);
-  }
-  return g;
+  return model('duelo', 'esborrachada');
 }
 
 class QuickDrawRun extends DuelMinigame {
@@ -154,17 +116,6 @@ class QuickDrawRun extends DuelMinigame {
     armUp.position.set(-0.45, 2.75, 0.1);
     this.referee.root.add(armUp);
     this.referee.reach(null, armUp);
-    const metal = toon('#3b3f4a');
-    const body = mesh(new THREE.BoxGeometry(0.14, 0.3, 0.13), metal);
-    body.position.y = 0.12;
-    const barrel = mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.4, 10), metal);
-    barrel.position.y = 0.45;
-    const muzzle = mesh(new THREE.TorusGeometry(0.05, 0.016, 6, 14), toon('#c9a227'));
-    muzzle.rotation.x = Math.PI / 2;
-    muzzle.position.y = 0.65;
-    const grip = mesh(new THREE.BoxGeometry(0.11, 0.26, 0.1), toon('#8a5a2b'));
-    grip.position.set(0, -0.04, -0.11);
-    grip.rotation.x = 0.5;
     const flag = new THREE.Group();
     flag.position.y = 0.65;
     const poleGeo = new THREE.CylinderGeometry(0.02, 0.02, 1, 6);
@@ -179,7 +130,7 @@ class QuickDrawRun extends DuelMinigame {
     this.flagCloth.scale.x = 0.001;
     this.flagCloth.visible = false;
     flag.add(this.flagPole, this.flagCloth);
-    this.gun.add(body, barrel, muzzle, grip, flag);
+    this.gun.add(model('duelo', 'pistola'), flag);
     this.scene.add(this.gun);
 
     this.sign = textSprite('Atenção à bandeira…', { height: 0.8, color: '#ffffff', stroke: '#1d1433' });
@@ -199,21 +150,13 @@ class QuickDrawRun extends DuelMinigame {
   private buildStage(): void {
     const rng = this.ctx.rng;
     // Tábuas ao comprido (com frestas, pregos e nós) e a orla da frente.
-    const deck = mesh(new THREE.BoxGeometry(13.6, FLOOR, 5.2), surface('planks', '#a8743f'), { cast: false, receive: true });
-    deck.position.set(0, FLOOR / 2, -1);
-    this.scene.add(deck);
-    const trim = mesh(new THREE.BoxGeometry(13.9, FLOOR + 0.06, 0.18), surface('wood', '#6b4524'), { cast: false });
-    trim.position.set(0, (FLOOR + 0.06) / 2, 1.65);
-    this.scene.add(trim);
-    const podium = mesh(new THREE.BoxGeometry(1.4, 0.4, 1.1), surface('planks', '#8a5a2b'), { receive: true });
-    podium.position.set(0, FLOOR + 0.2, -2.6);
-    this.scene.add(podium);
+    this.scene.add(model('duelo', 'estrado'));
 
     // Bandeirinhas entre dois mastros, atrás do árbitro.
     const span = 6.8;
     for (const sx of [-1, 1]) {
-      const mast = mesh(new THREE.CylinderGeometry(0.08, 0.1, 4, 8), surface('wood', '#6b4524', { along: 'y' }));
-      mast.position.set(sx * span, FLOOR + 2, -3.7);
+      const mast = model('duelo', 'mastro');
+      mast.position.set(sx * span, FLOOR, -3.7);
       this.scene.add(mast);
     }
     this.pennants.push(...bunting(this.scene, new THREE.Vector3(-span, FLOOR + 3.7, -3.7), new THREE.Vector3(span, FLOOR + 3.7, -3.7)));
@@ -690,5 +633,6 @@ export const QuickDraw: MinigameDef = {
   controls: 'Ⓐ Disparar (só na bandeira vermelha!)',
   stick: false,
   buttons: [{ id: 'a', label: 'Disparar' }],
+  props: [kit('duelo'), kit('frutas')],
   create: (ctx) => new QuickDrawRun(ctx),
 };

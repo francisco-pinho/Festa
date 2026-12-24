@@ -5,7 +5,8 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { mesh, toon, toonUnique } from '../three/materials';
+import { mesh } from '../three/materials';
+import { kit, model } from '../three/props';
 import { ArenaMinigame, TEAM_COLORS, type Actor } from './ArenaMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { themeScenery } from './scenery';
@@ -36,59 +37,11 @@ class ShellSoccerRun extends ArenaMinigame {
       stripe.position.set(-HX + (i + 0.5) * ((HX * 2) / 8), -0.5, 0);
       this.scene.add(stripe);
     }
-    const lineMat = toon('#ffffff');
-    const line = (w: number, d: number, x: number, z: number) => {
-      const l = mesh(new THREE.BoxGeometry(w, 0.03, d), lineMat, { cast: false });
-      l.position.set(x, 0.02, z);
-      this.scene.add(l);
-    };
-    line(0.12, HZ * 2, 0, 0);
-    line(HX * 2, 0.12, 0, HZ);
-    line(HX * 2, 0.12, 0, -HZ);
-    const circle = mesh(new THREE.RingGeometry(1.9, 2.05, 48), lineMat, { cast: false });
-    circle.rotation.x = -Math.PI / 2;
-    circle.position.y = 0.03;
-    this.scene.add(circle);
-    for (const side of [-1, 1] as const) {
-      const color = side > 0 ? TEAM_COLORS.red : TEAM_COLORS.blue; // baliza da equipa que defende
-      const goal = new THREE.Group();
-      for (const gz of [-GOAL, GOAL]) {
-        const post = mesh(new THREE.CylinderGeometry(0.12, 0.12, 2.2, 10), toonUnique('#ffffff'));
-        post.position.set(0, 1.1, gz);
-        goal.add(post);
-      }
-      const bar = mesh(new THREE.CylinderGeometry(0.12, 0.12, GOAL * 2, 10), toonUnique('#ffffff'));
-      bar.rotation.x = Math.PI / 2;
-      bar.position.y = 2.2;
-      const net = mesh(new THREE.BoxGeometry(1.4, 2.2, GOAL * 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.25 }), { cast: false });
-      net.position.set(side * 0.7, 1.1, 0);
-      goal.add(bar, net);
-      goal.position.x = side * HX;
-      this.scene.add(goal);
-      // Paredes do campo (fora da boca da baliza)
-      for (const gz of [-1, 1]) {
-        const wall = mesh(new THREE.BoxGeometry(0.4, 0.8, HZ - GOAL), surface('paint', '#e9e2c9'));
-        wall.position.set(side * (HX + 0.2), 0.4, gz * (GOAL + (HZ - GOAL) / 2));
-        this.scene.add(wall);
-      }
-      const longWall = mesh(new THREE.BoxGeometry(HX * 2 + 0.8, 0.8, 0.4), surface('paint', '#e9e2c9'));
-      longWall.position.set(0, 0.4, side * (HZ + 0.2));
-      this.scene.add(longWall);
-    }
+    // Linhas, muros e balizas; as redes têm a cor da equipa que defende (azul em −x, vermelha em +x).
+    const net = (color: string) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.25, side: THREE.DoubleSide });
+    this.scene.add(model('carapaca', 'campo', { a: net(TEAM_COLORS.blue), b: net(TEAM_COLORS.red) }));
     // A «bola»: uma carapaça verde e branca
-    this.ball = new THREE.Group();
-    const shell = mesh(new THREE.SphereGeometry(BALL_R, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), toonUnique('#3fb34f'));
-    const rim = mesh(new THREE.TorusGeometry(BALL_R, 0.12, 8, 20), toonUnique('#ffffff'));
-    rim.rotation.x = Math.PI / 2;
-    const under = mesh(new THREE.SphereGeometry(BALL_R * 0.95, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), toonUnique('#fff3c4'));
-    for (let i = 0; i < 5; i++) {
-      const spot = mesh(new THREE.CircleGeometry(0.13, 6), toonUnique('#2a8a3a'), { cast: false });
-      const a = (i / 5) * Math.PI * 2;
-      spot.position.set(Math.cos(a) * 0.33, 0.42, Math.sin(a) * 0.33);
-      spot.lookAt(Math.cos(a) * 0.66, 0.9, Math.sin(a) * 0.66);
-      this.ball.add(spot);
-    }
-    this.ball.add(shell, rim, under);
+    this.ball = model('carapaca', 'carapaca');
     this.scene.add(this.ball);
     // Cenário com o tema do mapa à volta (com chão por baixo).
     themeScenery(this.scene, ctx.rng, ctx.theme, HX + 2.5, { water: false });
@@ -266,5 +219,6 @@ export const ShellSoccer: MinigameDef = {
   controls: '🕹️ Correr · Ⓐ Pontapé',
   stick: true,
   buttons: [{ id: 'a', label: 'Pontapé' }],
+  props: [kit('carapaca')],
   create: (ctx) => new ShellSoccerRun(ctx),
 };

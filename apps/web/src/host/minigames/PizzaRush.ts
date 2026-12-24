@@ -6,11 +6,11 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { mesh, toon, toonUnique } from '../three/materials';
+import { toon } from '../three/materials';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { rankBy } from './rank';
-import { prop } from '../three/props';
+import { kit, model, prop } from '../three/props';
 
 const TABLE = 'kaykit-restaurant/table_round_A';
 
@@ -19,7 +19,7 @@ const BITES = 4;
 interface Pizza {
   owners: Rower[];
   group: THREE.Group;
-  slices: { mesh: THREE.Mesh; hot: boolean; flame: THREE.Mesh | null }[];
+  slices: { mesh: THREE.Object3D; hot: boolean; flame: THREE.Object3D | null }[];
   bites: number;
   slice: number;
   doneAt: number;
@@ -46,41 +46,31 @@ class PizzaRun extends RowMinigame {
       const count = teams ? 6 * owners.length : 8;
       const radius = teams ? 1 + owners.length * 0.35 : 1;
       const group = new THREE.Group();
-      // Mesa redonda da KayKit com o tampo à mesma altura (1,01); senão a feita à mão.
-      const model = prop(TABLE, { width: (radius + 0.35) * 2 });
-      if (model) {
-        model.scale.y = 1.01 / new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()).y;
-        group.add(model);
-      } else {
-        const table = mesh(new THREE.CylinderGeometry(radius + 0.35, radius + 0.35, 0.12, 32), toon('#8a5a2b'));
-        table.position.y = 0.95;
-        const leg = mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.95, 10), toon('#5b3a1e'));
-        leg.position.y = 0.47;
-        group.add(table, leg);
+      // Mesa redonda da KayKit com o tampo à mesma altura (1,01).
+      const table = prop(TABLE, { width: (radius + 0.35) * 2 });
+      if (table) {
+        table.scale.y = 1.01 / new THREE.Box3().setFromObject(table).getSize(new THREE.Vector3()).y;
+        group.add(table);
       }
+      // Uma variante de fatia por tamanho de pizza (pizzas.py).
+      const sliceName = teams ? `fatia_eq${Math.min(8, owners.length)}` : 'fatia';
       const slices: Pizza['slices'] = [];
       for (let i = 0; i < count; i++) {
         const hot = i > 0 && ctx.rng.next() < hotChance;
         const a0 = (i / count) * Math.PI * 2;
-        const geo = new THREE.CylinderGeometry(radius, radius, 0.12, 8, 1, false, a0, (Math.PI * 2) / count - 0.04);
-        const s = mesh(geo, toonUnique(hot ? '#e8452c' : '#f2c14e'));
+        const mid = a0 + Math.PI / count;
+        // Fatia com a bissetriz em +z: roda para o seu lugar; as picantes são vermelhas, sem rodela.
+        const s = model('pizzas', sliceName, { a: toon(hot ? '#e8452c' : '#f2c14e') });
         s.position.y = 1.08;
+        s.rotation.y = mid;
+        s.getObjectByName('rodela')!.visible = !hot;
         group.add(s);
-        // Bordas (massa) e, nas picantes, uma chama por cima.
-        let flame: THREE.Mesh | null = null;
+        // Nas picantes, uma chama por cima.
+        let flame: THREE.Object3D | null = null;
         if (hot) {
-          flame = mesh(new THREE.ConeGeometry(0.12, 0.3, 8), toonUnique('#ff8c1a', { emissive: '#ff6a00', emissiveIntensity: 1 }), { cast: false });
-          const mid = a0 + Math.PI / count;
+          flame = model('pizzas', 'chama');
           flame.position.set(Math.sin(mid) * radius * 0.6, 1.3, Math.cos(mid) * radius * 0.6);
           group.add(flame);
-        } else {
-          const pep = mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.02, 10), toon('#c0392b'), { cast: false });
-          const mid = a0 + Math.PI / count;
-          pep.position.set(Math.sin(mid) * radius * 0.55, 1.15, Math.cos(mid) * radius * 0.55);
-          s.add(pep);
-          pep.position.y = 0.07;
-          pep.position.x = Math.sin(mid) * radius * 0.55;
-          pep.position.z = Math.cos(mid) * radius * 0.55;
         }
         slices.push({ mesh: s, hot, flame });
       }
@@ -216,6 +206,6 @@ export const PizzaRush: MinigameDef = {
     { id: 'a', label: 'Comer' },
     { id: 'b', label: 'Beber água' },
   ],
-  props: [TABLE],
+  props: [kit('pizzas'), TABLE],
   create: (ctx) => new PizzaRun(ctx),
 };

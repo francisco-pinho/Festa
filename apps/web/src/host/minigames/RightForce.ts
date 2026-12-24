@@ -8,7 +8,7 @@ import { sound } from '../audio/Sound';
 import * as THREE from 'three';
 import { getCharacter } from '@festa/game';
 import { disposeObject, mesh, toon, toonUnique } from '../three/materials';
-import { prop } from '../three/props';
+import { kit, model, prop } from '../three/props';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { rankBy } from './rank';
@@ -23,7 +23,7 @@ const FILL = 1.6;
 
 interface Lane {
   r: Rower;
-  ball: THREE.Mesh;
+  ball: THREE.Object3D;
   meter: THREE.Mesh;
   meterGroup: THREE.Group;
   power: number;
@@ -62,24 +62,17 @@ class RightForceRun extends RowMinigame {
     for (const side of [-1, 1]) {
       // Bandeira da KayKit: o pano sai do mastro para -z local; roda para apontar para dentro da pista.
       // O modelo vem centrado na caixa toda, por isso o mastro fica ~0.74 para fora do centro.
-      const model = prop('kaykit-platformer/flag_A_red', { height: 3 });
-      if (model) {
-        model.rotation.y = (side * Math.PI) / 2;
-        model.position.set((side * width) / 2 - side * 0.74, 0, START_Z - this.target);
-        this.scene.add(model);
-        continue;
-      }
-      const pole = mesh(new THREE.CylinderGeometry(0.07, 0.07, 3, 8), toon('#ffffff'));
-      pole.position.set((side * width) / 2, 1.5, START_Z - this.target);
-      const flag = mesh(new THREE.BoxGeometry(0.9, 0.55, 0.04), toonUnique('#ff3b5c'));
-      flag.position.set((side * width) / 2 + 0.45 * -side, 2.7, START_Z - this.target);
-      this.scene.add(pole, flag);
+      const flag = prop('kaykit-platformer/flag_A_red', { height: 3 });
+      if (!flag) continue;
+      flag.rotation.y = (side * Math.PI) / 2;
+      flag.position.set((side * width) / 2 - side * 0.74, 0, START_Z - this.target);
+      this.scene.add(flag);
     }
     for (const r of this.row) {
       r.model.root.position.z = START_Z + 1.2;
       r.model.faceYaw(Math.PI, true);
       const color = getCharacter(r.seat.characterId).color;
-      const ball = mesh(new THREE.SphereGeometry(0.35, 18, 12), toonUnique(color, { emissive: color, emissiveIntensity: 0.2 }));
+      const ball = model('forca', 'bola', { a: toonUnique(color, { emissive: color, emissiveIntensity: 0.2 }) });
       ball.position.set(r.x, 0.43, START_Z);
       this.scene.add(ball);
       // Barra de força ao lado de cada um
@@ -216,6 +209,6 @@ export const RightForce: MinigameDef = {
   controls: 'Ⓐ segurar para carregar, largar para atirar',
   stick: false,
   buttons: [{ id: 'a', label: 'Segura e larga' }],
-  props: ['kaykit-platformer/flag_A_red'],
+  props: [kit('forca'), 'kaykit-platformer/flag_A_red'],
   create: (ctx) => new RightForceRun(ctx),
 };
