@@ -9,6 +9,7 @@ import type { Rng } from '@festa/game';
 import { PROPS, model, pickProp } from '../three/props';
 import { toon } from '../three/materials';
 import { slab, surface, type SurfaceKind, type SurfaceOpts } from '../three/surfaces';
+import type { Water } from '../stages/environment';
 import { addGrassRing } from '../stages/realism';
 import { settings } from '../game/Settings';
 
@@ -214,11 +215,8 @@ export function themeRim(theme: Theme | undefined, opts: SurfaceOpts = {}): THRE
 }
 
 /** Água do minijogo com o tema: no vulcão passa a lava. */
-export function themeWater(water: THREE.Mesh, theme: Theme | undefined): void {
-  if (theme !== 'volcano') return;
-  const m = water.material as THREE.MeshStandardMaterial;
-  m.color.set('#ff5a1f');
-  m.emissive = new THREE.Color('#b32400');
+export function themeWater(water: Water, theme: Theme | undefined): void {
+  if (theme === 'volcano') water.setLava(true);
 }
 
 /**

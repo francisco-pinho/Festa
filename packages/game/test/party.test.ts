@@ -14,6 +14,8 @@ import {
   decideMinigameTeams,
   distancesTo,
   isDoubles,
+  landingsFrom,
+  openNext,
   ranking,
   resolveLanding,
   rollTurnOrder,
@@ -196,6 +198,17 @@ describe('festa', () => {
     expect(r[1]).toMatchObject({ rank: 2, player: { id: 'p1' } });
     expect(r[2]!.rank).toBe(3);
     expect(r[3]!.rank).toBe(3); // empate
+  });
+
+  it('casas onde se pode parar: seguem os passos, abrem-se nos cruzamentos e respeitam os portões', () => {
+    const { board, flags } = party();
+    const junction = board.spaces.find((sp) => openNext(board, flags, sp.id).length > 1)!;
+    const next = openNext(board, flags, junction.id);
+    expect(landingsFrom(board, flags, next[0]!, 0)).toEqual([next[0]]);
+    expect(landingsFrom(board, flags, junction.id, 1)).toEqual(next);
+    const gate = board.gates[0]!;
+    expect(landingsFrom(board, { ...flags, [gate.flag]: gate.openWhen }, gate.from, 1)).toContain(gate.to);
+    expect(landingsFrom(board, { ...flags, [gate.flag]: !gate.openWhen }, gate.from, 1)).not.toContain(gate.to);
   });
 
   it('bot prefere o caminho mais curto até à estrela', () => {

@@ -69,7 +69,7 @@ class MortarMayhemRun extends RowMinigame {
   private readonly flashes = new Map<Tile, number>();
 
   constructor(ctx: MinigameContext) {
-    super(ctx, { spacing: SPACING });
+    super(ctx, { spacing: SPACING, split: { points: [[0, 1.9], [3, 1], [5.5, -2.5]], pitch: 0.35 } });
     this.players = this.row.map((r) => {
       const base = model('morteiro', 'base');
       base.position.set(r.x, 0, 0);
@@ -87,8 +87,8 @@ class MortarMayhemRun extends RowMinigame {
       return { r, col: 1, row: 1, tiles, points: 0, botWait: 0, botDir: null };
     });
     const width = this.row.length * SPACING;
-    this.arrowH = 2.2 * Math.max(1, width / 16);
-    this.arrowY = 3.6 + this.arrowH;
+    this.arrowH = this.rowSplit ? 1.8 : 2.2 * Math.max(1, width / 16);
+    this.arrowY = this.rowSplit ? 4.6 : 3.6 + this.arrowH;
     this.camera.position.set(0, 8, 10.5);
     this.fitRow(new THREE.Vector3(0, 1.2, 0), 0.5);
   }
@@ -107,26 +107,26 @@ class MortarMayhemRun extends RowMinigame {
 
   private setSign(text: string | null, color = '#ffffff', height = this.arrowH): void {
     if (this.arrow) {
-      this.scene.remove(this.arrow);
+      this.shared.remove(this.arrow);
       disposeObject(this.arrow);
       this.arrow = null;
     }
     if (!text) return;
     this.arrow = textSprite(text, { height, color, stroke: '#1d1433' });
     this.arrow.position.set(0, this.arrowY, -2.5);
-    this.scene.add(this.arrow);
+    this.shared.add(this.arrow);
   }
 
   private setLabel(text: string | null): void {
     if (this.label) {
-      this.scene.remove(this.label);
+      this.shared.remove(this.label);
       disposeObject(this.label);
       this.label = null;
     }
     if (!text) return;
     this.label = textSprite(text, { height: this.arrowH * 0.3, color: '#ffffff', stroke: '#1d1433' });
     this.label.position.set(0, this.arrowY - this.arrowH * 0.75, -2.5);
-    this.scene.add(this.label);
+    this.shared.add(this.label);
   }
 
   private get showBeat(): number {

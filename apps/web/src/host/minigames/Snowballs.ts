@@ -43,8 +43,8 @@ class SnowballsRun extends ArenaMinigame {
     super(ctx);
     // Sem dash: Ⓐ salta.
     this.dashCooldownTime = 999;
-    this.scene.background = new THREE.Color('#cfe6ff');
-    this.scene.fog = new THREE.Fog('#dfeaf5', 45, 120);
+    this.scene.background = new THREE.Color('#5b9fe6');
+    this.scene.fog = new THREE.Fog('#5b9fe6', 45, 120);
     // Neve por todo o lado (tapa a água: nada flutua).
     const field = mesh(new THREE.PlaneGeometry(220, 220), surface('snow', '#eef4fb'), { cast: false, receive: true });
     field.rotation.x = -Math.PI / 2;

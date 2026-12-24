@@ -20,6 +20,8 @@ export interface StageView {
   y: number;
   w: number;
   h: number;
+  /** Mexe na cena antes de desenhar esta vista (as sombras voltam a calcular-se). */
+  prepare?(): void;
 }
 
 /** Vistas do ecrã dividido. Com `cover` tapam tudo: a câmara principal não se desenha (fundo preto entre elas). */
@@ -151,8 +153,13 @@ export class Engine {
     const shadows = this.renderer.shadowMap;
     shadows.autoUpdate = false;
     shadows.needsUpdate = split.cover;
-    for (const v of split.list)
+    for (const v of split.list) {
+      if (v.prepare) {
+        v.prepare();
+        shadows.needsUpdate = true;
+      }
       this.renderRect(new DOMRect(area.x + v.x * area.width, area.y + v.y * area.height, v.w * area.width, v.h * area.height), scene, v.camera);
+    }
     shadows.autoUpdate = true;
   }
 

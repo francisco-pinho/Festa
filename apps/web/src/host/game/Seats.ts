@@ -25,7 +25,7 @@ export interface ChoicesLayout {
   y?: { id: string; label: string };
 }
 
-/** Lançar dados: A lança (ou abanar); Ⓨ mapa inteiro; X abre os itens no ecrã grande. */
+/** Lançar dados: A lança (ou abanar, se não houver `extras`); Ⓨ mapa inteiro; X abre os itens no ecrã grande. */
 export interface DiceLayout {
   kind: 'dice';
   prompt: string;
@@ -187,13 +187,15 @@ export class SeatControl {
       case 'dice': {
         const items = (l.extras ?? []).filter((x) => x.id !== 'map');
         const map = l.extras?.find((x) => x.id === 'map');
+        // No menu da vez (lançar, itens, mapa) o abanão não conta: só depois de escolher lançar.
+        const shake = !l.extras;
         // Com mapa: o telemóvel mostra o tabuleiro ao vivo e os botões por baixo.
         if (l.board)
           return {
             ...l.board,
             message: l.prompt,
             color,
-            shake: true,
+            shake,
             actions: [
               { id: 'a', label: `🎲 ${l.label}`, primary: true },
               ...(items.length ? [{ id: 'x' as const, label: `🎒 Itens (${items.length})` }] : []),
@@ -202,9 +204,9 @@ export class SeatControl {
           };
         return pad({
           title: l.prompt,
-          sub: '…ou abana o telemóvel!',
+          sub: shake ? '…ou abana o telemóvel!' : undefined,
           stick: 'none',
-          shake: true,
+          shake,
           buttons: { a: l.label, x: items.length ? `Itens (${items.length})` : undefined, y: map ? (map.label.includes('Fechar') ? 'Fechar mapa' : 'Mapa') : undefined, plus: 'Menu' },
         });
       }
@@ -309,7 +311,7 @@ export class SeatControl {
     });
   }
 
-  /** Dados: A lança (ou abanar), Ⓨ abre o mapa inteiro, X mostra os itens no ecrã grande. */
+  /** Dados: A lança (ou abanar, se não houver `extras`), Ⓨ abre o mapa inteiro, X mostra os itens no ecrã grande. */
   private dice(seat: Seat, l: DiceLayout, opts: DecideOptions): Promise<string> {
     const items = (l.extras ?? []).filter((x) => x.id !== 'map');
     const hasMap = !!l.extras?.some((x) => x.id === 'map');

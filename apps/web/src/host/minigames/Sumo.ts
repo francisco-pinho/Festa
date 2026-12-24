@@ -28,8 +28,7 @@ class SumoRun extends ArenaMinigame {
     // Barro batido; o padrão fica no mundo: quando o ringue encolhe, a borda corta-o (não o espreme).
     this.platform = model('sumo', 'ringue');
     this.scene.add(this.platform);
-    (this.water.mesh.material as THREE.MeshStandardMaterial).color.set('#ff5a1f');
-    (this.water.mesh.material as THREE.MeshStandardMaterial).emissive = new THREE.Color('#b32400');
+    this.water.setLava(true);
     this.setRadius(START_R);
 
     // Cenário com o tema do mapa à volta (com chão por baixo).

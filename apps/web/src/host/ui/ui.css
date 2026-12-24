@@ -127,9 +127,9 @@
   width: auto;
   flex-direction: row;
   align-items: flex-end;
-  gap: 0.35em;
+  gap: 0.15em;
   /* Ocupa quase toda a largura e encolhe com o número de cartões (até 10 jogadores + minijogo). */
-  font-size: clamp(8px, min(2.7vh, calc(96vw / (var(--n, 5) * 11 + 6))), 44px); /* mínimo baixo: com 10 jogadores num ecrã de 1280 px, 12 px fazia a barra sair pelos lados */
+  font-size: clamp(8px, min(2.7vh, calc(98vw / (var(--n, 5) * 10.3 + 2))), 44px); /* mínimo baixo: com 10 jogadores num ecrã de 1280 px, 12 px fazia a barra sair pelos lados */
   font-weight: bold;
 }
 .tcard,
@@ -263,8 +263,8 @@
   /* Sombra para baixo depois de rodar 45°. */
   filter: drop-shadow(0.06em 0.06em 0 var(--ink));
 }
-/* Com a barra visível, o que fica em baixo sobe para cima dela (cartão ativo incluído). */
-body:has(.scoreboard.bar:not(:empty)) :is(.hint, .status, .narrator) {
+/* Com a barra visível, o que fica em baixo (e o botão de ecrã inteiro) sobe para cima dela (cartão ativo incluído). */
+body:has(.scoreboard.bar:not(:empty)) :is(.hint, .status, .narrator, .fullscreen-btn) {
   bottom: 18vh;
 }
 
@@ -292,8 +292,27 @@ body:has(.scoreboard.bar:not(:empty)) :is(.hint, .status, .narrator) {
   font-weight: bold;
   color: var(--gold);
 }
+.banner:has(.map-title) {
+  top: 12vh;
+}
+.map-title {
+  width: min(80vw, 125vh);
+  overflow: visible;
+  /* Os contornos do desenho são os do próprio SVG. */
+  text-shadow: none;
+  -webkit-text-stroke: 0;
+}
 .banner.show {
   animation: banner-in 0.45s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.banner.out {
+  animation: banner-out 0.3s cubic-bezier(0.6, 0, 0.8, -0.6) forwards;
+}
+@keyframes banner-out {
+  to {
+    transform: scale(0.3) rotate(6deg);
+    opacity: 0;
+  }
 }
 @keyframes banner-in {
   from {

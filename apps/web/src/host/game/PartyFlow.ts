@@ -11,6 +11,7 @@ import { iris } from '../ui/iris';
 import { MINIGAME_PROPS, THEME_PROPS, loadProps } from '../three/props';
 import * as THREE from 'three';
 import {
+  boardTour,
   ITEMS,
   LAST_PLACE_GIFT,
   MAX_ITEMS,
@@ -46,6 +47,7 @@ import {
   ghostSteal,
   isDoubles,
   isLastRounds,
+  landingsFrom,
   lastPlaceIds,
   nearestShop,
   openNext,
@@ -91,6 +93,7 @@ import type { ControllerLayout, PadShapes } from '@festa/shared';
 import { ShowcaseStage } from '../stages/ShowcaseStage';
 import { starMesh } from '../stages/environment';
 import { Hud, esc, type ScoreEntry } from '../ui/Hud';
+import { loadMapTitle, mapTitleSvg } from '../ui/mapTitles';
 import type { GameMenu } from '../ui/GameMenu';
 import { MINIGAMES, MODE_LABEL, pickDuel, pickMinigame } from '../minigames';
 import type { MinigameContext, MinigameDef, MinigameRun, MinigameSeat } from '../minigames/types';
@@ -336,28 +339,38 @@ export class PartyFlow {
     // Deixa ver o mapa antes de começar a explicação.
     await this.wait(1.2);
     for (const s of this.d.seats) this.ctl.setLayout(s, { kind: 'pad', title: 'Bem-vindos à festa!', sub: 'Ouve a explicação no ecrã grande', stick: 'none', buttons: { minus: 'Saltar' } });
-    void this.hud.banner(board.name, { sub: board.description, hold: 4.5 });
-    await narrator.say([
-      `Bem-vindos à festa no mapa ${board.name}!`,
-      `Em cada ronda, cada um lança os dados com o botão A, ou abanando o telemóvel, e anda pelo tabuleiro.`,
-      'As casas azuis dão moedas e as vermelhas tiram. Há casas de sorte, de azar, de itens e de eventos.',
-      `O objetivo é juntar estrelas: quando passares pela estrela com ${RULES.starCost} moedas, podes comprá-la. Ganha quem tiver mais estrelas no fim!`,
-      'Nas lojas compras itens, que usas antes de lançar os dados com o botão X. O botão menos mostra o mapa todo.',
-      'Se parares numa casa onde já está alguém, há duelo (um por ronda)! E no fim de cada ronda há um minijogo que dá moedas.',
-      'Atenção às alavancas, que abrem e fecham caminhos, às portagens, aos canhões e ao banco: quem passa deposita moedas, e quem lá para leva o cofre todo!',
-      `Neste mapa: ${board.description}`,
-    ]);
+    await loadMapTitle(board);
+    const title = this.hud.banner(board.name, { svg: mapTitleSvg(board), hold: 4.5 });
+    // A câmara mostra aquilo de que o narrador está a falar.
+    const tour = boardTour(board, state.starSpaceId);
+    let starShown = false;
+    await narrator.say(
+      tour.map((l) => l.say),
+      true,
+      (i, seconds) => {
+        const line = tour[i]!;
+        if (line.star) {
+          starShown = true;
+          void this.stage.placeStar(state.starSpaceId, false);
+        }
+        this.stage.showcase(line.show, seconds);
+      },
+    );
+    // Explicação saltada: o título sai com ela. Sem narrador, fica o tempo todo.
+    if (settings.value.narrator) this.hud.hideBanner();
+    else await title;
 
     const start = getSpace(board, board.startId);
-    this.stage.focusPoint(start.x, start.z, 1.1);
+    // Depois da apresentação a câmara pode estar do outro lado do mapa: corta para a partida.
+    this.stage.focusPoint(start.x, start.z, 1.1, settings.value.narrator);
     await this.wait(1.8);
     await this.turnOrder();
 
     const star = getSpace(board, state.starSpaceId);
     this.stage.focusPoint(star.x, star.z, 1.2);
     await this.wait(1.6);
-    await this.stage.placeStar(state.starSpaceId, false);
-    await this.hud.banner('A estrela está aqui!', { sub: `Passa por ela com ${RULES.starCost} 🪙 para a comprar`, hold: 3.2 });
+    if (!starShown) await this.stage.placeStar(state.starSpaceId, false);
+    await this.hud.announce('A estrela está aqui!', [`Passa por ela com ${RULES.starCost} moedas para a comprar.`], { hold: 3.2 });
     await this.wait(0.5);
 
     const onKey = (e: KeyboardEvent) => {
@@ -369,10 +382,10 @@ export class PartyFlow {
         this.hud.setRound(`Ronda ${state.round} / ${state.totalRounds}`);
         this.stage.overview();
         const last = state.totalRounds - state.round + 1;
-        await this.hud.banner(`Ronda ${state.round}`, {
-          sub: isLastRounds(state) ? `${last === 1 ? 'Última ronda' : `Últimas ${last} rondas`}! Casas azuis e vermelhas valem o dobro` : undefined,
-          hold: state.round === 1 ? 2.4 : 1.6,
-        });
+        const hold = state.round === 1 ? 2.4 : 1.6;
+        if (isLastRounds(state))
+          await this.hud.announce(`Ronda ${state.round}`, [`${last === 1 ? 'Última ronda' : `Últimas ${last} rondas`}! As casas azuis e vermelhas valem o dobro.`], { hold });
+        else await this.hud.banner(`Ronda ${state.round}`, { hold });
         this.turnIdx = 0;
         await this.roundEvents(startRound(state, this.rng));
         for (const p of state.players) {
@@ -431,16 +444,14 @@ export class PartyFlow {
         this.stage.setFlags(this.state.flags);
         this.stage.overview();
         this.buzzAll([60, 40, 60, 40, 60]);
-        await this.hud.banner(ev.high ? '🌊 Maré alta!' : '🏖️ Maré baixa!', {
-          sub: ev.high ? 'A ponte ficou debaixo de água · o túnel da gruta abriu' : 'A ponte voltou · a gruta fechou',
+        await this.hud.announce(ev.high ? '🌊 Maré alta!' : '🏖️ Maré baixa!', [ev.high ? 'A ponte ficou debaixo de água, mas o túnel da gruta abriu.' : 'A ponte voltou e a gruta fechou.'], {
           hold: 2.6,
           color: '#3fd0ff',
         });
       } else if (ev.kind === 'traffic') {
         this.stage.setFlags(this.state.flags);
         this.buzzAll([40, 30, 40]);
-        await this.hud.banner('🚦 Os semáforos mudaram!', {
-          sub: ev.greenNS ? 'Verde na Avenida Norte · vermelho na Oeste' : 'Verde na Avenida Oeste · vermelho na Norte',
+        await this.hud.announce('🚦 Os semáforos mudaram!', [ev.greenNS ? 'Verde na Avenida Norte, vermelho na Oeste.' : 'Verde na Avenida Oeste, vermelho na Norte.'], {
           hold: 2,
         });
       } else if (ev.kind === 'eruption') {
@@ -449,7 +460,7 @@ export class PartyFlow {
         if (ev.active) {
           // A terra treme para toda a gente; quem está na cratera sente muito mais.
           this.buzzAll([250, 80, 250, 80, 400]);
-          await this.hud.banner('🌋 Erupção!', { sub: 'A cratera fechou nesta ronda · quem lá estava queimou-se', hold: 2.4, color: '#ff5a1f' });
+          await this.hud.announce('🌋 Erupção!', ['A cratera fechou nesta ronda. Quem lá estava queimou-se!'], { hold: 2.4, color: '#ff5a1f' });
           for (const b of ev.burned) {
             this.stage.focus(b.id, true);
             this.stage.token(b.id).setAnim('hurt');
@@ -461,19 +472,19 @@ export class PartyFlow {
           }
           this.scoreboard();
         } else {
-          await this.hud.banner('🌋 O vulcão acalmou', { sub: 'A cratera voltou a abrir', hold: 1.8, color: '#ffa41b' });
+          await this.hud.announce('🌋 O vulcão acalmou', ['A cratera voltou a abrir.'], { hold: 1.8, color: '#ffa41b' });
         }
       } else if (ev.kind === 'doors') {
         this.stage.setFlags(this.state.flags);
         this.stage.overview();
         this.buzzAll([50, 60, 50]);
-        await this.hud.banner('As portas do castelo mudaram!', { sub: ev.open ? 'Abriu a escadaria Este · fechou a Oeste' : 'Abriu a escadaria Oeste · fechou a Este', hold: 2.2, color: '#b98cff' });
+        await this.hud.announce('As portas do castelo mudaram!', [ev.open ? 'Abriu a escadaria Este e fechou a Oeste.' : 'Abriu a escadaria Oeste e fechou a Este.'], { hold: 2.2, color: '#b98cff' });
       } else if (ev.kind === 'wheel') {
         this.stage.spinWheel();
         for (const m of ev.moved) this.buzz(m.id, [120, 60, 120]);
         const s = getSpace(this.state.board, this.state.board.wheel![0]!);
         this.stage.focusPoint(s.x, s.z, 1.4);
-        await this.hud.banner('🎡 A roda gigante girou!', { sub: ev.moved.length ? 'Quem estava na roda mudou de lugar' : 'Ninguém estava lá em cima', hold: 1.8, color: '#ff6fb5' });
+        await this.hud.announce('🎡 A roda gigante girou!', [ev.moved.length ? 'Quem estava na roda mudou de lugar.' : 'Ninguém estava lá em cima.'], { hold: 1.8, color: '#ff6fb5' });
         await Promise.all(ev.moved.map((m) => this.stage.hop(m.id, m.to, 0.7)));
         if (ev.moved.length) await this.arrangeAll();
       } else if (ev.kind === 'sale') {
@@ -481,7 +492,7 @@ export class PartyFlow {
         const s = getSpace(this.state.board, shop.spaceId);
         this.stage.focusPoint(s.x, s.z, 1.3);
         this.buzzAll(40);
-        await this.hud.banner('💥 Saldos relâmpago!', { sub: `${shop.name}: tudo a metade do preço nesta ronda`, hold: 2.2, color: '#ff6fb5' });
+        await this.hud.announce('💥 Saldos relâmpago!', [`${shop.name}: tudo a metade do preço nesta ronda!`], { hold: 2.2, color: '#ff6fb5' });
       }
     }
   }
@@ -493,7 +504,7 @@ export class PartyFlow {
     const state = this.state;
     this.orderRolls = new Map();
     this.scoreboard();
-    await this.hud.banner('Quem começa?', { sub: 'Lancem todos os dados ao mesmo tempo! A maior soma joga primeiro', hold: 1.6 });
+    await this.hud.announce('Quem começa?', ['Quem começa? Lancem todos os dados ao mesmo tempo!', 'A maior soma joga primeiro.'], { hold: 1.6 });
     const rolls = rollTurnOrder(state, this.rng);
     const pairs = new Map(state.players.map((p) => [p.id, splitDice(rolls.get(p.id)!, this.rng)]));
     // Todos ao mesmo tempo, num palco à parte: em fila, cada um com os seus dois dados por cima da cabeça.
@@ -628,7 +639,7 @@ export class PartyFlow {
       const here = p.spaceId;
       const options = openNext(state.board, state.flags, here);
       let next = options[0]!;
-      if (options.length > 1) next = await this.chooseJunction(p, here, options);
+      if (options.length > 1) next = await this.chooseJunction(p, here, options, steps);
       const toll = tollBetween(state.board, here, next);
       if (toll) await this.payTollStep(p, toll);
       const tunnel = tunnelBetween(state.board, here, next);
@@ -845,7 +856,8 @@ export class PartyFlow {
 
   // ── Cruzamentos, estrela e lojas ────────────────────────
 
-  private async chooseJunction(p: PartyPlayer, spaceId: number, options: number[]): Promise<number> {
+  /** `steps`: casas que faltam andar, a contar com a da escolha (dá as casas onde se pode parar). */
+  private async chooseJunction(p: PartyPlayer, spaceId: number, options: number[], steps: number): Promise<number> {
     const state = this.state;
     const dist = distancesTo(state.board, state.starSpaceId, state.flags);
     const info = options.map((id) => {
@@ -856,18 +868,19 @@ export class PartyFlow {
       const name = tunnel ? (tunnel.kind === 'cave' ? `🕳️ ${tunnel.name}` : TUNNEL_NAMES[tunnel.kind]) : toll ? `💰 ${toll.name}` : '';
       const price = pathCost(state, p, spaceId, id);
       const cost = price ? `${price}🪙` : toll ? 'grátis (é tua)' : '';
-      return { id, label: [name, cost, `⭐ a ${d}`].filter(Boolean).join(' · '), disabled: price > 0 && p.coins < price };
+      const lands = [...new Set(landingsFrom(state.board, state.flags, id, steps - 1).map((s) => getSpace(state.board, s).type))];
+      return { id, lands, label: [name, cost, `⭐ a ${d}`].filter(Boolean).join(' · '), disabled: price > 0 && p.coins < price };
     });
     // Nunca fica preso: se não puder pagar nenhum, paga o que tiver.
     if (info.every((o) => o.disabled)) for (const o of info) o.disabled = false;
     for (const o of info) if (o.disabled) o.label += ' · sem moedas';
     // Setas no chão, aos pés, uma por caminho: o comando aponta, A confirma.
-    this.stage.showJunction(p.id, spaceId, getCharacter(p.characterId).color, info.map((o) => ({ spaceId: o.id, label: o.label, disabled: o.disabled })));
+    this.stage.showJunction(p.id, spaceId, getCharacter(p.characterId).color, info.map((o) => ({ spaceId: o.id, label: o.label, lands: o.lands, disabled: o.disabled })));
     const enabled = info.filter((o) => !o.disabled);
     // Também se pode ver o tabuleiro inteiro (Ⓨ) antes de escolher.
     let choice: string;
     for (;;) {
-      this.hud.hint(this.mapOpen ? `${p.name}: Ⓨ volta às setas` : `${p.name}: por onde vais? · Ⓨ ver o tabuleiro`, true);
+      this.hud.hint(this.mapOpen ? `${p.name}: Ⓨ volta às setas` : `${p.name}: por onde vais? Cada caminho mostra onde podes parar · Ⓨ ver o tabuleiro`, true);
       choice = await this.ctl.decide(this.seat(p.id), {
         layout: {
           kind: 'choices',
@@ -979,7 +992,7 @@ export class PartyFlow {
     this.stage.focus(p.id, true);
     token.setAnim('dizzy');
     this.stage.floatText(p.id, '👻', '#ffffff');
-    await this.hud.banner('👻 Buuu! O fantasma!', { sub: `Vende uma estrela por ${RULES.ghostStarPrice} 🪙… ou leva-te moedas`, hold: 1.8, color: '#b98cff' });
+    await this.hud.announce('👻 Buuu! O fantasma!', [`Vende uma estrela por ${RULES.ghostStarPrice} moedas… ou leva-te moedas!`], { hold: 1.8, color: '#b98cff' });
     let bought = false;
     if (ghostCanSell(p)) {
       const answer = await this.ctl.decide(seat, {
@@ -1024,7 +1037,7 @@ export class PartyFlow {
     this.stage.faceCamera(p.id);
     if (!canBuyStar(p)) {
       this.stage.token(p.id).setAnim('sad');
-      await this.hud.banner('A estrela!', { sub: `${p.name} precisa de ${RULES.starCost} 🪙 (tem ${p.coins})`, hold: 2 });
+      await this.hud.announce('A estrela!', [`${p.name} precisa de ${RULES.starCost} moedas e tem ${p.coins}.`], { hold: 2 });
       this.stage.token(p.id).setAnim('idle');
       this.stage.focus(p.id);
       return;
@@ -1136,11 +1149,15 @@ export class PartyFlow {
   private async explainItem(p: PartyPlayer, item: ItemId): Promise<void> {
     const seat = this.seat(p.id);
     const def = ITEMS[item];
-    this.hud.panel(`<h2>${esc(p.name)} tem um item novo</h2><h1>${def.emoji} ${esc(def.name)}</h1><p>${esc(def.description)}</p>
+    this.hud.panel(`<h2>${esc(p.name)} tem um item novo</h2><h1>${def.emoji} ${esc(def.name)}</h1>${settings.value.narrator ? '' : `<p>${esc(def.description)}</p>`}
       <p><span class="controls">Usa-se antes de lançar os dados, com o botão X</span></p>
       <p><span class="controls">− para continuar</span></p>`);
     this.ctl.setLayout(seat, { kind: 'pad', title: `${def.emoji} ${def.name}`, sub: def.description, stick: 'none', buttons: { minus: 'Continuar' } });
+    const said = narrator.say([`${def.name}! ${def.description}.`]);
     await this.waitPress(seat);
+    // Quem está ao comando cala o narrador ao continuar; num bot, ouve-se até ao fim.
+    if (!this.ctl.isAuto(seat)) narrator.stop();
+    await said;
     this.hud.panel(null);
   }
 
@@ -1210,7 +1227,7 @@ export class PartyFlow {
     this.stage.focusPoint(this.stage.token(a.id).root.position.x, this.stage.token(a.id).root.position.z, 0.9);
     this.stage.token(a.id).setAnim('block');
     this.stage.token(b.id).setAnim('block');
-    await this.hud.banner(title, { sub: `${a.name} vs ${b.name} · quem perde dá ${RULES.duelCoins} 🪙 e recua ${RULES.duelStepsBack} casas`, hold: 2.2, color: '#ff6b7a' });
+    await this.hud.announce(title, [`${a.name} contra ${b.name}! Quem perder dá ${RULES.duelCoins} moedas e recua ${RULES.duelStepsBack} casas.`], { hold: 2.2, color: '#ff6b7a' });
     const teams: MinigameTeams = { mode: 'ffa', blue: [a.id, b.id], red: [] };
     // Quem está de fora aposta no telemóvel (os bots apostam ao acaso).
     const bets = new Map<string, string>();
@@ -1353,7 +1370,7 @@ export class PartyFlow {
       this.buzz(p.id, [150, 60, 150]);
       const kinds = Object.keys(VILLAIN_LABELS) as (keyof typeof VILLAIN_LABELS)[];
       token.setAnim('dizzy');
-      await this.hud.banner('😈 O Trapaceiro apareceu!', { sub: `Vamos ver que partida prega a ${p.name}…`, hold: 1.6, color: '#b98cff' });
+      await this.hud.announce('😈 O Trapaceiro apareceu!', [`Vamos ver que partida prega a ${p.name}…`], { hold: 1.6, color: '#b98cff' });
       await this.askSpin(p, 'Partida do Trapaceiro', 'Que partida te calha?', 'Sortear');
       await this.hud.roulette('😈 Partida do Trapaceiro', kinds.map((k) => VILLAIN_LABELS[k]), kinds.indexOf(e.event.kind), 1.4);
       if (e.event.kind === 'shuffle') {
@@ -1424,7 +1441,7 @@ export class PartyFlow {
     const { pot } = collectVs(state);
     for (const o of state.players) this.coinBurst(o.id, -RULES.vsStake);
     this.scoreboard();
-    await this.hud.banner('⚔️ VS!', { sub: `${p.name} chamou todos! Cada um põe ${RULES.vsStake} 🪙 · pote de ${pot} 🪙`, hold: 2.4, color: '#ffd23f' });
+    await this.hud.announce('⚔️ VS!', [`${p.name} chamou todos! Cada um põe ${RULES.vsStake} moedas: o pote tem ${pot}.`], { hold: 2.4, color: '#ffd23f' });
     const teams: MinigameTeams = { mode: 'ffa', blue: state.players.map((o) => o.id), red: [] };
     const winners = await this.runMinigame(state.players, teams, '⚔️ VS: o pote é de quem ganhar');
     const got = awardVs(state, winners, pot);
@@ -1718,7 +1735,7 @@ export class PartyFlow {
       };
       updateHud();
       await iris.open(this.engine);
-      if (tiebreak) await this.hud.banner('Desempate!', { sub: 'Quem ganhar esta ronda leva o minijogo', hold: 1.4, color: '#ff6b7a' });
+      if (tiebreak) await this.hud.announce('Desempate!', ['Quem ganhar esta ronda leva o minijogo!'], { hold: 1.4, color: '#ff6b7a' });
       else if (totalRounds > 1) await this.hud.big(`Ronda ${round}`, 1);
       run.intro?.();
       if (!def.noCountdown)
@@ -1797,7 +1814,7 @@ export class PartyFlow {
     this.d.menu.mode = 'off';
     this.waitAll('Fim da festa! Olha para o ecrã.');
     this.hud.setScoreboard(null);
-    await this.hud.banner('Fim da festa!', { sub: 'Hora das estrelas bónus…', hold: 2.4, color: '#ffd23f' });
+    await this.hud.announce('Fim da festa!', ['Chegou a hora das estrelas bónus…'], { hold: 2.4, color: '#ffd23f' });
 
     // Cerimónia: cada estrela bónus entregue em palco
     await iris.close();
@@ -1822,8 +1839,8 @@ export class PartyFlow {
         ceremony.setAnim(p.id, 'idle');
       }
       sound.play('banner');
-      this.hud.headline(`⭐ ${bonus.title}`, { sub: bonus.description, color: '#ffd23f' });
-      await this.wait(2.2);
+      this.hud.headline(`⭐ ${bonus.title}`, { sub: settings.value.narrator ? undefined : bonus.description, color: '#ffd23f' });
+      await Promise.all([this.wait(2.2), narrator.say([`${bonus.title}! ${bonus.description}.`], false)]);
       // Os números de cada um, um de cada vez.
       for (const p of everyone) {
         ceremony.setLabel(p.id, '…', '#ffffff');

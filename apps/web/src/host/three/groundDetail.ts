@@ -89,12 +89,12 @@ export function sandTexture(): THREE.CanvasTexture {
 /**
  * O tone mapping ACES desbota o azul-claro para cinzento. O céu vai por isso com esta intensidade
  * (`scene.backgroundIntensity`) e os bytes da textura são lidos como linear (assim passa pelo ACES
- * com e sem composer). As cores foram calculadas para darem no ecrã zénite #3a7fe0, meio #5d9fee,
- * baixo #8cc4f5 e horizonte #c6e6fb. Acima de ~2.2 o horizonte passa o limiar do bloom e brilha.
+ * com e sem composer). As cores foram calculadas para darem no ecrã zénite #1757b9, meio #2b71d4,
+ * baixo #498ee2 e horizonte #79b5f0. Acima de ~2.2 o horizonte passa o limiar do bloom e brilha.
  */
 export const SKY_INTENSITY = 2.2;
 /** Horizonte do céu, em linear (como os bytes da textura). */
-export const SKY_HORIZON = '#1d7bff';
+export const SKY_HORIZON = '#0629ba';
 
 /** Céu: gradiente (azul forte em cima → claro no horizonte) com nuvens suaves pintadas. */
 export function skyTexture(): THREE.CanvasTexture {
@@ -102,9 +102,9 @@ export function skyTexture(): THREE.CanvasTexture {
     // Equirretangular: 0 = zénite, 0.5 = horizonte. A câmara quase só vê os primeiros 25°, por isso
     // as cores mudam mais perto do horizonte.
     const grd = g.createLinearGradient(0, 0, 0, s);
-    grd.addColorStop(0, '#031367');
-    grd.addColorStop(0.25, '#031ea5');
-    grd.addColorStop(0.4, '#0535fc');
+    grd.addColorStop(0, '#030b30');
+    grd.addColorStop(0.25, '#03104e');
+    grd.addColorStop(0.4, '#04186c');
     grd.addColorStop(0.49, SKY_HORIZON);
     grd.addColorStop(1, SKY_HORIZON);
     g.fillStyle = grd;

@@ -50,13 +50,14 @@ class BalloonRun extends RowMinigame {
   private readonly botNext = new Map<string, number>();
 
   constructor(ctx: MinigameContext) {
-    super(ctx, { spacing: 2.6 });
+    super(ctx, { spacing: 2.6, split: { points: [[0, 0.8], [4.4, -1.6]], pitch: 0.2 } });
     const teams = ctx.mode !== 'ffa';
     const groups: Rower[][] = teams
       ? (['blue', 'red'] as const).map((t) => this.row.filter((r) => r.seat.team === t)).filter((g) => g.length)
       : this.row.map((r) => [r]);
     for (const owners of groups) {
-      const x = owners.reduce((s, r) => s + r.x, 0) / owners.length;
+      // Ecrã dividido: por cima de um dos donos (o meio do grupo pode calhar entre as duas metades).
+      const x = this.rowSplit ? owners[owners.length >> 1]!.x : owners.reduce((s, r) => s + r.x, 0) / owners.length;
       const color = teams ? (owners[0]!.seat.team === 'blue' ? '#2f7dff' : '#ff3b5c') : getCharacter(owners[0]!.seat.characterId).color;
       const group = new THREE.Group();
       const balls: THREE.Object3D[] = [];

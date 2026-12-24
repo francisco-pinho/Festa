@@ -67,7 +67,7 @@ class LookAwayRun extends RowMinigame {
     this.timerBar.position.set(0, 4.6, -4.5);
     this.scene.add(this.timerBar);
     this.camera.position.set(0, 6.4, 10);
-    this.camera.lookAt(0, 1.6, -2);
+    this.fitRow(new THREE.Vector3(0, 1.6, -2), 1.2, 0.5);
     this.showSign('Escolhe para onde olhar!');
   }
 

@@ -51,7 +51,7 @@ class BridgeWorkRun extends DuelMinigame {
     // Água a sério (ondinhas e reflexos), achatada para as ondas não passarem por cima das tábuas.
     this.river.mesh.scale.set(1, 0.3, 9 / (PLANKS + 0.4));
     this.river.mesh.position.set(0, 0.04, 0);
-    themeWater(this.river.mesh, ctx.theme);
+    themeWater(this.river, ctx.theme);
     this.scene.add(this.river.mesh);
     for (const sx of [-1, 1]) {
       const bank = model('ponte', 'margem');

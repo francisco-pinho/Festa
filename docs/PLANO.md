@@ -259,7 +259,7 @@ Cada fase termina testada, com commit e push no seu ramo.
 - [x] Depois: o VIP escolhe **Festa**, **Desportos** ou **Definições**; só na Festa aparecem mapa, rondas e bots
 - [x] A personagem fica para todos os jogos até sair da sala (dá para trocar no menu principal com B)
 
-- [x] **Narrador** («Zé Microfone»): personagem 3D com microfone que explica as regras da festa e do mapa, cada minijogo/duelo e cada desporto antes de começar; fala em voz alta (voz do browser em português de Portugal), gesticula e acena a cada palavra; «−» salta; música baixa enquanto fala; pode desligar-se nas definições
+- [x] **Narrador** («Narracleta da Silva»): personagem 3D com microfone que explica as regras da festa e do mapa, cada minijogo/duelo e cada desporto antes de começar; fala em voz alta (voz do browser em português de Portugal), gesticula e acena a cada palavra; «−» salta; música baixa enquanto fala; pode desligar-se nas definições
 - [x] Comando: cruz e botões encostados às pontas do ecrã; boxe com câmara de lado que só acompanha para os lados e cordas da frente quase transparentes quando os lutadores se aproximam
 
 ### Fase 9 — Cenários novos (pedido 19)

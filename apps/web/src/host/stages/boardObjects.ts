@@ -250,6 +250,79 @@ export class BoardObjects {
     }
   }
 
+  /**
+   * Sinais de madeira ao lado do caminho, com a seta no sentido em que se anda: um em cada saída dos
+   * cruzamentos e, no resto, de 11 em 11 m. Só onde há chão à altura do caminho e nada de `scenery`
+   * (nem outros objetos) no sítio; onde não couber, não há sinal.
+   */
+  placeSigns(scenery: THREE.Object3D): void {
+    scenery.updateMatrixWorld(true);
+    const grounds: THREE.Mesh[] = [];
+    const blocks: THREE.Box3[] = [];
+    scenery.traverseVisible((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || (o as THREE.InstancedMesh).isInstancedMesh) return;
+      const box = new THREE.Box3().setFromObject(m);
+      if (box.max.x - box.min.x > 14 || box.max.z - box.min.z > 14) grounds.push(m);
+      else if (box.max.y - box.min.y > 0.5) blocks.push(box);
+    });
+    const ray = new THREE.Raycaster();
+    const down = new THREE.Vector3(0, -1, 0);
+    const box = new THREE.Box3();
+    const others = [...this.group.children];
+    const signs: THREE.Vector3[] = [];
+
+    /** Sítio livre ao lado do troço `a → b`: primeiro o lado de lá (como em `beside`), a meio e depois mais perto das pontas. */
+    const findSpot = (a: Space, b: Space, perp: THREE.Vector2, gap: number): THREE.Vector3 | null => {
+      const far = perp.y <= 0 ? 1 : -1;
+      for (const t of [0.5, 0.7, 0.3, 0.1])
+        for (const side of [far, -far]) {
+          const x = a.x + (b.x - a.x) * t + perp.x * 2.1 * side;
+          const z = a.z + (b.z - a.z) * t + perp.y * 2.1 * side;
+          const y = THREE.MathUtils.lerp(a.y ?? 0, b.y ?? 0, t);
+          if (this.clearance(x, z) < 2.05) continue; // mais perto de outro caminho, parecia ser desse
+          if (signs.some((s) => Math.hypot(s.x - x, s.z - z) < gap)) continue;
+          if (others.some((o) => Math.hypot(o.position.x - x, o.position.z - z) < (o === this.bank ? 3 : 2))) continue;
+          box.min.set(x - 0.7, y + 0.1, z - 0.7);
+          box.max.set(x + 0.7, y + 1.9, z + 0.7);
+          if (blocks.some((k) => k.intersectsBox(box))) continue;
+          ray.set(new THREE.Vector3(x, y + 6, z), down);
+          const hit = ray.intersectObjects(grounds, false)[0]?.point;
+          if (hit && hit.y > y - 0.45 && hit.y < y + 0.7) return hit;
+        }
+      return null;
+    };
+
+    const edges = this.board.spaces.flatMap((s) =>
+      s.next.filter((n) => !this.board.tunnels.some((t) => t.from === s.id && t.to === n)).map((n) => ({ a: s, b: getSpace(this.board, n), fork: s.next.length > 1 })),
+    );
+    for (const { a, b, fork } of [...edges.filter((e) => e.fork), ...edges.filter((e) => !e.fork)]) {
+      const { dir, perp } = frame(a, b);
+      const at = findSpot(a, b, perp, fork ? 2 : 11);
+      if (!at) continue;
+      signs.push(at);
+      // Virado para a câmara do mapa (+z) e um pouco para quem vem a andar, que senão o via de lado.
+      const face = perp.clone().multiplyScalar(perp.y >= 0 ? 1 : -1);
+      const front = face.multiplyScalar(Math.cos(0.35)).addScaledVector(dir, -Math.sin(0.35));
+      const sign = model('tabuleiro', 'sinal');
+      sign.position.copy(at);
+      sign.rotation.y = Math.atan2(front.x, front.y);
+      if (front.y * dir.x - front.x * dir.y < 0) sign.scale.x = -1; // a seta do modelo aponta para +x
+      this.group.add(sign);
+    }
+  }
+
+  /** Sítio do objeto que pertence a esta casa (alavanca, canhão, banco ou cancela), se houver. */
+  objectAt(spaceId: number): THREE.Vector3 | null {
+    let o: THREE.Object3D | null | undefined =
+      this.levers.get(spaceId)?.stick ??
+      this.cannons.get(spaceId)?.obj ??
+      (getSpace(this.board, spaceId).type === 'bank' ? this.bank : null) ??
+      this.barriers.find((b) => b.gate.from === spaceId)?.moving;
+    while (o && o.parent !== this.group) o = o.parent;
+    return o?.position ?? null;
+  }
+
   /** Assenta no terreno do Blender o que está ao lado das casas (o chão aí pode ser mais baixo ou mais alto). */
   seat(ground: THREE.Mesh): void {
     const ray = new THREE.Raycaster();

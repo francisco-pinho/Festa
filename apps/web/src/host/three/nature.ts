@@ -24,6 +24,9 @@ export const FOLIAGE_NAME = /^(palm-|Bush_|Grass_|Tree_|tree_single|trees_)/;
 /** Quanto se escurece a relva dos terrenos do Blender (cor por vértice muito clara); os tufos também. */
 export const TERRAIN_GRASS_SHADE = 0.62;
 
+/** Força do caminho de terra batida por cima da relva (0 = não se vê, 1 = terra opaca). */
+const PATH_STRENGTH = 0.7;
+
 /** Textura de pormenor (tons de cinzento, repete-se) e o fator que lhe põe a média em 1. */
 interface Detail {
   tex: THREE.Texture;
@@ -182,7 +185,9 @@ uniform sampler2D natSand;
 uniform sampler2D natBark;
 uniform vec3 natGain;
 uniform float natSeaY;
-uniform vec3 natSea;`;
+uniform vec3 natSea;
+uniform sampler2D natPath;
+uniform vec4 natPathRect;`;
 
 // Relva onde a cor é verde, areia no resto, estrias de rocha nas falésias (esbatidas ao longe:
 // senão viram grão); e manchas grandes e suaves na relva (mais viçosa ou mais seca).
@@ -198,6 +203,10 @@ const TERRAIN_MAIN = /* glsl */ `
   float db = mix(1.0, natTri(natBark, vNatPos * vec3(0.5, 0.15, 0.5), w) * natGain.z, near);
   float big = 1.0 + 0.07 * sin(vNatPos.x * 0.09 + 1.8 * sin(vNatPos.z * 0.07)) * sin(vNatPos.z * 0.11 + 0.6);
   diffuseColor.rgb *= mix(mix(ds, dg * big * ${TERRAIN_GRASS_SHADE.toFixed(2)}, grass), db, steep);
+  // Caminho de terra batida entre as casas: meio transparente e com a borda irregular.
+  float path = texture2D(natPath, (vNatPos.xz - natPathRect.xy) / natPathRect.zw).r;
+  path += 0.14 * sin(vNatPos.x * 2.3 + 1.6 * sin(vNatPos.z * 1.7)) * sin(vNatPos.z * 2.9 + 0.8);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.456, 0.254, 0.098) * ds, ${PATH_STRENGTH.toFixed(2)} * smoothstep(0.3, 0.7, path));
   // Fundo do mar: ganha a cor da água com a profundidade (2.4 m abaixo já é igual ao fundo da água).
   diffuseColor.rgb = mix(diffuseColor.rgb, natSea, smoothstep(natSeaY, natSeaY - 2.4, vNatPos.y));
 }`;
@@ -260,13 +269,15 @@ export function foliage(mesh: THREE.Mesh): void {
 }
 
 /** Terreno com cor por vértice (mapas do Blender): relva, areia e rocha com pormenor (ver acima). */
+/** `path`: máscara do caminho (branco = terra) e o retângulo do mundo que ela cobre (x, z, largura, fundo). */
 /** `sea`: nível e cor da água (a mesma `Color` do material: segue-a), para o fundo do mar. */
-export function terrain(mesh: THREE.Mesh, sea?: { level: number; color: THREE.Color }): void {
+export function terrain(mesh: THREE.Mesh, path: { tex: THREE.Texture; rect: THREE.Vector4 }, sea?: { level: number; color: THREE.Color }): void {
   const mat = mesh.material as THREE.MeshStandardMaterial;
   if (Array.isArray(mat) || !mat.isMeshStandardMaterial || done.has(mat)) return;
   done.add(mat);
   mat.roughness = 1;
   mat.metalness = 0;
+  mat.addEventListener('dispose', () => path.tex.dispose()); // a máscara é só deste mapa
   const grass = grassTexture();
   const sand = sandTexture();
   const b = bark();
@@ -281,6 +292,8 @@ export function terrain(mesh: THREE.Mesh, sea?: { level: number; color: THREE.Co
       natGain: { value: gain },
       natSeaY: { value: sea?.level ?? -1e6 },
       natSea: { value: sea?.color ?? new THREE.Color() },
+      natPath: { value: path.tex },
+      natPathRect: { value: path.rect },
     },
     [VERTEX_COMMON, VERTEX_MAIN],
     [`${FRAGMENT_COMMON}\n${TERRAIN_COMMON}`, TERRAIN_MAIN],

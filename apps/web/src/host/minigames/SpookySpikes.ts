@@ -46,8 +46,8 @@ class SpookySpikesRun extends RowMinigame {
   private speed = 8;
 
   constructor(ctx: MinigameContext) {
-    super(ctx, { spacing: SPACING, ground: '#4a5a3a' });
-    this.half = (this.row.length * SPACING) / 2 + 1;
+    super(ctx, { spacing: SPACING, ground: '#4a5a3a', split: { points: [[0, 1], [3.1, 0]], pitch: 0.45 } });
+    this.half = this.span / 2 + 1;
     // Caminho de pedra escura por onde vêm os obstáculos.
     const path = mesh(new THREE.PlaneGeometry(this.half * 2 + 1, 44), surface('cobble', '#4b4058'), { cast: false, receive: true });
     path.rotation.x = -Math.PI / 2;

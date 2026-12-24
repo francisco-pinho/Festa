@@ -271,19 +271,54 @@ function bodyGeometry(): THREE.LatheGeometry {
   return bodyGeo;
 }
 
-const tops = new Map<SpaceType, THREE.Material>();
+const tops = new Map<SpaceType, THREE.MeshPhysicalMaterial>();
 const bodies = new Map<SpaceType, THREE.Material>();
+
+function topOf(type: SpaceType): THREE.MeshPhysicalMaterial {
+  let m = tops.get(type);
+  if (!m) tops.set(type, (m = topMaterial(type)));
+  return m;
+}
+
+/** Tampos destes tipos de casa, lado a lado, virados para a câmara e por cima de tudo. */
+export function spaceIcons(types: SpaceType[], height: number): THREE.Sprite {
+  const px = 192;
+  const canvas = document.createElement('canvas');
+  canvas.width = px * types.length;
+  canvas.height = px;
+  const g = canvas.getContext('2d')!;
+  types.forEach((type, i) => {
+    const x = (i + 0.5) * px;
+    g.save();
+    g.beginPath();
+    g.arc(x, px / 2, px * 0.47, 0, Math.PI * 2);
+    g.clip();
+    g.drawImage(topOf(type).map!.image as HTMLCanvasElement, i * px, 0, px, px);
+    g.restore();
+    // Contorno escuro, para se destacar do cenário.
+    g.strokeStyle = '#0a0f2a';
+    g.lineWidth = px * 0.045;
+    g.beginPath();
+    g.arc(x, px / 2, px * 0.47, 0, Math.PI * 2);
+    g.stroke();
+  });
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false, depthWrite: false, transparent: true }));
+  sprite.scale.set(height * types.length, height, 1);
+  sprite.renderOrder = 10;
+  return sprite;
+}
 
 /** Uma casa do tipo pedido, com a base em y = 0 (o tampo fica em TILE_TOP). */
 export function spaceTile(type: SpaceType): THREE.Group {
-  if (!tops.has(type)) {
-    tops.set(type, topMaterial(type));
+  if (!bodies.has(type)) {
     bodies.set(type, new THREE.MeshPhysicalMaterial({ color: SPACE_STYLE[type].color, vertexColors: true, roughness: 0.5, clearcoat: 0.45, clearcoatRoughness: 0.3 }));
   }
   topGeo ??= new THREE.CircleGeometry(TOP_R, 64);
   const body = mesh(bodyGeometry(), bodies.get(type)!, { cast: false, receive: true });
   // O círculo deitado fica com as UV direitas para a câmara (v para −z, u para +x).
-  const top = mesh(topGeo, tops.get(type)!, { cast: false, receive: true });
+  const top = mesh(topGeo, topOf(type), { cast: false, receive: true });
   top.rotation.x = -Math.PI / 2;
   top.position.y = TILE_TOP + 0.002;
   const g = new THREE.Group();

@@ -35,8 +35,9 @@ class PizzaRun extends RowMinigame {
   private order = 0;
 
   constructor(ctx: MinigameContext) {
-    super(ctx, { spacing: 2.8 });
     const teams = ctx.mode !== 'ffa';
+    // Em equipas a pizza gigante é de todos: não se divide.
+    super(ctx, { spacing: 2.8, split: teams ? undefined : { points: [[0.2, -0.3], [3.6, -3.2]], pitch: 0.4 } });
     const groups: Rower[][] = teams
       ? (['blue', 'red'] as const).map((t) => this.row.filter((r) => r.seat.team === t)).filter((g) => g.length)
       : this.row.map((r) => [r]);

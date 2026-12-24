@@ -253,7 +253,7 @@ class JigsawRun extends RowMinigame {
     } else shadows.set(0);
   }
 
-  views(): SplitScreen | null {
+  override views(): SplitScreen | null {
     const g = this.growth;
     if (!g) return null;
     const { lerp } = THREE.MathUtils;

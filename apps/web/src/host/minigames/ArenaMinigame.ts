@@ -50,7 +50,7 @@ export abstract class ArenaMinigame implements MinigameRun {
   constructor(protected readonly ctx: MinigameContext) {
     setupSky(this.scene, { fog: [70, 200] });
     this.scene.add(this.water.mesh);
-    themeWater(this.water.mesh, ctx.theme);
+    themeWater(this.water, ctx.theme);
     this.camera.position.set(0, 22, 20);
     this.camera.lookAt(0, 0, 1.5);
   }
@@ -193,8 +193,7 @@ export abstract class ArenaMinigame implements MinigameRun {
   private splash(x: number, y: number, z: number): void {
     const geo = new THREE.RingGeometry(0.4, 0.75, 28);
     geo.rotateX(-Math.PI / 2);
-    const lava = (this.water.mesh.material as THREE.MeshStandardMaterial).color.r > 0.6;
-    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: lava ? '#ffb347' : '#ffffff', transparent: true, opacity: 0.8, depthWrite: false }));
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: this.water.isLava ? '#ffb347' : '#ffffff', transparent: true, opacity: 0.8, depthWrite: false }));
     m.position.set(x, y + 0.35, z);
     this.scene.add(m);
     this.splashes.push({ mesh: m, t: 0 });

@@ -3,7 +3,8 @@ passagem (vão escuro da passagem secreta), cancela (peça 'braco' que roda em z
 (peça 'braco'), portagem (cabine), géiser (peça 'jato' que o jogo estica), canhao_parque (às riscas)
 e banco (o cofre). Também do palco do tabuleiro (stages/BoardStage.ts): a seta dos cruzamentos
 (slot a = corpo, b = contorno; deitada, a apontar para +z, com a cauda em z -1), a armadilha de
-mandíbulas aberta e o placar do banco e das portagens (o jogo pinta o texto no painel)."""
+mandíbulas aberta, o placar do banco e das portagens (o jogo pinta o texto no painel) e o sinal de
+madeira que indica o sentido do caminho (a apontar para +x, virado para +z)."""
 import os
 import random
 import sys
@@ -121,5 +122,28 @@ m.part('pernas', *(move(beam('kaykit-resources/Wood_Plank_A', (sx, -1.5, -0.16),
 # Armadilha de urso da KayKit, aberta.
 m = Model('armadilha')
 m.add(kaykit('kaykit-mixed2/beartrap_A', scale=0.5))
+
+# Sinal de madeira: poste de tronco (entra no chão, para os declives) e seta de tábuas inclinada para cima,
+# para se ler com a câmara de cima. Aponta para +x; o jogo espelha-o para apontar para −x.
+m = Model('sinal')
+m.add(beam('kaykit-resources/Wood_Plank_A', (0, -1.2, 0), (0, 1.5, 0), 0.22, 0.2))
+
+
+def sign_part(o, z):
+    """Peça do painel da seta, à distância `z` do plano dele."""
+    return move(move(o, at=(0, 0, z)), at=(0, 1.35, 0.2), rot=(-0.6, 0, 0))
+
+
+def sign_arrow(p):
+    """Contorno da seta, com `p` de margem."""
+    return [(-0.85 - p, -0.27 - p), (0.25 - p, -0.27 - p), (0.25 - p, -0.55 - p * 2), (0.95 + p * 1.6, 0), (0.25 - p, 0.55 + p * 2), (0.25 - p, 0.27 + p), (-0.85 - p, 0.27 + p)]
+
+
+m.add(sign_part(prism('contorno', sign_arrow(0.07), 0.1, toon('#7a4a26'), bevel=0.02), 0))
+m.add(sign_part(prism('seta', sign_arrow(0), 0.1, toon('#e0a45c'), bevel=0.02), 0.05))
+# Junta entre as duas tábuas e os pregos.
+m.add(sign_part(box('junta', 1.05, 0.03, 0.02, toon('#7a4a26'), at=(-0.3, 0, 0), bevel=0), 0.1), cast=False)
+for y in (-0.14, 0.14):
+    m.add(sign_part(cyl('prego', 0.045, 0.045, 0.04, toon('#3b3b48'), seg=10, at=(-0.68, y, 0), rot=(PI / 2, 0, 0)), 0.1), cast=False)
 
 export('tabuleiro')

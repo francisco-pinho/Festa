@@ -111,9 +111,9 @@ class QuickDrawRun extends DuelMinigame {
     this.referee.root.position.set(0, FLOOR + 0.4, -2.6);
     this.referee.faceYaw(0, true);
     this.scene.add(this.referee.root);
-    // Braço direito sempre esticado para cima, com a pistola na mão (alvo por cima do ombro).
+    // Braço direito sempre levantado para o lado, com a pistola na mão (a direito para cima ficava dentro da cabeça).
     const armUp = new THREE.Object3D();
-    armUp.position.set(-0.45, 2.75, 0.1);
+    armUp.position.set(-1.5, 2.0, 0.3);
     this.referee.root.add(armUp);
     this.referee.reach(null, armUp);
     const flag = new THREE.Group();

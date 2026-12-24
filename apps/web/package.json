@@ -13,7 +13,12 @@
     "@dimforge/rapier3d-compat": "^0.21.0",
     "@festa/game": "^0.2.0",
     "@fontsource-variable/fredoka": "^5.3.1",
+    "@fontsource/creepster": "^5.3.1",
     "@fontsource/lilita-one": "^5.3.1",
+    "@fontsource/ribeye": "^5.3.1",
+    "@fontsource/rye": "^5.3.1",
+    "@fontsource/sancreek": "^5.3.1",
+    "@fontsource/tilt-neon": "^5.3.1",
     "qrcode": "^1.5.4",
     "socket.io-client": "^4.8.4",
     "three": "^0.187.0"

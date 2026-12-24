@@ -70,16 +70,114 @@ export function waterNormalMap(): THREE.CanvasTexture {
   return waterNormals;
 }
 
+/** Ruído e placas de crosta da lava (coordenadas do mundo, em metros). */
+const LAVA_GLSL = /* glsl */ `
+uniform float uTime;
+varying vec2 vLavaPos;
+vec2 lavaHash(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.xx + q.yz) * q.zy);
+}
+float lavaNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(lavaHash(i).x, lavaHash(i + vec2(1.0, 0.0)).x, f.x),
+             mix(lavaHash(i + vec2(0.0, 1.0)).x, lavaHash(i + vec2(1.0, 1.0)).x, f.x), f.y);
+}
+float lavaFbm(vec2 p) {
+  float s = 0.0, a = 0.5;
+  for (int i = 0; i < 4; i++) {
+    s += a * lavaNoise(p);
+    p = mat2(1.6, 1.2, -1.2, 1.6) * p;
+    a *= 0.5;
+  }
+  return s;
+}
+// Distância à fenda entre duas placas (0 = na fenda).
+float lavaPlates(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  float d1 = 8.0, d2 = 8.0;
+  for (int y = -1; y <= 1; y++)
+    for (int x = -1; x <= 1; x++) {
+      vec2 g = vec2(float(x), float(y));
+      vec2 h = lavaHash(i + g);
+      float d = length(g + 0.5 + 0.38 * sin(uTime * 0.15 + 6.2831 * h) - f);
+      if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+    }
+  return d2 - d1;
+}
+`;
+
+/**
+ * Lava: placas de crosta escura a derivar devagar sobre rocha derretida, com as fendas a brilhar
+ * (amarelo no fundo, vermelho junto à crosta) e algumas zonas abertas onde a crosta ainda não secou.
+ */
+function lavaMaterial(uTime: { value: number }): THREE.MeshStandardMaterial {
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.9, envMapIntensity: 0.4 });
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = uTime;
+    shader.vertexShader = shader.vertexShader
+      .replace('void main() {', 'uniform float uTime;\nvarying vec2 vLavaPos;\nvoid main() {')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        // Ondas como as da água, mas baixas e lentas: a lava é espessa.
+        transformed.y += sin(position.x * 0.15 + uTime * 0.4) * 0.08 + cos(position.z * 0.18 + uTime * 0.3) * 0.06;
+        vLavaPos = (modelMatrix * vec4(position, 1.0)).xz;`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('void main() {', `${LAVA_GLSL}\nvoid main() {`)
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        vec2 lavaP = vLavaPos + vec2(uTime * 0.1, uTime * 0.06);
+        lavaP += 1.3 * (vec2(lavaNoise(vLavaPos * 0.45 + uTime * 0.05), lavaNoise(vLavaPos * 0.45 + 17.0 - uTime * 0.04)) - 0.5);
+        float lavaGrain = lavaFbm(lavaP * 1.7);
+        float lavaEdge = lavaPlates(lavaP * 0.42) + (lavaGrain - 0.47) * 0.5;
+        // Zonas mais quentes: a crosta recua e as fendas alargam.
+        float lavaHot = smoothstep(0.5, 0.85, lavaNoise(vLavaPos * 0.16 + uTime * 0.03));
+        float lavaCrust = smoothstep(0.02, 0.2, lavaEdge - lavaHot * 0.2);
+        diffuseColor.rgb = mix(vec3(0.03, 0.008, 0.004), mix(vec3(0.008, 0.005, 0.005), vec3(0.06, 0.036, 0.03), lavaGrain), lavaCrust);`,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `{
+          // Relevo da crosta, tirado da altura no ecrã; ao longe suaviza, senão cintila.
+          float lavaH = (lavaCrust * 0.16 + lavaGrain * lavaCrust * 0.3) * (1.0 - smoothstep(40.0, 90.0, length(vViewPosition)));
+          vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
+          vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
+          float det = dot(sx, r1);
+          normal = normalize(abs(det) * normal - sign(det) * (dFdx(lavaH) * r1 + dFdy(lavaH) * r2));
+        }`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `{
+          float heat = (1.0 - lavaCrust) * (0.35 + 1.1 * lavaFbm(lavaP * 0.9 - uTime * 0.12));
+          vec3 glow = mix(vec3(0.3, 0.005, 0.0), vec3(0.95, 0.085, 0.002), smoothstep(0.3, 0.85, heat));
+          glow = mix(glow, vec3(1.5, 0.42, 0.02), smoothstep(0.85, 1.15, heat));
+          totalEmissiveRadiance += glow * smoothstep(0.0, 0.25, heat);
+          // A crosta junto às fendas fica em brasa.
+          totalEmissiveRadiance += vec3(0.22, 0.012, 0.0) * lavaCrust * (1.0 - smoothstep(0.1, 0.5, lavaEdge - lavaHot * 0.2));
+        }`,
+      );
+  };
+  mat.customProgramCacheKey = () => 'festa-lava';
+  return mat;
+}
+
 /**
  * Água: ondas grandes calculadas na placa gráfica, ondinhas com dois mapas de normais a deslizar
  * em sentidos diferentes, reflexo do céu e efeito de Fresnel (vista de cima é mais escura e
  * transparente; ao longe, rasante, fica clara e espelhada), com brilhos do sol.
- * A cor de base é `material.color` (o sumo, por exemplo, troca-a por lava).
+ * A cor de base é `material.color`; `setLava` troca a água por lava.
  */
 export class Water {
   readonly mesh: THREE.Mesh;
   private readonly geometry: THREE.PlaneGeometry;
   private readonly uniforms = { uTime: { value: 0 } };
+  private readonly waterMat: THREE.MeshPhysicalMaterial;
 
   constructor(size = 400) {
     this.geometry = new THREE.PlaneGeometry(size, size, 120, 120);
@@ -150,16 +248,26 @@ export class Water {
         );
     };
     mat.customProgramCacheKey = () => 'festa-water';
+    this.waterMat = mat;
     this.mesh = new THREE.Mesh(this.geometry, mat);
     this.mesh.position.y = -0.7;
     this.mesh.receiveShadow = true;
-    // Fundo com a cor da água (a mesma cor: a lava também muda): sem ele, a água transparente
+    // Fundo com a cor da água (a mesma cor): sem ele, a água transparente
     // deixa ver o céu por baixo, muito mais claro do que o mar.
     const bedMat = new THREE.MeshLambertMaterial();
     bedMat.color = mat.color;
     const bed = new THREE.Mesh(new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2), bedMat);
     bed.position.y = -3;
     this.mesh.add(bed);
+  }
+
+  get isLava(): boolean {
+    return this.mesh.material !== this.waterMat;
+  }
+
+  /** Troca entre água e lava. */
+  setLava(on: boolean): void {
+    if (on !== this.isLava) this.mesh.material = on ? lavaMaterial(this.uniforms.uTime) : this.waterMat;
   }
 
   update(time: number): void {

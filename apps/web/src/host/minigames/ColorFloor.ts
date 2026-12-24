@@ -102,9 +102,7 @@ class ColorFloorRun extends ArenaMinigame {
 
   /** Mar aberto (sempre água a sério, mesmo no vulcão) com barcos a balançar ao fundo. */
   private buildSea(ctx: MinigameContext): void {
-    const wm = this.water.mesh.material as THREE.MeshStandardMaterial;
-    wm.color.set('#0d5585');
-    wm.emissive = new THREE.Color('#000000');
+    this.water.setLava(false);
     this.water.mesh.position.y = WATER_Y;
     const hullColors = ['#c0392b', '#2f6db5', '#f2f2f2', '#2e8b57', '#e0a030'];
     for (let i = 0; i < 7; i++) {

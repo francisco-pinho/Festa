@@ -210,6 +210,13 @@ export function distancesTo(board: Board, target: number, flags?: Record<string,
   return dist;
 }
 
+/** Casas onde se pode parar a andar `steps` casas a partir de `from` (várias, se houver mais cruzamentos pelo caminho). */
+export function landingsFrom(board: Board, flags: Record<string, boolean>, from: number, steps: number): number[] {
+  let at = new Set([from]);
+  for (let i = 0; i < steps; i++) at = new Set([...at].flatMap((id) => openNext(board, flags, id)));
+  return [...at];
+}
+
 // ── Construtor de mapas ───────────────────────────────────
 
 type Point = { x: number; z: number };

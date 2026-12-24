@@ -108,9 +108,8 @@ class VolleyRun extends ArenaMinigame {
   /** Praia: areia larga, mar ao fundo (nunca lava), palmeiras e chapéus de sol à volta do campo. */
   private buildBeach(): void {
     const { HX, HZ } = this;
-    const m = this.water.mesh.material as THREE.MeshStandardMaterial;
-    m.color.set('#17689a');
-    m.emissive = new THREE.Color('#000000');
+    this.water.setLava(false);
+    (this.water.mesh.material as THREE.MeshStandardMaterial).color.set('#17689a');
     this.water.mesh.position.y = -0.35;
     // Areia: vai de trás da câmara até ao mar, que fica ao fundo.
     const depth = HZ * 2 + 40;

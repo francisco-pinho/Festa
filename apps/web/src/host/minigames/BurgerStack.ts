@@ -59,7 +59,7 @@ class BurgerStackRun extends RowMinigame {
   private camY = 2.5;
 
   constructor(ctx: MinigameContext) {
-    super(ctx, { spacing: SPACING });
+    super(ctx, { spacing: SPACING, split: { points: [[0.4, 1], [4, 0.4]], pitch: 0.13 } });
     this.cooks = this.row.map((r) => {
       r.model.root.position.z = -1.1;
       // Mesa com prato e o pão de baixo.
@@ -81,6 +81,8 @@ class BurgerStackRun extends RowMinigame {
     this.camY += (Math.max(2.5, tallest + 0.5) - this.camY) * k;
     this.camera.position.set(0, this.camY + 2.5, Math.max(9.5, width * 0.72));
     this.camera.lookAt(0, this.camY, 0);
+    // Ecrã dividido: cabe a pilha mais alta com o ingrediente por cima.
+    if (this.rowSplit) this.rowSplit.points[1]![0] = this.camY + 1.4;
   }
 
   private score(id: string): number {

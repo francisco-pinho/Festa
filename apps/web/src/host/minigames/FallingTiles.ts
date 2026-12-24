@@ -43,8 +43,7 @@ class FallingTilesRun extends ArenaMinigame {
   constructor(ctx: MinigameContext) {
     super(ctx);
     this.crumble = (ctx.round ?? 1) >= 2 ? 0.9 : 1.3;
-    (this.water.mesh.material as THREE.MeshStandardMaterial).color.set('#ff5a1f');
-    (this.water.mesh.material as THREE.MeshStandardMaterial).emissive = new THREE.Color('#b32400');
+    this.water.setLava(true);
     // Grelha de hexágonos (colunas desencontradas) dentro de um círculo.
     const w = HEX * Math.sqrt(3);
     const colors = ['#9ad0ff', '#b8f0c8', '#ffe39a', '#ffb3c1'];

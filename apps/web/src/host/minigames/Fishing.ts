@@ -6,12 +6,13 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { disposeObject, textSprite } from '../three/materials';
-import { kit, model } from '../three/props';
+import { disposeObject, mesh, textSprite } from '../three/materials';
+import { kit, model, pickProp } from '../three/props';
 import { Water } from '../stages/environment';
 import { RowMinigame, type Rower } from './RowMinigame';
 import type { MinigameContext, MinigameDef, MinigameScore } from './types';
 import { rankBy, teamWinners } from './rank';
+import { GroundSpots, themeFloor, themeProps, themeRim } from './scenery';
 
 const PRIZES = [
   { emoji: '🧰', name: 'Baú!', points: 5, chance: 0.18 },
@@ -48,13 +49,12 @@ class FishingRun extends RowMinigame {
   private readonly round: number;
 
   constructor(ctx: MinigameContext) {
-    super(ctx, { spacing: 2.6, ground: null, decor: false });
+    super(ctx, { spacing: 2.6, ground: null, decor: false, split: { points: [[-1, -4.7], [3.2, 1]], pitch: 0.2, back: true, gap: 14 } });
     this.round = Math.max(1, ctx.round ?? 1);
     this.window = Math.max(0.38, 0.65 - (this.round - 1) * 0.1);
     this.water.mesh.position.y = -0.6;
     this.scene.add(this.water.mesh);
-    const n = this.row.length;
-    const width = n * 2.6 + 2;
+    const width = this.span + 2;
     // Pontão de madeira com estacas
     const parts = Math.round(width / 2); // troços de 2 m
     for (let i = 0; i < parts; i++) {
@@ -69,6 +69,7 @@ class FishingRun extends RowMinigame {
         post.position.set((sx * width) / 2, -0.9, z);
         this.scene.add(post);
       }
+    this.buildShore(width);
     for (const r of this.row) {
       r.model.root.position.set(r.x, 0, 1);
       r.model.faceYaw(Math.PI, true);
@@ -94,6 +95,44 @@ class FishingRun extends RowMinigame {
     this.fitRow(new THREE.Vector3(0, 0.6, -1.5), 1.2);
     // As boias caem mais perto da câmara do que a fila: também têm de caber (a das pontas saía do ecrã).
     this.fitRow(new THREE.Vector3(0, 0.6, -1.5), -0.5, CAST_Z - 0.5);
+  }
+
+  /** Terra atrás do pontão (a câmara está em -Z): areia/rocha à beira da água, chão do mapa e cenário. */
+  private buildShore(width: number): void {
+    const land = (z0: number, wave: number, top: number, mat: THREE.Material) => {
+      const shape = new THREE.Shape();
+      shape.moveTo(130, 110);
+      shape.lineTo(-130, 110);
+      for (let x = -130; x <= 130; x++) shape.lineTo(x, z0 + (Math.sin(x * 0.23) + Math.sin(x * 0.61 + 1)) * wave);
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: 1.5, bevelEnabled: false });
+      geo.rotateX(Math.PI / 2); // deitada: o y da forma passa a z e a espessura vai para baixo
+      const m = mesh(geo, mat, { cast: false, receive: true });
+      m.position.y = top;
+      this.scene.add(m);
+    };
+    // A beira fica sempre debaixo do fim do pontão (z = 2.8), que assenta na terra.
+    land(2.2, 0.2, -0.25, themeRim(this.ctx.theme));
+    land(5.2, 0.4, -0.12, themeFloor(this.ctx.theme));
+
+    const rng = this.ctx.rng;
+    const theme = themeProps(this.ctx.theme);
+    const spots = new GroundSpots();
+    const half = width / 2 + 24;
+    const line = (keys: readonly string[], gap: number, z: number, depth: number, h: [number, number]) => {
+      for (let x0 = -half; x0 < half; x0 += gap) {
+        const o = pickProp(keys, rng.next(), { height: h[0] + rng.next() * (h[1] - h[0]) });
+        if (!o) continue;
+        const x = x0 + rng.next() * gap * 0.6;
+        const oz = z + rng.next() * depth;
+        if (!spots.claim(o, x, oz)) continue;
+        o.position.set(x, -0.12, oz);
+        o.rotation.y = Math.PI + (rng.next() - 0.5) * 0.6; // virado para a câmara
+        this.scene.add(o);
+      }
+    };
+    line(theme.small, 2.6, 6.5, 2.5, [0.6, 1.3]);
+    line(theme.tall, 4, 12, 4, [4, 6.5]);
+    line(theme.tall, 4.5, 20, 6, [7, 11]);
   }
 
   scores(): MinigameScore[] {

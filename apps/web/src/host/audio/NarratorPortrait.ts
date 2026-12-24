@@ -18,6 +18,8 @@ export class NarratorPortrait {
   /** Energia da fala (sobe e desce suavemente), impulso das palavras e entusiasmo. */
   private energy = 0;
   private beat = 0;
+  /** `beat` suavizado: a cabeça acompanha a palavra em vez de saltar. */
+  private nod = 0;
   private excited = 0;
   private t = 0;
   /** Próximo gesto com os braços enquanto fala. */
@@ -102,6 +104,7 @@ export class NarratorPortrait {
     const k = 1 - Math.exp(-dt * 4);
     this.energy += ((this.talking ? 1 : 0) - this.energy) * k;
     this.beat *= Math.exp(-dt * 5);
+    this.nod += (this.beat - this.nod) * (1 - Math.exp(-dt * 10));
     this.excited *= Math.exp(-dt * 0.8);
     const e = this.energy;
     const t = this.t;
@@ -110,7 +113,7 @@ export class NarratorPortrait {
     if (this.talking && this.gestureIn <= 0) this.gesture();
     if (!this.talking && this.model.anim !== 'idle' && this.gestureIn <= 0) this.model.setAnim('idle');
     const pose = this.model.pose;
-    pose.headX = e * (0.05 * Math.sin(t * 5.2) + 0.07 * this.beat) - 0.04 * e;
+    pose.headX = e * (0.05 * Math.sin(t * 5.2) + 0.07 * this.nod) - 0.04 * e;
     pose.headY = e * 0.1 * Math.sin(t * 1.3);
     pose.headZ = e * 0.05 * Math.sin(t * 1.9 + 1);
     pose.chestY = e * 0.08 * Math.sin(t * 1.1 + 0.5);

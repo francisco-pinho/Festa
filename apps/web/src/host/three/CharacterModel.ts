@@ -141,6 +141,9 @@ export class CharacterModel {
   /** Animação para onde se volta depois das animações de uma vez (ex.: guarda no boxe). */
   restAnim: CharacterAnim = 'idle';
 
+  /** Do osso da cabeça (no pescoço) ao topo do que se vê, com chapéu ou orelhas. */
+  readonly headTop: number;
+
   private readonly body = new THREE.Group();
   private readonly model: THREE.Object3D;
   private readonly mixer: THREE.AnimationMixer;
@@ -151,9 +154,9 @@ export class CharacterModel {
   private readonly bones: { head?: THREE.Object3D; chest?: THREE.Object3D; left?: THREE.Object3D; right?: THREE.Object3D } = {};
   private propeller: THREE.Object3D | null = null;
   private targetYaw = 0;
-  /** Posição de base da cabeça e do peito (repostas a cada imagem, para as poses extra não se acumularem). */
-  private restHead: THREE.Quaternion | null = null;
-  private restChest: THREE.Quaternion | null = null;
+  /** Cabeça e peito como a animação os deixou, sem poses extra (repostos a cada imagem, para elas não se acumularem). */
+  private animHead: THREE.Quaternion | null = null;
+  private animChest: THREE.Quaternion | null = null;
   private t = Math.random() * 10;
   private flashTime = 0;
   /** Pose extra contínua (rad), somada por cima da animação a cada imagem (ex.: narrador a falar). */
@@ -277,8 +280,8 @@ export class CharacterModel {
     });
     this.bones.head = this.model.getObjectByName('head');
     this.bones.chest = this.model.getObjectByName('chest');
-    if (this.bones.head) this.restHead = this.bones.head.quaternion.clone();
-    if (this.bones.chest) this.restChest = this.bones.chest.quaternion.clone();
+    if (this.bones.head) this.animHead = this.bones.head.quaternion.clone();
+    if (this.bones.chest) this.animChest = this.bones.chest.quaternion.clone();
     // O GLTFLoader tira os pontos dos nomes: 'handslot.l' passa a 'handslotl'.
     this.bones.left = this.model.getObjectByName('handslotl') ?? this.model.getObjectByName('handslot.l');
     this.bones.right = this.model.getObjectByName('handslotr') ?? this.model.getObjectByName('handslot.r');
@@ -291,6 +294,7 @@ export class CharacterModel {
     this.root.add(this.body);
 
     if (look.accessory) this.addAccessory();
+    this.headTop = this.measureHeadTop();
 
     this.mixer = new THREE.AnimationMixer(this.model);
     for (const [name, clip] of asset.clips) this.actions.set(name, this.mixer.clipAction(clip));
@@ -385,7 +389,17 @@ export class CharacterModel {
     this.headKick.set(back, side);
   }
 
-  /** Posição da cabeça no mundo. */
+  /** Mede-se na pose de repouso: chamar antes de começar as animações. */
+  private measureHeadTop(): number {
+    this.root.updateMatrixWorld(true);
+    const box = new THREE.Box3();
+    this.model.traverseVisible((o) => {
+      if ((o as THREE.Mesh).isMesh) box.expandByObject(o);
+    });
+    return box.max.y - this.headPosition().y;
+  }
+
+  /** Posição da cabeça no mundo (o osso, no pescoço; o topo fica `headTop` acima). */
   headPosition(target = new THREE.Vector3()): THREE.Vector3 {
     const head = this.bones.head ?? this.root;
     head.getWorldPosition(target);
@@ -410,9 +424,13 @@ export class CharacterModel {
 
     // Repor cabeça e peito: se a animação não mexer neles, as poses extra
     // de imagens anteriores somavam-se e a cabeça ficava a girar/abanar sem parar.
-    if (this.restHead) this.bones.head!.quaternion.copy(this.restHead);
-    if (this.restChest) this.bones.chest!.quaternion.copy(this.restChest);
+    // Repõe-se o último valor da animação, não a pose de repouso: o mixer só escreve no osso quando o
+    // valor muda, e nas partes paradas de um gesto a cabeça saltava para o repouso (safanão).
+    if (this.animHead) this.bones.head!.quaternion.copy(this.animHead);
+    if (this.animChest) this.bones.chest!.quaternion.copy(this.animChest);
     this.mixer.update(dt);
+    if (this.animHead) this.animHead.copy(this.bones.head!.quaternion);
+    if (this.animChest) this.animChest.copy(this.bones.chest!.quaternion);
     // Cabeça sem esticões: segue a animação devagar (o salto no fim de cada volta das animações
     // sentadas fazia a cabeça abanar de x em x segundos).
     if (this.steadyHead && this.bones.head) {

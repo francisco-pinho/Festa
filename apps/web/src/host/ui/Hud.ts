@@ -2,6 +2,7 @@
  * Interface em HTML por cima do 3D: placar, faixas ("Vez da Ana!"),
  * painéis centrais (lobby, minijogo, resultados) e dicas.
  */
+import { narrator } from '../audio/Narrator';
 import { sound } from '../audio/Sound';
 import '@fontsource-variable/fredoka';
 import '@fontsource/lilita-one/latin-400.css';
@@ -44,6 +45,8 @@ export class Hud {
   private readonly round: HTMLElement;
   private readonly board: HTMLElement;
   private readonly bannerEl: HTMLElement;
+  /** Muda a cada faixa que entra ou sai: a espera de uma faixa antiga não mexe na nova. */
+  private bannerTurn = 0;
   private readonly panelEl: HTMLElement;
   private readonly hintEl: HTMLElement;
   private readonly statusEl: HTMLElement;
@@ -148,19 +151,39 @@ export class Hud {
         </div>`;
   }
 
-  /** Faixa grande a meio do ecrã durante `hold` segundos. */
-  async banner(text: string, opts: { sub?: string; hold?: number; color?: string } = {}): Promise<void> {
+  /** Faixa grande a meio do ecrã durante `hold` segundos. `svg`: desenho em vez do texto (ver mapTitles.ts). */
+  async banner(text: string, opts: { sub?: string; hold?: number; color?: string; svg?: string } = {}): Promise<void> {
     // Fim de ronda/jogo: apito (não se confunde com os jingles de prémio).
     sound.play(/^fim/i.test(text) ? 'whistle' : opts.color === '#ffd23f' ? 'win' : 'banner');
-    this.bannerEl.innerHTML = `<div class="title" style="${opts.color ? `color:${opts.color}` : ''}">${esc(text)}</div>${
+    this.bannerEl.innerHTML = opts.svg ?? `<div class="title" style="${opts.color ? `color:${opts.color}` : ''}">${esc(text)}</div>${
       opts.sub ? `<div class="sub">${esc(opts.sub)}</div>` : ''
     }`;
     this.bannerEl.hidden = false;
-    this.bannerEl.classList.remove('show');
+    this.bannerEl.classList.remove('show', 'out');
     void this.bannerEl.offsetWidth;
     this.bannerEl.classList.add('show');
+    const turn = ++this.bannerTurn;
     await this.engine.wait(opts.hold ?? 1.6);
-    this.bannerEl.hidden = true;
+    if (turn === this.bannerTurn) this.hideBanner();
+  }
+
+  /** Faixa só com o título, com o narrador a dizer `lines`. Narrador desligado: as frases vão por baixo do título. */
+  async announce(text: string, lines: string[], opts: { hold?: number; color?: string } = {}): Promise<void> {
+    if (!settings.value.narrator) return this.banner(text, { ...opts, sub: lines.join(' ') });
+    void this.banner(text, opts);
+    await narrator.say(lines, false);
+    this.hideBanner();
+  }
+
+  /** Tira a faixa que estiver no ecrã, com a animação de saída (o jogo não espera por ela). */
+  hideBanner(): void {
+    if (this.bannerEl.hidden || this.bannerEl.classList.contains('out')) return;
+    const turn = ++this.bannerTurn;
+    this.bannerEl.classList.replace('show', 'out');
+    // Um pouco mais do que `banner-out` em ui.css.
+    void this.engine.wait(0.35).then(() => {
+      if (turn === this.bannerTurn) this.bannerEl.hidden = true;
+    });
   }
 
   /**

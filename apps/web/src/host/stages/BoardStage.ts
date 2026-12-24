@@ -4,7 +4,7 @@
  */
 import { sound } from '../audio/Sound';
 import * as THREE from 'three';
-import { getCharacter, getSpace, type Board, type Space } from '@festa/game';
+import { getCharacter, getSpace, type Board, type Space, type SpaceType, type TourView } from '@festa/game';
 import type { Engine, Stage } from '../three/Engine';
 import { CharacterModel, type CharacterAnim } from '../three/CharacterModel';
 import { Dice } from '../three/Dice';
@@ -15,9 +15,11 @@ import { createBoardTheme, rideCurve, type BoardTheme } from './boardThemes';
 import { CABLE_ABOVE, ELEVATOR_RISE, rideVehicle, type RideKind } from './rideVehicles';
 import { BoardObjects } from './boardObjects';
 import { PROPS, model as blenderModel, pickProp, prop } from '../three/props';
-import { spaceTile, START_SCALE, tileRadius, TILE_TOP } from './spaceTiles';
+import { spaceIcons, spaceTile, START_SCALE, tileRadius, TILE_TOP } from './spaceTiles';
 
 const HEAD_Y = 2.3;
+/** Altura da estrela por cima da casa. */
+const STAR_Y = 3.9;
 /** Velocidade a correr no tabuleiro (unidades/s) e cadência do 'run' que lhe corresponde sem os pés deslizarem. */
 const BOARD_RUN_SPEED = 6.5;
 const BOARD_RUN_CADENCE = 1.3;
@@ -47,6 +49,9 @@ interface JunctionArrow {
   rim: THREE.MeshBasicMaterial;
   label: THREE.Sprite;
   labelScale: THREE.Vector3;
+  /** Casas onde se pode parar por este caminho, por cima da legenda. */
+  lands: THREE.Sprite;
+  landsScale: THREE.Vector3;
   /** Centro da seta (sem o vaivém) e direção do caminho. */
   base: THREE.Vector3;
   dir: THREE.Vector3;
@@ -237,13 +242,144 @@ export class BoardStage implements Stage {
     this.unfadeOthers();
   }
 
-  focusPoint(x: number, z: number, distance = 1): void {
-    if (this.deferWhileMap(() => this.focusPoint(x, z, distance))) return;
+  /** `cut`: a câmara salta logo para lá em vez de deslizar. */
+  focusPoint(x: number, z: number, distance = 1, cut = false): void {
+    if (this.deferWhileMap(() => this.focusPoint(x, z, distance, cut))) return;
+    this.shots = null;
     this.endPersonalCam();
     this.closeUpOn = false;
     this.follow = null;
     this.camTargetLook.set(x, 0.8, z);
     this.camTargetPos.set(x, 12 * distance + 1, z + 14 * distance);
+    if (cut) this.cutCamera();
+  }
+
+  private cutCamera(): void {
+    this.camPos.copy(this.camTargetPos);
+    this.camLook.copy(this.camTargetLook);
+    this.occlusionTimer = 0;
+  }
+
+  /**
+   * Apresentação do mapa: planos por mostrar, quanto dura cada um e o movimento do atual. A câmara está
+   * em `look + offset`; por segundo, `offset` roda `spin` rad e encolhe `zoom`, e `look` anda `drift`.
+   */
+  private shots: {
+    queue: TourView[];
+    each: number;
+    left: number;
+    look: THREE.Vector3;
+    offset: THREE.Vector3;
+    spin: number;
+    zoom: number;
+    drift: THREE.Vector3;
+    subject: THREE.Vector3 | null;
+  } | null = null;
+  /** Lado para onde vai o próximo plano (alterna). */
+  private panSide = 1;
+
+  /**
+   * Mostra os planos um a seguir ao outro em `seconds`, com corte entre eles. Mapa todo: aproxima-se
+   * devagar. Estrela, objetos, lojas e zonas redondas: roda à volta, sempre ao meio do ecrã. Casas e caminhos:
+   * só desliza para o lado (num troço de casas, ao longo dele).
+   */
+  showcase(views: TourView[], seconds: number): void {
+    this.endPersonalCam();
+    this.closeUpOn = false;
+    this.follow = null;
+    this.shots = {
+      queue: [...views],
+      each: seconds / views.length,
+      left: 0,
+      look: new THREE.Vector3(),
+      offset: new THREE.Vector3(),
+      spin: 0,
+      zoom: 0,
+      drift: new THREE.Vector3(),
+      subject: null,
+    };
+    this.nextShot();
+  }
+
+  private nextShot(): void {
+    const shots = this.shots!;
+    const view = shots.queue.shift();
+    if (!view) return; // último plano: continua a mexer-se até à próxima fala
+    shots.left += shots.each;
+    shots.spin = shots.zoom = 0;
+    shots.drift.set(0, 0, 0);
+    shots.subject = null;
+    if (view === 'map') {
+      this.overview();
+      this.shots = shots; // a vista geral acaba com os planos em curso
+      shots.look.copy(this.camTargetLook);
+      shots.offset.copy(this.camTargetPos).sub(shots.look);
+      shots.zoom = 0.015;
+      this.cutCamera();
+      return;
+    }
+    const spaces = view.map((id) => getSpace(this.board, id));
+    const points = spaces.map((s) => new THREE.Vector3(s.x, this.topY(s), s.z));
+    const box = new THREE.Box3().setFromPoints(points);
+    const look = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+    const only = spaces.length === 1 ? spaces[0]! : null;
+    if (only) look.copy(this.objects.objectAt(only.id) ?? look);
+    const onStar = !!only && this.star.visible && only.id === this.starSpaceId;
+    if (onStar) look.copy(this.star.position);
+    look.y += onStar ? STAR_Y : 1;
+    // Troço de casas: a câmara põe-se de lado para ele (do lado da frente) e desliza ao longo dele.
+    const run = points[points.length - 1]!.clone().sub(points[0]!).setY(0);
+    const isRun = spaces.length > 2 && run.length() > Math.min(size.x, size.z) * 1.5;
+    if (run.x < 0) run.negate();
+    const front = isRun ? Math.atan2(-run.z, run.x) : 0;
+    const orbit = only ? onStar || ['lever', 'cannon', 'bank', 'shop'].includes(only.type) : spaces.length > 2 && !isRun;
+    const half = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    const aspect = this.camera.aspect || 16 / 9;
+    const fit = isRun ? run.length() / aspect : Math.max(size.x / aspect, size.z);
+    const dist = Math.max(13, (fit / 2 + 3) / half);
+    this.panSide = -this.panSide;
+    const travel = orbit ? 0 : this.panSide * Math.min(0.06 * shots.each, 0.4) * dist;
+    const turn = orbit ? this.panSide * THREE.MathUtils.degToRad(Math.min(5 * shots.each, 40)) : 0;
+    // De frente, se nada tapar do princípio ao fim do movimento; senão, do primeiro lado livre.
+    const solid: THREE.Object3D[] = [];
+    this.theme.group.traverseVisible((o) => {
+      if ((o as THREE.Mesh).isMesh && !(o as THREE.InstancedMesh).isInstancedMesh) solid.push(o);
+    });
+    const ray = new THREE.Raycaster();
+    const from = look.clone().setY(look.y + (onStar ? 0 : 0.8));
+    const offsetAt = (yaw: number) => new THREE.Vector3(Math.sin(yaw) * 0.76, 0.65, Math.cos(yaw) * 0.76).multiplyScalar(dist);
+    const sideAt = (yaw: number) => new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    const clear = (yaw: number) =>
+      [-0.5, 0, 0.5].every((k) => {
+        const to = offsetAt(yaw + turn * k).add(look).addScaledVector(sideAt(yaw), travel * k).sub(from);
+        ray.far = to.length();
+        ray.set(from, to.normalize());
+        return ray.intersectObjects(solid, false).length === 0;
+      });
+    const yaw = [0, 40, -40, 80, -80, 130, -130, 180].map((a) => front + THREE.MathUtils.degToRad(a)).find(clear) ?? front;
+    shots.subject = look.clone();
+    shots.look.copy(look).addScaledVector(sideAt(yaw), -travel / 2);
+    shots.offset.copy(offsetAt(yaw - turn / 2));
+    shots.spin = turn / shots.each;
+    shots.drift.copy(sideAt(yaw)).multiplyScalar(travel / shots.each);
+    this.camTargetLook.copy(shots.look);
+    this.camTargetPos.copy(shots.look).add(shots.offset);
+    this.cutCamera();
+  }
+
+  private updateShots(dt: number): void {
+    if (this.follow) this.shots = null;
+    const shots = this.shots;
+    if (!shots) return;
+    shots.left -= dt;
+    if (shots.left <= 0 && shots.queue.length) this.nextShot();
+    shots.look.addScaledVector(shots.drift, dt);
+    shots.offset.applyAxisAngle(THREE.Object3D.DEFAULT_UP, shots.spin * dt).multiplyScalar(1 - shots.zoom * dt);
+    this.camTargetLook.copy(shots.look);
+    this.camTargetPos.copy(shots.look).add(shots.offset);
+    this.camPos.copy(this.camTargetPos);
+    this.camLook.copy(this.camTargetLook);
   }
 
   private followDistance = 1;
@@ -584,7 +720,7 @@ export class BoardStage implements Stage {
     await this.engine.wait(0.5);
     sound.play('star');
     const icon = boardStar(0.9);
-    const from = this.star.position.clone().add(new THREE.Vector3(0, 3.9, 0));
+    const from = this.star.position.clone().add(new THREE.Vector3(0, STAR_Y, 0));
     // A estrela da casa «passa» para a que voa (não ficam duas, nem dentro da personagem).
     this.star.visible = false;
     const above = t.root.position.clone().add(new THREE.Vector3(0, HEAD_Y + 2.4, 0));
@@ -721,7 +857,7 @@ export class BoardStage implements Stage {
    * Num cruzamento: uma seta grande no chão por cada caminho, aos pés de quem escolhe e na cor
    * dele. A câmara aproxima-se de cima para se verem todas. `selectJunction` realça uma.
    */
-  showJunction(seatId: string, fromId: number, color: string, options: { spaceId: number; label: string; disabled?: boolean }[]): void {
+  showJunction(seatId: string, fromId: number, color: string, options: { spaceId: number; label: string; lands: SpaceType[]; disabled?: boolean }[]): void {
     for (const a of this.junction?.arrows ?? []) this.dropArrow(a);
     const from = getSpace(this.board, fromId);
     // À altura dos pés (o tampo da casa pode estar levantado pelo terreno).
@@ -745,8 +881,12 @@ export class BoardStage implements Stage {
       root.rotation.y = yaw;
       const label = textSprite(o.label, { height: 0.7 });
       label.position.copy(base).addScaledVector(dir, 2.1).setY(y + 0.9);
-      this.arrows.add(root, label);
-      return { spaceId: o.spaceId, root, body, rim, label, labelScale: label.scale.clone(), base, dir, disabled: !!o.disabled };
+      const size = Math.min(1.1, 3.3 / o.lands.length);
+      const lands = spaceIcons(o.lands, size);
+      lands.position.copy(label.position);
+      lands.center.y = -0.42 / size; // assenta por cima da legenda, no ecrã
+      this.arrows.add(root, label, lands);
+      return { spaceId: o.spaceId, root, body, rim, label, labelScale: label.scale.clone(), lands, landsScale: lands.scale.clone(), base, dir, disabled: !!o.disabled };
     });
     this.junction = { token: this.token(seatId), arrows, sel: -1 };
     this.focus(seatId);
@@ -764,7 +904,9 @@ export class BoardStage implements Stage {
       a.body.opacity = on ? 1 : a.disabled ? 0.35 : 0.55;
       a.label.material.opacity = on ? 1 : 0.6;
       a.label.scale.copy(a.labelScale).multiplyScalar(on ? 1 : 0.7);
-      a.label.renderOrder = on ? 2 : 1;
+      a.lands.material.opacity = on ? 1 : 0.8;
+      a.lands.scale.copy(a.landsScale).multiplyScalar(on ? 1 : 0.7);
+      a.label.renderOrder = a.lands.renderOrder = on ? 2 : 1;
     });
     const a = j.arrows[j.sel];
     if (a) j.token.faceTowards(a.base.x + a.dir.x * 3, a.base.z + a.dir.z * 3);
@@ -799,15 +941,16 @@ export class BoardStage implements Stage {
     const s0 = picked.root.scale.x;
     await this.engine.tween(0.3, (k) => {
       picked.root.scale.setScalar(s0 + k * 0.5);
-      picked.body.opacity = picked.rim.opacity = picked.label.material.opacity = 1 - k;
+      picked.body.opacity = picked.rim.opacity = picked.label.material.opacity = picked.lands.material.opacity = 1 - k;
     });
     this.dropArrow(picked);
   }
 
   private dropArrow(a: JunctionArrow): void {
-    this.arrows.remove(a.root, a.label);
+    this.arrows.remove(a.root, a.label, a.lands);
     disposeObject(a.root);
     disposeObject(a.label);
+    disposeObject(a.lands);
   }
 
   /** Animação das setas do cruzamento: a escolhida pulsa e avança um pouco, "por aqui". */
@@ -839,7 +982,7 @@ export class BoardStage implements Stage {
     if (this.star.visible) {
       const s = this.star.children[0]!;
       s.rotation.y += dt * 1.6;
-      s.position.y = 3.9 + Math.sin(time * 2) * 0.25;
+      s.position.y = STAR_Y + Math.sin(time * 2) * 0.25;
       (this.starBeam.material as THREE.MeshBasicMaterial).opacity = 0.16 + Math.sin(time * 3) * 0.06;
     }
     this.updateJunction(dt, time);
@@ -901,6 +1044,7 @@ export class BoardStage implements Stage {
         this.camTargetPos.set(p.x, p.y + 10.5 * d + 1.5, p.z + 13 * d);
       }
     }
+    this.updateShots(dt);
     this.updateFx(dt);
     const k = damp(3.2, dt);
     this.camPos.lerp(this.camTargetPos, k);
@@ -920,6 +1064,7 @@ export class BoardStage implements Stage {
   /** Enquadra a câmara para ver uma zona inteira (cx, cz, largura, profundidade). */
   private frame(cx: number, cz: number, w: number, d: number, tilt = 0.55): void {
     this.follow = null;
+    this.shots = null;
     // Distância para caber a largura e a profundidade, conforme o formato do ecrã.
     const aspect = this.camera.aspect || 16 / 9;
     const half = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
@@ -1488,10 +1633,11 @@ export class BoardStage implements Stage {
       const ray = new THREE.Ray();
       const head = new THREE.Vector3();
       const hit = new THREE.Vector3();
-      for (const t of this.tokens.values()) {
-        if (!t.root.visible) continue;
+      const watched = [...this.tokens.values()].filter((t) => t.root.visible).map((t) => t.root.position);
+      if (this.shots?.subject) watched.push(this.shots.subject);
+      for (const p of watched) {
         for (const h of [0.6, 1.6, 2.9]) { // pés, cabeça e dados por cima da cabeça
-          head.copy(t.root.position).setY(t.root.position.y + h);
+          head.copy(p).setY(p.y + h);
           const dist = this.camera.position.distanceTo(head);
           ray.origin.copy(this.camera.position);
           ray.direction.copy(head).sub(this.camera.position).normalize();
@@ -1577,7 +1723,12 @@ export class BoardStage implements Stage {
       this.scene.add(tile);
       this.tiles.set(s.id, tile);
     }
-    void this.theme.ground?.then((g) => g && this.seatSpaces(g));
+    if (!this.theme.ground) this.objects.placeSigns(this.theme.group);
+    void this.theme.ground?.then((g) => {
+      if (!g) return;
+      this.seatSpaces(g);
+      this.objects.placeSigns(g.parent!);
+    });
   }
 
   /** Altura do tampo da casa `s` no ponto (x, z) (inclinado como o terreno). */

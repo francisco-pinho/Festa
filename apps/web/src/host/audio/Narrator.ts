@@ -7,7 +7,7 @@ import type { PlayerHub } from '../PlayerHub';
 import { settings } from '../game/Settings';
 import { NarratorPortrait } from './NarratorPortrait';
 
-const NAME = 'Zé Microfone';
+const NAME = 'Narracleta da Silva';
 
 class NarratorEngine {
   private el: HTMLElement | null = null;
@@ -39,11 +39,14 @@ class NarratorEngine {
 
   /**
    * Mostra as frases, uma a uma, cada uma o tempo de a ler. Resolve quando acabar ou quando alguém saltar.
+   * `skipHint`: mostrar «− no comando para saltar» (só quando os comandos têm esse botão).
+   * `onLine`: chamado quando começa cada frase, com o índice e quanto tempo ela fica (segundos).
    */
-  async say(lines: string[]): Promise<void> {
+  async say(lines: string[], skipHint = true, onLine?: (index: number, seconds: number) => void): Promise<void> {
     if (!settings.value.narrator || !this.el || !lines.length) return;
     const el = this.el;
     const text = el.querySelector('p')!;
+    el.querySelector('small')!.hidden = !skipHint;
     el.hidden = false;
     el.classList.remove('out');
     // A personagem só se cria quando os modelos já estão carregados (primeira vez que fala).
@@ -62,7 +65,7 @@ class NarratorEngine {
     });
     const box = el.querySelector<HTMLElement>('.nar-box')!;
     let first = true;
-    for (const line of lines) {
+    for (const [i, line] of lines.entries()) {
       if (skipped) break;
       typeLine(text, line);
       // Balão: entra com «pop» na primeira frase e dá um pequeno pulo a cada frase nova.
@@ -71,6 +74,7 @@ class NarratorEngine {
       box.classList.add(first ? 'pop' : 'bump');
       first = false;
       this.portrait?.line(line);
+      onLine?.(i, readTime(line) / 1000);
       await Promise.race([this.speak(line), skipPromise]);
       if (!skipped) await Promise.race([wait(250), skipPromise]);
     }
@@ -83,9 +87,8 @@ class NarratorEngine {
 
   /** Tempo de leitura do balão (a boca da personagem mexe-se como se falasse). */
   private speak(line: string): Promise<void> {
-    const readTime = 1200 + line.split(/\s+/).length * 300;
     const words = setInterval(() => this.portrait?.word(), 260);
-    return wait(readTime).then(() => clearInterval(words));
+    return wait(readTime(line)).then(() => clearInterval(words));
   }
 }
 
@@ -115,6 +118,11 @@ function typeLine(p: HTMLElement, line: string): void {
     }
     p.append(w);
   }
+}
+
+/** Quanto tempo a frase fica no balão (ms). */
+function readTime(line: string): number {
+  return 1200 + line.split(/\s+/).length * 300;
 }
 
 function wait(ms: number): Promise<void> {

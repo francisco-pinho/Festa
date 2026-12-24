@@ -4,3 +4,4 @@ export * from './board';
 export * from './party';
 export * from './items';
 export * from './layout';
+export * from './tour';

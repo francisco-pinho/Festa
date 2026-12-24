@@ -54,7 +54,7 @@ export const LOOKS: Record<string, CharacterLook> = {
 };
 
 /** O narrador (apresentador): não é jogável; fato roxo e laço dourado. */
-export const NARRATOR: CharacterDef = { id: 'narrador', name: 'Zé Microfone', color: '#6a3fb5', accent: '#ffd23f', accessory: 'crown', body: 'round' };
+export const NARRATOR: CharacterDef = { id: 'narrador', name: 'Narracleta da Silva', color: '#6a3fb5', accent: '#ffd23f', accessory: 'crown', body: 'round' };
 
 export interface BaseAsset {
   scene: THREE.Group;

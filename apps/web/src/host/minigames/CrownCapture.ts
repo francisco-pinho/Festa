@@ -43,6 +43,7 @@ class CrownCaptureRun extends ArenaMinigame {
     this.scene.add(this.pedestal);
     themeScenery(this.scene, ctx.rng, ctx.theme, R + 1.5);
     this.crown.position.set(0, 1.1, 0);
+    this.crown.scale.setScalar(1.4); // lê-se bem com a câmara longe
     this.scene.add(this.crown);
     this.spawnActors(6, () => ({ speed: SPEED }));
     for (const a of this.actors) this.held.set(a.seat.id, 0);
@@ -170,7 +171,7 @@ class CrownCaptureRun extends ArenaMinigame {
     super.update(dt, time);
     if (this.king) {
       this.king.model.headPosition(this.head);
-      this.crown.position.set(this.head.x, this.head.y + 0.45, this.head.z);
+      this.crown.position.set(this.head.x, this.head.y + this.king.model.headTop + 0.1, this.head.z);
       this.crown.rotation.y = this.king.facing;
       this.crown.visible = true;
     } else {
