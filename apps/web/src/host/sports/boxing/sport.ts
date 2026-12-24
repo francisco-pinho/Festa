@@ -1,4 +1,5 @@
 import type { SportDef } from '../types';
+import { kit } from '../../three/props';
 import { BoxingStage } from './BoxingStage';
 
 const Boxing: SportDef = {
@@ -15,7 +16,7 @@ const Boxing: SportDef = {
     'Os socos com a barra amarela cheia são muito mais fortes. Três quedas e é K.O.!',
   ],
   seatCount: (humans) => Math.max(2, humans),
-  props: ['kaykit-dungeon/table_small', 'kaykit-dungeon/stool', 'kaykit-tools/bucket_metal'],
+  props: [kit('boxe'), 'kaykit-dungeon/table_small', 'kaykit-dungeon/stool', 'kaykit-tools/bucket_metal'],
   create: (ctx) => new BoxingStage(ctx),
 };
 

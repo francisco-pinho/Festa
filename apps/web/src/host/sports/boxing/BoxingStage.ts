@@ -30,7 +30,7 @@ import {
 } from '@festa/game/sports/boxing';
 import { CharacterModel, type CharacterAnim } from '../../three/CharacterModel';
 import { disposeObject, FONT, mesh, textSprite, toon, toonUnique } from '../../three/materials';
-import { prop } from '../../three/props';
+import { model, prop } from '../../three/props';
 import { ease } from '../../three/tweens';
 import { SportStage } from '../SportStage';
 import type { SportContext, SportStanding } from '../types';
@@ -55,7 +55,7 @@ interface ActivePunch {
 interface Fighter {
   seat: Seat;
   model: CharacterModel;
-  gloves: Record<Hand, THREE.Mesh>;
+  gloves: Record<Hand, THREE.Object3D>;
   pos: THREE.Vector2;
   push: THREE.Vector2;
   health: number;
@@ -94,7 +94,7 @@ export class BoxingStage extends SportStage {
   private clock = 0;
   private round = 0;
   private offSwing: (() => void) | null = null;
-  private readonly gloveCache = new Map<string, Record<Hand, THREE.Mesh>>();
+  private readonly gloveCache = new Map<string, Record<Hand, THREE.Object3D>>();
   private readonly sparks: Spark[] = [];
   private readonly floaters: { sprite: THREE.Sprite; life: number }[] = [];
   private shake = 0;
@@ -552,9 +552,9 @@ export class BoxingStage extends SportStage {
       const spec = PUNCHES[p.kind];
       if (p.phase === 'tell') {
         const glow = 0.4 + Math.sin(time * 30) * 0.4;
-        (f.gloves[p.hand].material as THREE.MeshToonMaterial).emissiveIntensity = glow;
+        (f.gloves[p.hand].userData.mat as THREE.MeshToonMaterial).emissiveIntensity = glow;
         if (p.t >= p.tell) {
-          (f.gloves[p.hand].material as THREE.MeshToonMaterial).emissiveIntensity = 0;
+          (f.gloves[p.hand].userData.mat as THREE.MeshToonMaterial).emissiveIntensity = 0;
           p.phase = 'windup';
           p.t = 0;
           this.playPunchAnim(f);
@@ -854,12 +854,11 @@ export class BoxingStage extends SportStage {
 
   // ── Cenário ─────────────────────────────────────────────
 
-  private makeGlove(color: string): THREE.Mesh {
-    const g = mesh(new THREE.SphereGeometry(0.17, 16, 12), toonUnique(color, { emissive: '#ffffff', emissiveIntensity: 0 }));
-    g.scale.set(1, 1.05, 1.2);
-    const cuff = mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.12, 12), toon('#ffffff'));
-    cuff.position.y = -0.14;
-    g.add(cuff);
+  /** Luva na cor do lutador; `userData.mat` é o material que brilha no sinal do soco. */
+  private makeGlove(color: string): THREE.Object3D {
+    const mat = toonUnique(color, { emissive: '#ffffff', emissiveIntensity: 0 });
+    const g = model('boxe', 'luva', { a: mat });
+    g.userData.mat = mat;
     return g;
   }
 
@@ -870,8 +869,6 @@ export class BoxingStage extends SportStage {
     this.scene.add(new THREE.AmbientLight('#8a7fff', 0.5));
 
     // Ringue: base, lona com logótipo, cantos e cordas.
-    const base = mesh(new THREE.BoxGeometry(RING * 2 + 0.8, 0.5, RING * 2 + 0.8), toon('#2f3a8f'), { receive: true });
-    base.position.y = 0.25;
     const logo = document.createElement('canvas');
     logo.width = logo.height = 512;
     const g = logo.getContext('2d')!;
@@ -891,45 +888,21 @@ export class BoxingStage extends SportStage {
     tex.colorSpace = THREE.SRGBColorSpace;
     const canvas = mesh(new THREE.BoxGeometry(RING * 2, 0.02, RING * 2), new THREE.MeshToonMaterial({ map: tex }), { cast: false, receive: true });
     canvas.position.y = FLOOR;
-    this.scene.add(base, canvas);
-    const postColors = ['#ff3b5c', '#2f7dff', '#ffffff', '#ffffff'];
-    const corners: [number, number][] = [[1, 1], [-1, -1], [1, -1], [-1, 1]];
-    corners.forEach(([cx, cz], i) => {
-      const post = mesh(new THREE.CylinderGeometry(0.1, 0.1, 1.6), toon('#cfd3da'));
-      post.position.set(cx * RING, 1.3, cz * RING);
-      const pad = mesh(new THREE.BoxGeometry(0.3, 1.1, 0.3), toon(postColors[i]!));
-      pad.position.set(cx * (RING - 0.1), 1.25, cz * (RING - 0.1));
-      this.scene.add(post, pad);
-    });
-    for (let h = 0; h < 3; h++) {
-      const y = 0.95 + h * 0.3;
-      for (const [ax, az, len, rotY] of [
-        [0, RING, RING * 2, 0],
-        [0, -RING, RING * 2, 0],
-        [RING, 0, RING * 2, Math.PI / 2],
-        [-RING, 0, RING * 2, Math.PI / 2],
-      ] as const) {
-        const mat = toonUnique(h === 1 ? '#ffffff' : '#ff3b5c', { transparent: true, opacity: 1 });
-        const rope = mesh(new THREE.CylinderGeometry(0.035, 0.035, len), mat);
-        rope.rotation.set(0, rotY, Math.PI / 2);
-        rope.position.set(ax, y, az);
-        this.scene.add(rope);
-        this.ropes.push({ mat, side: az > 0 ? 'front' : az < 0 ? 'back' : ax > 0 ? 'right' : 'left' });
-      }
-    }
+    this.scene.add(canvas);
+    // Base, escadas, postes, almofadas e cordas (Blender). As cordas da frente ficam transparentes quando a luta se aproxima.
+    const frontRed = toonUnique('#ff3b5c', { transparent: true, opacity: 1 });
+    const frontWhite = toonUnique('#ffffff', { transparent: true, opacity: 1 });
+    this.scene.add(model('boxe', 'ringue', { a: frontRed, b: frontWhite }));
+    this.ropes.push({ mat: frontRed, side: 'front' }, { mat: frontWhite, side: 'front' });
     const floor = mesh(new THREE.PlaneGeometry(90, 90), toon('#1e1438'), { cast: false, receive: true });
     floor.rotation.x = -Math.PI / 2;
     this.scene.add(floor);
 
     // Mesa do sino.
-    // Mesa da KayKit (tampo a 0,8 m, como a feita à mão, que fica de reserva).
-    const table = prop('kaykit-dungeon/table_small', { height: 0.8 }) ?? mesh(new THREE.BoxGeometry(1.6, 0.8, 0.7), toon('#3b2566'));
-    table.position.set(RING + 1.6, table instanceof THREE.Mesh ? 0.4 : 0, RING + 1.2);
-    this.bell = new THREE.Group();
-    const dome = mesh(new THREE.SphereGeometry(0.28, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), toonUnique('#ffd23f', { emissive: '#7a5a00', emissiveIntensity: 0.4 }));
-    const stand = mesh(new THREE.CylinderGeometry(0.05, 0.12, 0.25), toon('#6b4423'));
-    stand.position.y = -0.12;
-    this.bell.add(dome, stand);
+    // Mesa da KayKit (tampo a 0,8 m) com o sino.
+    const table = prop('kaykit-dungeon/table_small', { height: 0.8 }) ?? new THREE.Group();
+    table.position.set(RING + 1.6, 0, RING + 1.2);
+    this.bell = model('boxe', 'sino');
     this.bell.position.set(RING + 1.6, 1.05, RING + 1.2);
     this.scene.add(table, this.bell);
 
@@ -963,10 +936,8 @@ export class BoxingStage extends SportStage {
           colors.push(new THREE.Color(palette[Math.floor(rnd() * palette.length)]!));
         }
       }
-      const stand = mesh(new THREE.BoxGeometry(dx ? 4.6 : RING * 2 + 12, 2.4, dx ? RING * 2 + 12 : 4.6), toon('#2a1d4d'), { receive: true });
-      stand.position.set(dx * (RING + 4.3), -0.2, dz * (RING + 4.3));
-      this.scene.add(stand);
     }
+    this.scene.add(model('boxe', 'bancadas'));
     const bodies = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.22, 0.35, 4, 8), new THREE.MeshToonMaterial(), spots.length);
     const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.17, 10, 8), new THREE.MeshToonMaterial({ color: '#f3c9a0' }), spots.length);
     spots.forEach((m, i) => {
@@ -982,7 +953,7 @@ export class BoxingStage extends SportStage {
     this.referee = new CharacterModel(refDef);
     this.referee.root.scale.setScalar(0.92);
     this.referee.root.position.set(0, FLOOR, -2);
-    const tie = mesh(new THREE.BoxGeometry(0.28, 0.1, 0.08), toon('#111111'));
+    const tie = model('boxe', 'laco');
     tie.position.set(0, 1.55, 0.28);
     this.referee.root.add(tie);
     const tag = textSprite('Árbitro', { height: 0.3, color: '#ffffff', stroke: '#1d1433' });
